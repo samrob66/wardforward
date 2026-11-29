@@ -1,52 +1,73 @@
 // 2.6 (decision 28): meals for new parents and members in hardship (server half).
 // Spec docs/superpowers/specs/2026-11-28-google-portal-meals-design.md; API contract 2-6-api-contract.md.
+// 2.7 (decision 29): the one branching meals form became two plain forms, meal-baby-request and
+// meal-hardship-request (spec docs/superpowers/specs/2026-11-29-google-portal-leader-forms-design.md
+// section 4). The upgrade from 2.6 and the old form's rows are in leader-forms.test.mjs.
 import { describe, it, expect } from 'vitest';
 import { loadPortal } from './harness.mjs';
 import { formSubmitEvent } from './fakes.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const cats = (gp) => gp.fakes.spreadsheet.rowsOf('Categories');
+const BABY = 'meal-baby-request';
+const HARDSHIP = 'meal-hardship-request';
 
 describe('task 1: Categories columns and the meals seeds', () => {
-  it('Set up adds Picture and Sign-up notices to, and the three meals rows once', () => {
+  it('Set up adds Picture and Sign-up notices to, and the four meals rows once (2.7: two request kinds)', () => {
     const gp = loadPortal({ seed: true });
     const headers = gp.table_(gp.fakes.spreadsheet.getSheetByName('Categories')).headers;
     expect(headers.slice(-2)).toEqual(['Picture', 'Sign-up notices to']);
     const byId = Object.fromEntries(cats(gp).map((c) => [c.Id, c]));
-    expect(byId['meal-request']).toMatchObject({
-      Name: 'Meals',
+    expect(byId[BABY]).toMatchObject({
+      Name: 'Meals for New Moms & Dads',
       Kind: 'Request',
       'Owning organizations': 'Relief Society',
       Notify: 'Coordinators',
       Confidential: false,
-      'Opportunity category': 'meals-new-moms, meals-hardship',
+      Archived: false,
+      'Opportunity category': 'meals-new-moms',
     });
+    expect(byId[HARDSHIP]).toMatchObject({
+      Name: 'Meals for Members in Hardship',
+      Kind: 'Request',
+      'Owning organizations': 'Relief Society',
+      Notify: 'Coordinators',
+      Confidential: false,
+      Archived: false,
+      'Opportunity category': 'meals-hardship',
+    });
+    expect(byId['meal-request']).toBeUndefined(); // a fresh install has only the two new kinds
     expect(byId['meals-new-moms']).toMatchObject({ Name: 'Meals for New Moms', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' });
     expect(byId['meals-hardship']).toMatchObject({ Name: 'Meals for Members in Hardship', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' });
     // The old meals opportunity row stays as it is.
     expect(byId.meals).toMatchObject({ Name: 'Meals', Kind: 'Opportunity' });
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
-    expect(cats(gp).filter((c) => c.Id.startsWith('meal'))).toHaveLength(4);
+    expect(cats(gp).filter((c) => c.Id.startsWith('meal'))).toHaveLength(5);
   });
 
   it('an older install gets the columns and rows from the GP_VERSION upgrade; a row Sam typed is kept; a deleted row is not re-added', () => {
     const gp = loadPortal({ seed: true });
     const t = gp.serviceTab_('Categories');
     // As before 2.6: no meals rows yet, but Sam typed his own meals-hardship row.
-    for (const id of ['meal-request', 'meals-new-moms', 'meals-hardship']) t.remove(t.find('Id', id));
+    for (const id of [BABY, HARDSHIP, 'meals-new-moms', 'meals-hardship']) t.remove(t.find('Id', id));
     t.append({ Id: 'meals-hardship', Name: 'Hardship meals (ours)', Kind: 'Opportunity', Coordinators: 'sister.meals@example.test' });
     gp.fakes.props.delete('MEALS_SEEDED');
+    gp.fakes.props.delete('MEAL_FORMS_SEEDED');
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.5.3');
     gp.ensureUpgraded_();
     expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const mine = cats(gp).filter((c) => c.Id === 'meals-hardship');
     expect(mine).toHaveLength(1);
     expect(mine[0].Name).toBe('Hardship meals (ours)');
-    expect(cats(gp).map((c) => c.Id)).toEqual(expect.arrayContaining(['meal-request', 'meals-new-moms']));
+    expect(cats(gp).map((c) => c.Id)).toEqual(expect.arrayContaining([BABY, HARDSHIP, 'meals-new-moms']));
+    expect(cats(gp).map((c) => c.Id)).not.toContain('meal-request');
+    for (const id of [BABY, HARDSHIP]) expect(cats(gp).filter((c) => c.Id === id)).toHaveLength(1);
     // Deleted later: never re-added.
     t.remove(t.find('Id', 'meals-new-moms'));
+    t.remove(t.find('Id', BABY));
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
     expect(cats(gp).map((c) => c.Id)).not.toContain('meals-new-moms');
+    expect(cats(gp).map((c) => c.Id)).not.toContain(BABY);
   });
 
   it('every new header has a note', () => {
@@ -55,7 +76,7 @@ describe('task 1: Categories columns and the meals seeds', () => {
   });
 });
 
-// ---------- tasks 2 and 3: the meals form and its request sheet ----------
+// ---------- tasks 2 and 3: the meals forms and their request sheets ----------
 
 const COORDS = 'sister.meals1@example.test, sister.meals2@example.test';
 
@@ -63,9 +84,7 @@ const COORDS = 'sister.meals1@example.test, sister.meals2@example.test';
 function mealsWard() {
   const gp = loadPortal({ seed: true });
   const t = gp.serviceTab_('Categories');
-  t.update(t.find('Id', 'meal-request'), { Coordinators: COORDS });
-  t.update(t.find('Id', 'meals-new-moms'), { Coordinators: COORDS });
-  t.update(t.find('Id', 'meals-hardship'), { Coordinators: COORDS });
+  for (const id of [BABY, HARDSHIP, 'meals-new-moms', 'meals-hardship']) t.update(t.find('Id', id), { Coordinators: COORDS });
   gp.fakes.props.delete('SYSTEM_ID');
   gp.gpMenuSetUp();
   gp.gpBegin_();
@@ -73,13 +92,14 @@ function mealsWard() {
   return gp;
 }
 const sysOf = (gp) => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'));
-const mealFile = (gp) => sysOf(gp).rowsOf('Request files').find((f) => f['Category id'] === 'meal-request');
-const mealForm = (gp) => gp.fakes.forms.get(mealFile(gp)['Form id']);
-const mealSheet = (gp) => gp.fakes.spreadsheets.get(mealFile(gp)['Sheet id']).getSheetByName('Requests');
-const mealRows = (gp) => gp.fakes.spreadsheets.get(mealFile(gp)['Sheet id']).rowsOf('Requests');
+/** The meals kind a set of answers belongs to: the hardship form asks "Your name". */
+const kindOf = (answers) => ('Your name' in answers ? HARDSHIP : BABY);
+const mealFile = (gp, kind = BABY) => sysOf(gp).rowsOf('Request files').find((f) => f['Category id'] === kind);
+const mealForm = (gp, kind = BABY) => gp.fakes.forms.get(mealFile(gp, kind)['Form id']);
+const mealSheet = (gp, kind = BABY) => gp.fakes.spreadsheets.get(mealFile(gp, kind)['Sheet id']).getSheetByName('Requests');
+const mealRows = (gp, kind = BABY) => gp.fakes.spreadsheets.get(mealFile(gp, kind)['Sheet id']).rowsOf('Requests');
 
 const BABY_ANSWERS = {
-  'What are the meals for?': 'A new baby',
   "Mom's name": 'Anna Sample',
   "Mom's phone": '555-0100',
   "Mom's email": 'anna.sample@example.test',
@@ -101,11 +121,10 @@ const BABY_ANSWERS = {
   Note: 'Thank you!',
 };
 const HARDSHIP_ANSWERS = {
-  'What are the meals for?': 'A member in hardship',
   'Your name': 'Carla Example',
   'Your phone': '555-0102',
   'Your email': 'carla.example@example.test',
-  'Who should the sisters coordinate with?': ['Me', 'Other'],
+  'Who should the sisters coordinate with?': ['You', 'Other'],
   'Other contact: name': 'Dana Helper',
   'Other contact: phone': '555-0104',
   Address: '9 Sample Court',
@@ -115,58 +134,89 @@ const HARDSHIP_ANSWERS = {
   'Allergies, restrictions or dislikes': 'Vegetarian',
 };
 
-describe('task 2: the meals form (one form, two doors)', () => {
-  it('has the opening, the branching first question, both sections and the shared section', () => {
+const MEALS_TAIL = ['When should meals start?', 'How often?', 'Which dates? (only for specific dates)', 'Best drop-off time window', 'Drop-off',
+  'Who should the sisters coordinate with?', 'Other contact: name', 'Other contact: phone',
+  'How many adults should the meals feed?', 'How many kids?', 'Allergies, restrictions or dislikes', 'Favorite foods or cuisines', 'Note'];
+
+describe('task 2: two plain meals forms (2.7)', () => {
+  it('New Moms & Dads: the congratulations opening, the baby questions, no branching or prefill, the P.S.', () => {
     const gp = mealsWard();
-    const f = mealForm(gp);
-    expect(f.title).toBe('Meals — Riverbend 1st Ward (example)');
+    const f = mealForm(gp, BABY);
+    expect(f.title).toBe('Meals for New Moms & Dads — Riverbend 1st Ward (example)');
     expect(f.description).toMatch(/^Congratulations on your new baby!/);
     expect(f.description).toContain('at least 3 days after baby arrives');
     expect(f.description).toContain('Best guesses are fine');
+    expect(f.description).not.toMatch(/hard time|times are hard/);
     expect(f.description).toContain('Only the bishopric, the Relief Society leaders and the people they name see this request.');
-    expect(f.confirmation).toContain("we'd love to share a photo, name, gender and birth date with the Relief Society presidency");
+    expect(f.confirmation).toContain("After baby comes, we'll check back with you: if you're comfortable, we'd love to share a photo, name, gender and birth date with the Relief Society presidency.");
     expect(f.collectEmail).toBe(false);
-    const first = f.items[0];
-    expect(first).toMatchObject({ type: 'MULTIPLE_CHOICE', title: 'What are the meals for?', required: true, choices: ['A new baby', 'A member in hardship'] });
-    expect(f.items.filter((i) => i.type === 'PAGE_BREAK').map((i) => i.title)).toEqual(['About the baby and parents', 'About you', 'The meals']);
-    const shared = ['Address', 'When should meals start?', 'How often?', 'Which dates? (only for specific dates)', 'Best drop-off time window', 'Drop-off',
-      'How many adults should the meals feed?', 'How many kids?', 'Allergies, restrictions or dislikes', 'Favorite foods or cuisines', 'Note'];
-    const coord = ['Who should the sisters coordinate with?', 'Other contact: name', 'Other contact: phone'];
-    expect(f.pathFor('A new baby')).toEqual(['What are the meals for?', "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email",
-      'Due date', 'Induction date (if planned)', 'Boy, girl or surprise?', ...coord, ...shared]);
-    expect(f.pathFor('A member in hardship')).toEqual(['What are the meals for?', 'Your name', 'Your phone', 'Your email', "Second adult's name",
-      "Second adult's phone", "Second adult's email", ...coord, ...shared]);
-    const byTitle = (t) => f.items.filter((i) => i.title === t);
-    expect(byTitle('Who should the sisters coordinate with?').map((i) => [i.type, i.choices])).toEqual([['CHECKBOX', ['Mom', 'Dad', 'Other']], ['CHECKBOX', ['Me', 'The second adult', 'Other']]]);
-    expect(byTitle('Drop-off')[0].choices).toEqual(['Regular drop-off (knock or doorbell)', 'Quiet drop-off (text on arrival)']);
-    expect(byTitle('How often?')[0].choices).toEqual(['Daily', 'Every other day', 'Specific dates']);
-    expect(byTitle('Induction date (if planned)')[0].required).toBe(false);
-    expect(byTitle('Boy, girl or surprise?')[0].required).toBe(false);
-    expect(byTitle('Address')[0].required).toBe(true);
+    expect(f.items.map((i) => i.title)).toEqual([
+      "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Address',
+      'Due date', 'Induction date (if planned)', 'Boy, girl or surprise?', ...MEALS_TAIL,
+    ]);
+    expect(f.items.filter((i) => i.type === 'PAGE_BREAK')).toEqual([]);
+    expect(f.items.some((i) => i.navigation || i.goToPage)).toBe(false);
+    expect(f.items.map((i) => i.title)).not.toContain('What are the meals for?');
+    const byTitle = (t) => f.items.find((i) => i.title === t);
+    expect([byTitle('Who should the sisters coordinate with?').type, byTitle('Who should the sisters coordinate with?').choices]).toEqual(['CHECKBOX', ['Mom', 'Dad', 'Other']]);
+    expect(byTitle('Drop-off').choices).toEqual(['Regular drop-off (knock or doorbell)', 'Quiet drop-off (text on arrival)']);
+    expect(byTitle('How often?').choices).toEqual(['Daily', 'Every other day', 'Specific dates']);
+    expect(byTitle('Due date').required).toBe(true);
+    expect(byTitle('Induction date (if planned)').required).toBe(false);
+    expect(byTitle('Boy, girl or surprise?').required).toBe(false);
+    expect(byTitle('Address').required).toBe(true);
+    expect([byTitle("Mom's name").required, byTitle("Mom's phone").required, byTitle("Dad's name").required]).toEqual([true, true, false]);
+  });
+
+  it("Members in Hardship: the sorry opening, you and an optional second adult, nothing about a baby, no P.S.", () => {
+    const gp = mealsWard();
+    const f = mealForm(gp, HARDSHIP);
+    expect(f.title).toBe('Meals for Members in Hardship — Riverbend 1st Ward (example)');
+    expect(f.description).toMatch(/^We're so sorry you're going through a hard time\. Fill this in and the Relief Society will be in touch\.\n/);
+    expect(f.description).not.toMatch(/baby|Congratulations/i);
+    expect(f.confirmation).toBe('Thank you. A meal coordinator will contact you soon.');
+    const titles = f.items.map((i) => i.title);
+    expect(titles).toEqual(['Your name', 'Your phone', 'Your email', "Second adult's name", "Second adult's phone", "Second adult's email", 'Address', ...MEALS_TAIL]);
+    expect(JSON.stringify(f.items.map((i) => [i.title, i.help, i.choices]))).not.toMatch(/baby|Mom|Dad|Due date|Induction|surprise/i);
+    expect(f.items.filter((i) => i.type === 'PAGE_BREAK')).toEqual([]);
+    const coord = f.items.find((i) => i.title === 'Who should the sisters coordinate with?');
+    expect([coord.type, coord.choices]).toEqual(['CHECKBOX', ['You', 'Second adult', 'Other']]);
+    expect(f.items.find((i) => i.title === 'Your name').required).toBe(true);
+    expect(f.items.find((i) => i.title === "Second adult's name").required).toBe(false);
   });
 
   it('Set up again refreshes the wording and never makes a second meals form', () => {
     const gp = mealsWard();
-    const f = mealForm(gp);
+    const f = mealForm(gp, BABY);
+    const h = mealForm(gp, HARDSHIP);
     f.setDescription('old words');
+    h.setDescription('old words');
     const before = gp.fakes.forms.size;
     gp.gpMenuSetUp();
     expect(gp.fakes.forms.size).toBe(before);
     expect(f.description).toMatch(/^Congratulations on your new baby!/);
+    expect(h.description).toMatch(/^We're so sorry/);
   });
 });
 
-describe('task 3: the meals request sheet', () => {
-  it('has a column per answer after the standard ones, then the hand columns, each with a note', () => {
+describe('task 3: the meals request sheets (each kind only its own columns)', () => {
+  it('baby: its answers, then the hand columns (Shared with RS a checkbox with its note); hardship: no baby columns', () => {
     const gp = mealsWard();
-    const sh = mealSheet(gp);
+    const sh = mealSheet(gp, BABY);
     const headers = gp.table_(sh).headers;
-    expect(headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_REQUEST_HEADERS]);
+    expect(headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_BABY_HEADERS]);
+    for (const h of ["Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS']) expect(headers).toContain(h);
+    for (const h of ['Meals for', 'Adult name', 'Second adult name']) expect(headers).not.toContain(h);
     const col = headers.indexOf('Shared with RS') + 1;
     expect(sh.validations.get(`2,${col}`)).toBe('checkbox');
     expect(sh.getRange(1, col).getNote()).toBe(
       'Tick this when baby is here, this row is complete, and the Relief Society presidency has been told they can open and review it.\nUnticked: not shared yet.\nExample: ticked'
     );
+    const hh = gp.table_(mealSheet(gp, HARDSHIP)).headers;
+    expect(hh).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]);
+    for (const h of ['Meals for', "Mom's name", "Dad's name", 'Due date', 'Induction date', 'Boy, girl or surprise', "Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS']) {
+      expect(hh).not.toContain(h);
+    }
     // Other request sheets keep the standard columns only.
     const moving = sysOf(gp).rowsOf('Request files').find((f) => f['Category id'] === 'moving');
     expect(gp.table_(gp.fakes.spreadsheets.get(moving['Sheet id']).getSheetByName('Requests')).headers).toEqual(gp.REQUEST_HEADERS);
@@ -174,14 +224,13 @@ describe('task 3: the meals request sheet', () => {
 
   it('files a new-baby answer into its columns and emails only the coordinators, with no details', () => {
     const gp = mealsWard();
-    gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp), BABY_ANSWERS));
-    const row = mealRows(gp)[0];
+    gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp, BABY), BABY_ANSWERS));
+    const row = mealRows(gp, BABY)[0];
     expect(row).toMatchObject({
-      Kind: 'Meals',
+      Kind: 'Meals for New Moms & Dads',
       Status: 'New',
       Name: 'Anna Sample',
       'Phone or email': '555-0100',
-      'Meals for': 'A new baby',
       "Mom's email": 'anna.sample@example.test',
       "Dad's name": 'Ben Sample',
       'Due date': '2027-01-15',
@@ -199,35 +248,47 @@ describe('task 3: the meals request sheet', () => {
       Note: 'Thank you!',
       'Shared with RS': false,
     });
+    expect(row).not.toHaveProperty('Meals for');
     expect(row['Request id']).toMatch(/^r/);
-    expect(mealForm(gp).deletedResponses).toEqual(['resp-1']);
-    const to = gp.fakes.mail.sent.filter((m) => m.subject.startsWith('New Meals request')).map((m) => m.to).sort();
+    expect(mealForm(gp, BABY).deletedResponses).toEqual(['resp-1']);
+    const to = gp.fakes.mail.sent.filter((m) => m.subject.startsWith('New Meals for New Moms & Dads request')).map((m) => m.to).sort();
     expect(to).toEqual(['sister.meals1@example.test', 'sister.meals2@example.test']);
     for (const m of gp.fakes.mail.sent) for (const bad of ['Anna', '555-0100', 'Example Lane', 'peanuts']) expect(m.body).not.toContain(bad);
   });
 
-  it('files a hardship answer: the adult in Name, the Other contact in its columns', () => {
+  it('files a hardship answer: the adult in Name, the Other contact in its columns, no baby columns', () => {
     const gp = mealsWard();
-    gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp), HARDSHIP_ANSWERS));
-    expect(mealRows(gp)[0]).toMatchObject({
+    gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp, HARDSHIP), HARDSHIP_ANSWERS));
+    const row = mealRows(gp, HARDSHIP)[0];
+    expect(row).toMatchObject({
+      Kind: 'Meals for Members in Hardship',
       Name: 'Carla Example',
       'Phone or email': '555-0102',
-      'Meals for': 'A member in hardship',
       'Adult email': 'carla.example@example.test',
-      'Coordinate with': 'Me, Other',
+      'Coordinate with': 'You, Other',
       'Other contact name': 'Dana Helper',
       'Other contact phone': '555-0104',
-      "Mom's name": '',
     });
+    for (const h of ['Meals for', "Mom's name", 'Shared with RS']) expect(row).not.toHaveProperty(h);
+    expect(gp.table_(mealSheet(gp, HARDSHIP)).headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]);
+  });
+
+  it('a stray baby answer sent to the hardship form never adds baby columns to its sheet', () => {
+    const gp = mealsWard();
+    gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp, HARDSHIP), { ...HARDSHIP_ANSWERS, "Mom's name": 'Stray', 'What are the meals for?': 'A new baby' }));
+    expect(gp.table_(mealSheet(gp, HARDSHIP)).headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]);
+    expect(mealRows(gp, HARDSHIP)[0].Name).toBe('Carla Example');
   });
 
   it('readers are unchanged (bishopric, Relief Society leaders, coordinators); notices go to the coordinators', () => {
     const gp = mealsWard();
-    const cat = gp.serviceTab_('Categories').find('Id', 'meal-request');
-    const readers = plain(gp.requestReaders(cat, gp.leaders_()));
-    expect(readers).toEqual(expect.arrayContaining(['bishop.example@example.test', 'sister.example@example.test', 'sister.meals1@example.test', 'sister.meals2@example.test']));
-    expect(readers).not.toContain('brother.sample@example.test'); // Elders Quorum
-    expect(plain(gp.requestNotifyList(cat, gp.leaders_())).to.sort()).toEqual(['sister.meals1@example.test', 'sister.meals2@example.test']);
+    for (const id of [BABY, HARDSHIP]) {
+      const cat = gp.serviceTab_('Categories').find('Id', id);
+      const readers = plain(gp.requestReaders(cat, gp.leaders_()));
+      expect(readers).toEqual(expect.arrayContaining(['bishop.example@example.test', 'sister.example@example.test', 'sister.meals1@example.test', 'sister.meals2@example.test']));
+      expect(readers).not.toContain('brother.sample@example.test'); // Elders Quorum
+      expect(plain(gp.requestNotifyList(cat, gp.leaders_())).to.sort()).toEqual(['sister.meals1@example.test', 'sister.meals2@example.test']);
+    }
   });
 });
 
@@ -389,8 +450,9 @@ function mealsWardWithLeader() {
 
 /** Submits a meals answer, ticks Make opportunity on it and runs the hourly job. Returns the draft row. */
 function draftFrom(gp, answers) {
-  gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp), answers));
-  const t = gp.table_(mealSheet(gp));
+  const kind = kindOf(answers);
+  gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp, kind), answers));
+  const t = gp.table_(mealSheet(gp, kind));
   const rows = t.rows();
   t.update(rows[rows.length - 1], { 'Make opportunity': true });
   gp.gpBegin_();
@@ -485,12 +547,32 @@ describe('task 4: Make opportunity makes a meal draft', () => {
     expect(gp.fakes.spreadsheet.rowsOf('Slots').filter((s) => s['Post id'] === p['Post id'])).toHaveLength(1);
   });
 
-  it('a meals kind whose Opportunity category names one id uses it for both paths', () => {
+  it("each meals kind's drafts go into its own Opportunity category, as typed in Categories", () => {
     const gp = mealsWardWithLeader();
+    expect(draftFrom(gp, BABY_ANSWERS).Category).toBe('meals-new-moms');
+    expect(draftFrom(gp, HARDSHIP_ANSWERS).Category).toBe('meals-hardship');
     const c = gp.serviceTab_('Categories');
-    c.update(c.find('Id', 'meal-request'), { 'Opportunity category': 'meals-new-moms' });
+    c.update(c.find('Id', HARDSHIP), { 'Opportunity category': 'meals-new-moms' });
     gp.gpBegin_();
-    expect(draftFrom(gp, HARDSHIP_ANSWERS).Category).toBe('meals-new-moms');
+    const p = draftFrom(gp, HARDSHIP_ANSWERS);
+    // Still a hardship draft (the adult, not Mom and Dad), just in the category Sam chose.
+    expect(p.Category).toBe('meals-new-moms');
+    expect(p['Coordinate with']).toBe('Carla');
+  });
+
+  it('hardship "Second adult" maps like Dad: ticked, their phone and email go to the draft', () => {
+    const gp = mealsWardWithLeader();
+    const p = draftFrom(gp, {
+      ...HARDSHIP_ANSWERS,
+      "Second adult's name": 'Dan Example',
+      "Second adult's phone": '555-0105',
+      "Second adult's email": 'dan.example@example.test',
+      'Who should the sisters coordinate with?': ['Second adult'],
+    });
+    expect(p['Coordinate with']).toBe('Dan');
+    expect(p['Family emails']).toBe('dan.example@example.test');
+    expect(p['Private details']).toBe('Address: 9 Sample Court\nDan: 555-0105');
+    expect(p.Title).toBe('Meals for the Example family');
   });
 });
 

@@ -28,16 +28,20 @@ var REQ_MAP = [
 ];
 
 /**
- * The meals form (2.6, decision 28): one form, two doors. The first question picks the path
- * (Google Forms section branching): the baby section or the hardship section, then the shared
- * section. Both paths ask "Who should the sisters coordinate with?" under the same title (and the
- * Other contact's name and phone), so each answer lands in one sheet column.
+ * The meals forms (2.7, decision 29): two plain forms, no branching and no prefilled question.
+ * Meals for New Moms & Dads asks about the parents and the baby; Meals for Members in Hardship
+ * asks about the person asking and an optional second adult. Both ask "Who should the sisters
+ * coordinate with?" (and the Other contact's name and phone) under the same titles, so each
+ * answer lands in one sheet column. The 2.6 one-form meals kind (meal-request, branching on
+ * "What are the meals for?") is archived; answers already in its sheet keep working through the
+ * same question titles (MEAL_MAP), MEAL_FOR and its hardship choices (MEAL_COORD_OLD_HARDSHIP).
  */
 var MEAL_FOR = ['A new baby', 'A member in hardship'];
 var MEAL_DROPOFF = ['Regular drop-off (knock or doorbell)', 'Quiet drop-off (text on arrival)'];
 var MEAL_OFTEN = ['Daily', 'Every other day', 'Specific dates'];
 var MEAL_COORD_BABY = ['Mom', 'Dad', 'Other'];
-var MEAL_COORD_HARDSHIP = ['Me', 'The second adult', 'Other'];
+var MEAL_COORD_HARDSHIP = ['You', 'Second adult', 'Other'];
+var MEAL_COORD_OLD_HARDSHIP = ['Me', 'The second adult', 'Other'];
 var MEAL_Q = {
   forWhat: 'What are the meals for?',
   momName: "Mom's name",
@@ -70,16 +74,13 @@ var MEAL_Q = {
   likes: 'Favorite foods or cuisines',
 };
 var MEAL_TEXT = {
-  opening:
-    'Congratulations on your new baby! Or, if times are hard right now, we are so sorry, and glad to help. The Relief Society service committee would love to bring your family some meals. Meals for a new baby usually start at least 3 days after baby arrives. Best guesses are fine: we will check in with you before anything is scheduled.',
-  babySection: 'About the baby and parents',
-  babyHelp: 'Congratulations! Best guesses are fine.',
-  hardshipSection: 'About you',
-  hardshipHelp: 'We are sorry things are hard. Thank you for letting us help.',
-  sharedSection: 'The meals',
-  sharedHelp: 'This helps the sisters who sign up bring the right meal at the right time.',
-  confirmation:
-    'Thank you. A meal coordinator will contact you soon.\n\nNew baby? After baby comes, we\'ll check back with you: if you\'re comfortable, we\'d love to share a photo, name, gender and birth date with the Relief Society presidency.',
+  babyOpening:
+    'Congratulations on your new baby! The Relief Society service committee would love to bring your family some meals. Meals for a new baby usually start at least 3 days after baby arrives. Best guesses are fine: we will check in with you before anything is scheduled.',
+  hardshipOpening: "We're so sorry you're going through a hard time. Fill this in and the Relief Society will be in touch.",
+  // The P.S. (decision 28 §2), on the baby form only.
+  babyConfirmation:
+    "Thank you. A meal coordinator will contact you soon.\n\nAfter baby comes, we'll check back with you: if you're comfortable, we'd love to share a photo, name, gender and birth date with the Relief Society presidency.",
+  hardshipConfirmation: 'Thank you. A meal coordinator will contact you soon.',
 };
 
 /** Question title → request sheet column (meals), with the longest answer kept. */
@@ -136,7 +137,7 @@ function joinNames_(list) {
 }
 
 function requestFormDescription_(s, c) {
-  var opening = c.Id === MEAL_REQUEST_ID ? [MEAL_TEXT.opening, ''] : [];
+  var opening = c.Id === MEAL_BABY_REQUEST_ID ? [MEAL_TEXT.babyOpening, ''] : c.Id === MEAL_HARDSHIP_REQUEST_ID ? [MEAL_TEXT.hardshipOpening, ''] : [];
   if (c.Id === GIVING_ID) {
     return [GIVING_TEXT.intro, '', FORM_FOOTER + (s.contact_email ? '\nContact: ' + s.contact_email : '')].join('\n');
   }
@@ -155,11 +156,12 @@ function shortText_(n) {
 }
 
 /**
- * The meals form's questions (spec section 2): the first question branches to the baby section or
- * the hardship section; both continue to the shared section (the baby section skips the hardship
- * one through the hardship page break's goToPage).
+ * A meals form's questions (2.7, decision 29): one plain form per kind, in the order of the spec
+ * (section 4), with no sections, no branching and no prefilled question. hardship: the Members in
+ * Hardship form (you and an optional second adult, nothing about a baby); otherwise the New Moms
+ * & Dads form (decision 28's baby questions).
  */
-function addMealQuestions_(form) {
+function addMealQuestions_(form, hardship) {
   var text = function (title, n, required, help) {
     var it = form.addTextItem().setTitle(title).setRequired(!!required).setValidation(shortText_(n));
     if (help) it.setHelpText(help);
@@ -172,71 +174,63 @@ function addMealQuestions_(form) {
       .setRequired(!!required)
       .setValidation(FormApp.createTextValidation().setHelpText('An email address.').requireTextIsEmail().build());
   };
-  var coordinate = function (choices) {
-    form.addCheckboxItem().setTitle(MEAL_Q.coordinate).setChoiceValues(choices).setRequired(false).setHelpText('The sisters bringing meals will reach out to the people you tick.');
-    text(MEAL_Q.otherName, 80, false, 'Only if you ticked Other.');
-    text(MEAL_Q.otherPhone, 40, false, 'Only if you ticked Other.');
+  var paragraph = function (title, n, help) {
+    var it = form
+      .addParagraphTextItem()
+      .setTitle(title)
+      .setRequired(false)
+      .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(n).build());
+    if (help) it.setHelpText(help);
+    return it;
   };
-  var first = form.addMultipleChoiceItem().setTitle(MEAL_Q.forWhat).setRequired(true);
-
-  var baby = form.addPageBreakItem().setTitle(MEAL_TEXT.babySection).setHelpText(MEAL_TEXT.babyHelp);
-  text(MEAL_Q.momName, 80, true);
-  text(MEAL_Q.momPhone, 40, true);
-  email(MEAL_Q.momEmail, false);
-  text(MEAL_Q.dadName, 80, false);
-  text(MEAL_Q.dadPhone, 40, false);
-  email(MEAL_Q.dadEmail, false);
-  form.addDateItem().setTitle(MEAL_Q.due).setRequired(true).setHelpText('Your best guess is fine.');
-  form.addDateItem().setTitle(MEAL_Q.induction).setRequired(false);
-  form.addMultipleChoiceItem().setTitle(MEAL_Q.gender).setChoiceValues(['Boy', 'Girl', 'Surprise']).setRequired(false);
-  coordinate(MEAL_COORD_BABY);
-
-  var hardship = form.addPageBreakItem().setTitle(MEAL_TEXT.hardshipSection).setHelpText(MEAL_TEXT.hardshipHelp);
-  text(MEAL_Q.yourName, 80, true);
-  text(MEAL_Q.yourPhone, 40, true);
-  email(MEAL_Q.yourEmail, false);
-  text(MEAL_Q.secondName, 80, false, 'Optional: another adult in your home the sisters may contact.');
-  text(MEAL_Q.secondPhone, 40, false);
-  email(MEAL_Q.secondEmail, false);
-  coordinate(MEAL_COORD_HARDSHIP);
-
-  var shared = form.addPageBreakItem().setTitle(MEAL_TEXT.sharedSection).setHelpText(MEAL_TEXT.sharedHelp);
-  // After the baby section, skip the hardship section.
-  hardship.setGoToPage(shared);
+  if (hardship) {
+    text(MEAL_Q.yourName, 80, true);
+    text(MEAL_Q.yourPhone, 40, true);
+    email(MEAL_Q.yourEmail, false);
+    text(MEAL_Q.secondName, 80, false, 'Optional: another adult in your home the sisters may contact.');
+    text(MEAL_Q.secondPhone, 40, false);
+    email(MEAL_Q.secondEmail, false);
+  } else {
+    text(MEAL_Q.momName, 80, true);
+    text(MEAL_Q.momPhone, 40, true);
+    email(MEAL_Q.momEmail, false);
+    text(MEAL_Q.dadName, 80, false);
+    text(MEAL_Q.dadPhone, 40, false);
+    email(MEAL_Q.dadEmail, false);
+  }
   form
     .addParagraphTextItem()
     .setTitle(MEAL_Q.address)
     .setRequired(true)
     .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(200).build());
-  text(MEAL_Q.start, 100, false, 'For example: 3 days after baby comes.');
+  if (!hardship) {
+    form.addDateItem().setTitle(MEAL_Q.due).setRequired(true).setHelpText('Your best guess is fine.');
+    form.addDateItem().setTitle(MEAL_Q.induction).setRequired(false);
+    form.addMultipleChoiceItem().setTitle(MEAL_Q.gender).setChoiceValues(['Boy', 'Girl', 'Surprise']).setRequired(false);
+  }
+  text(MEAL_Q.start, 100, false, hardship ? 'For example: next Monday.' : 'For example: 3 days after baby comes.');
   form.addMultipleChoiceItem().setTitle(MEAL_Q.often).setChoiceValues(MEAL_OFTEN).setRequired(true);
   text(MEAL_Q.dates, 200, false);
   text(MEAL_Q.window, 60, false, 'For example: 5:30–6:30 pm.');
   form.addMultipleChoiceItem().setTitle(MEAL_Q.dropoff).setChoiceValues(MEAL_DROPOFF).setRequired(true);
+  form
+    .addCheckboxItem()
+    .setTitle(MEAL_Q.coordinate)
+    .setChoiceValues(hardship ? MEAL_COORD_HARDSHIP : MEAL_COORD_BABY)
+    .setRequired(false)
+    .setHelpText('The sisters bringing meals will reach out to the people you tick.');
+  text(MEAL_Q.otherName, 80, false, 'Only if you ticked Other.');
+  text(MEAL_Q.otherPhone, 40, false, 'Only if you ticked Other.');
   text(MEAL_Q.adults, 10, false, 'Including any extra help staying with you.');
   text(MEAL_Q.kids, 10, false);
-  form
-    .addParagraphTextItem()
-    .setTitle(MEAL_Q.allergies)
-    .setRequired(false)
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(300).build());
-  form
-    .addParagraphTextItem()
-    .setTitle(MEAL_Q.likes)
-    .setRequired(false)
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(300).build());
-  form
-    .addParagraphTextItem()
-    .setTitle(REQ_Q.note)
-    .setRequired(false)
-    .setHelpText('Optional, up to 200 characters.')
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(200).build());
-  // The first question's choices jump to their section (set once the page breaks exist).
-  first.setChoices([first.createChoice(MEAL_FOR[0], baby), first.createChoice(MEAL_FOR[1], hardship)]);
+  paragraph(MEAL_Q.allergies, 300);
+  paragraph(MEAL_Q.likes, 300);
+  paragraph(REQ_Q.note, 200, 'Optional, up to 200 characters.');
 }
 
 function addRequestQuestions_(form, c) {
-  if (c.Id === MEAL_REQUEST_ID) return addMealQuestions_(form);
+  if (c.Id === MEAL_BABY_REQUEST_ID) return addMealQuestions_(form, false);
+  if (c.Id === MEAL_HARDSHIP_REQUEST_ID) return addMealQuestions_(form, true);
   var short = shortText_;
   form.addTextItem().setTitle(REQ_Q.name).setRequired(true).setValidation(short(80));
   form.addTextItem().setTitle(REQ_Q.contact).setRequired(true).setValidation(short(100));
@@ -268,7 +262,8 @@ function addRequestQuestions_(form, c) {
 }
 
 function requestFormConfirmation_(c) {
-  if (c.Id === MEAL_REQUEST_ID) return MEAL_TEXT.confirmation;
+  if (c.Id === MEAL_BABY_REQUEST_ID) return MEAL_TEXT.babyConfirmation;
+  if (c.Id === MEAL_HARDSHIP_REQUEST_ID) return MEAL_TEXT.hardshipConfirmation;
   return c.Id === GIVING_ID ? GIVING_TEXT.confirmation : 'Thank you. A leader will contact you.';
 }
 
@@ -286,9 +281,27 @@ function requestTable_(ss, row, categoryId) {
   return tabOf_(ss, REQUEST_TAB);
 }
 
-/** The request sheet's headers for a kind: the standard ones, then the meals ones (2.6). */
+/**
+ * The request sheet's headers for a kind: the standard ones, then that kind's meals ones (2.7:
+ * each meals kind only its own; the old 2.6 meal-request sheet keeps its full list).
+ */
 function requestHeadersFor_(categoryId) {
-  return categoryId === MEAL_REQUEST_ID ? REQUEST_HEADERS.concat(MEAL_REQUEST_HEADERS) : REQUEST_HEADERS;
+  if (categoryId === MEAL_BABY_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_BABY_HEADERS);
+  if (categoryId === MEAL_HARDSHIP_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_HARDSHIP_HEADERS);
+  if (categoryId === MEAL_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_REQUEST_HEADERS);
+  return REQUEST_HEADERS;
+}
+
+/** Whether request kind id is a meals kind (its drafts are meal posts; 2.6 or 2.7). */
+function isMealRequestKind_(id) {
+  return MEAL_REQUEST_IDS.indexOf(String(id == null ? '' : id)) >= 0;
+}
+
+/** Whether a meals request row is about a new baby (2.7: by its kind; the old 2.6 kind: by its Meals for answer). */
+function isBabyMealRow_(categoryId, r) {
+  if (categoryId === MEAL_BABY_REQUEST_ID) return true;
+  if (categoryId === MEAL_HARDSHIP_REQUEST_ID) return false;
+  return String((r && r['Meals for']) || '').trim() !== MEAL_FOR[1];
 }
 
 /** Adds any request-sheet column this version needs (e.g. Make opportunity) to an older sheet. */
@@ -305,8 +318,9 @@ function ensureRequestColumns_(ss, categoryId) {
 // ---------- turning a request into a draft opportunity (2.2, decision 19) ----------
 
 /**
- * The request kind's Opportunity category row, when it names a live Opportunity category. The
- * meals kind (2.6) names two, [new baby, hardship], and the row's Meals for answer picks one.
+ * The request kind's Opportunity category row, when it names a live Opportunity category. The old
+ * 2.6 meals kind names two, [new baby, hardship], and the row's Meals for answer picks one; the
+ * 2.7 meals kinds each name their own.
  */
 function draftCategoryFor_(kind, catsById, r) {
   var ids = splitList(kind['Opportunity category']);
@@ -399,19 +413,23 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   var v = function (k) {
     return String(r[k] == null ? '' : r[k]).trim();
   };
-  var baby = v('Meals for') !== MEAL_FOR[1];
+  var baby = isBabyMealRow_(kind.Id, r);
+  // Each person's tick: its choice on the form (hardship 2.7: You / Second adult, which map like
+  // Mom / Dad; the old 2.6 form said Me / The second adult).
   var people = baby
     ? [
-        { tick: MEAL_COORD_BABY[0], name: v("Mom's name"), phone: v("Mom's phone"), email: v("Mom's email") },
-        { tick: MEAL_COORD_BABY[1], name: v("Dad's name"), phone: v("Dad's phone"), email: v("Dad's email") },
+        { ticks: [MEAL_COORD_BABY[0]], name: v("Mom's name"), phone: v("Mom's phone"), email: v("Mom's email") },
+        { ticks: [MEAL_COORD_BABY[1]], name: v("Dad's name"), phone: v("Dad's phone"), email: v("Dad's email") },
       ]
     : [
-        { tick: MEAL_COORD_HARDSHIP[0], name: v('Adult name'), phone: v('Adult phone'), email: v('Adult email') },
-        { tick: MEAL_COORD_HARDSHIP[1], name: v('Second adult name'), phone: v('Second adult phone'), email: v('Second adult email') },
+        { ticks: [MEAL_COORD_HARDSHIP[0], MEAL_COORD_OLD_HARDSHIP[0]], name: v('Adult name'), phone: v('Adult phone'), email: v('Adult email') },
+        { ticks: [MEAL_COORD_HARDSHIP[1], MEAL_COORD_OLD_HARDSHIP[1]], name: v('Second adult name'), phone: v('Second adult phone'), email: v('Second adult email') },
       ];
   var ticks = splitList(v('Coordinate with'));
   var ticked = people.filter(function (p) {
-    return ticks.indexOf(p.tick) >= 0;
+    return p.ticks.some(function (t) {
+      return ticks.indexOf(t) >= 0;
+    });
   });
   var reach = ticked.length ? ticked : people;
   var title = mealTitle_(
@@ -428,7 +446,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   var lines = [];
   if (v('Address')) lines.push('Address: ' + v('Address'));
   reach.forEach(function (p) {
-    if (p.phone) lines.push((firstWord_(p.name) || p.tick) + ': ' + p.phone);
+    if (p.phone) lines.push((firstWord_(p.name) || p.ticks[0]) + ': ' + p.phone);
   });
   if (ticks.indexOf('Other') >= 0 && (v('Other contact name') || v('Other contact phone'))) {
     lines.push('Other contact: ' + [v('Other contact name'), v('Other contact phone')].filter(String).join(', '));
@@ -548,7 +566,7 @@ function makeDraftsFromRequests_() {
             var key = 'request ' + String(r['Request id']).trim();
             var post = byCreator[key];
             if (!post) {
-              var d = kind.Id === MEAL_REQUEST_ID ? mealDraftFromRequest_(s, kind, oc, r, now) : draftFromRequest_(s, kind, oc, r, today, now);
+              var d = isMealRequestKind_(kind.Id) ? mealDraftFromRequest_(s, kind, oc, r, now) : draftFromRequest_(s, kind, oc, r, today, now);
               postsT.append(d.post);
               if (d.slot) serviceTab_(TAB.slots).append(d.slot);
               post = d.post;
@@ -856,14 +874,17 @@ function alertAdmins_(lines) {
 }
 
 /**
- * Meals (2.6): every answer into its own column (MEAL_MAP), plus the standard Name and Phone or
- * email (the mother, or the person asking), so the sheet reads like the other request sheets.
+ * Meals: every answer into its own column (MEAL_MAP), only the columns that kind's sheet has (2.7:
+ * a baby sheet never gets hardship columns, nor the other way round), plus the standard Name and
+ * Phone or email (the mother, or the person asking), so the sheet reads like the other request
+ * sheets.
  */
-function mealRequestRow_(answers, row) {
+function mealRequestRow_(answers, row, categoryId) {
+  var cols = requestHeadersFor_(categoryId);
   MEAL_MAP.forEach(function (m) {
-    if (m[0] in answers) row[m[1]] = clip(String(answers[m[0]]).trim(), m[2]);
+    if (m[0] in answers && cols.indexOf(m[1]) >= 0) row[m[1]] = clip(String(answers[m[0]]).trim(), m[2]);
   });
-  var baby = row['Meals for'] !== MEAL_FOR[1];
+  var baby = isBabyMealRow_(categoryId, row);
   var name = baby ? row["Mom's name"] || row["Dad's name"] : row['Adult name'];
   var phone = baby ? row["Mom's phone"] || row["Dad's phone"] : row['Adult phone'];
   if (name) row.Name = clip(name, 80);
@@ -929,7 +950,7 @@ function gpOnRequestSubmit(e) {
       REQ_MAP.forEach(function (m) {
         if (m[0] in answers) row[m[1]] = clip(answers[m[0]].trim(), m[2]);
       });
-      if (cat.Id === MEAL_REQUEST_ID) mealRequestRow_(answers, row);
+      if (isMealRequestKind_(cat.Id)) mealRequestRow_(answers, row, cat.Id);
       requestTable_(SpreadsheetApp.openById(file['Sheet id']), row, cat.Id).append(row);
       return { file: file, cat: cat };
     });

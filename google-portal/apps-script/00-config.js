@@ -140,8 +140,10 @@ var REQUEST_TAB = 'Requests';
 var REQUEST_HEADERS = ['Request id', 'Received', 'Kind', 'Name', 'Phone or email', 'Moving', 'Moving date', 'For', 'Note', 'Offer', 'Status', 'Assigned to', 'Leader note', 'Closed on', 'Make opportunity', 'Copy contact to private details', 'Posted as'];
 var REQUEST_STATUS = ['New', 'In progress', 'Done', 'Declined'];
 /**
- * The meals request sheet's own columns (2.6, decision 28), after the standard ones: one per form
- * answer, then the columns the coordinators fill in by hand after the birth.
+ * The old one-form meals request sheet's own columns (2.6, decision 28; the meal-request kind,
+ * archived by 2.7 but its sheet keeps working), after the standard ones: one per form answer,
+ * then the columns the coordinators fill in by hand after the birth. Every 2.7 meals column is
+ * one of these, so this list is also the set of meals columns with a field note.
  */
 var MEAL_REQUEST_HEADERS = [
   'Meals for', "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Due date', 'Induction date', 'Boy, girl or surprise',
@@ -149,6 +151,19 @@ var MEAL_REQUEST_HEADERS = [
   'Address', 'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
   'Adults', 'Kids', 'Allergies', 'Favorite foods',
   "Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS',
+];
+/** 2.7 (decision 29): the Meals for New Moms & Dads request sheet's own columns, then the hand columns. */
+var MEAL_BABY_HEADERS = [
+  "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Address', 'Due date', 'Induction date', 'Boy, girl or surprise',
+  'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
+  'Adults', 'Kids', 'Allergies', 'Favorite foods',
+  "Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS',
+];
+/** 2.7 (decision 29): the Meals for Members in Hardship request sheet's own columns (nothing about a baby). */
+var MEAL_HARDSHIP_HEADERS = [
+  'Adult name', 'Adult phone', 'Adult email', 'Second adult name', 'Second adult phone', 'Second adult email', 'Address',
+  'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
+  'Adults', 'Kids', 'Allergies', 'Favorite foods',
 ];
 
 /** Tabs only the script writes; Sync sharing protects them (owner only). */
@@ -413,8 +428,8 @@ var FIELD_NOTES = {
     'Make opportunity': ['Tick to make a Draft opportunity from this request within the hour (only for kinds with an Opportunity category).', 'The box unticks itself.', 'Example: ticked'],
     'Copy contact to private details': ['Tick with Make opportunity to put the name and phone or email in the draft\'s private details.', 'Unticked: not copied.', 'Example: ticked'],
     'Posted as': ['What Make opportunity did. Written by the script: Draft made <date> — finish and publish it on the leader page (<title>, <post id>), or Not made: <why>.', 'Example: Draft made 2026-12-01 — finish and publish it on the leader page (Moving help, p1a2b3)'],
-    // Meals request sheet (2.6, decision 28): one column per form answer, then the hand columns.
-    'Meals for': ['Meals: the first answer, A new baby or A member in hardship. Make opportunity picks the category from it.', 'Example: A new baby'],
+    // Meals request sheets (2.6, decision 28; 2.7 two forms): one column per form answer, then the hand columns.
+    'Meals for': ['Old Meals form only (before 2.7): its first answer, A new baby or A member in hardship. Make opportunity picks the category from it.', 'The 2.7 meals forms have no such column.', 'Example: A new baby'],
     "Mom's name": ['Meals (new baby): the mother\'s name.', 'Blank: not given.', 'Example: Anna Sample'],
     "Mom's phone": ['Meals (new baby): the mother\'s phone. Private: only in the draft\'s private details, when she is ticked to coordinate, or when nobody is ticked.', 'Example: 555-0100'],
     "Mom's email": ['Meals (new baby): the mother\'s email. Goes to the post\'s Family emails when she is ticked to coordinate, or when nobody is ticked.', 'Blank: not given.', 'Example: anna.sample@example.test'],
@@ -424,7 +439,7 @@ var FIELD_NOTES = {
     'Due date': ['Meals (new baby): the due date, YYYY-MM-DD (a best guess is fine).', 'Example: 2027-01-15'],
     'Induction date': ['Meals (new baby): a planned induction date, YYYY-MM-DD.', 'Blank: none planned.', 'Example: 2027-01-10'],
     'Boy, girl or surprise': ['Meals (new baby): Boy, Girl or Surprise.', 'Blank: not answered.', 'Example: Surprise'],
-    'Adult name': ['Meals (hardship): the name of the person asking.', 'Blank: a new-baby request.', 'Example: Sister Sample'],
+    'Adult name': ['Meals (hardship): the name of the person asking.', 'Required on the form.', 'Example: Sister Sample'],
     'Adult phone': ['Meals (hardship): their phone. Private: only in the draft\'s private details, when they are ticked to coordinate, or when nobody is ticked.', 'Example: 555-0102'],
     'Adult email': ['Meals (hardship): their email. Goes to Family emails when they are ticked to coordinate, or when nobody is ticked.', 'Blank: not given.', 'Example: sister.sample@example.test'],
     'Second adult name': ['Meals (hardship): an optional second adult in the home.', 'Blank: none.', 'Example: Brother Sample'],
@@ -436,7 +451,7 @@ var FIELD_NOTES = {
     'Specific dates': ['Meals: the dates they asked for, when How often is Specific dates.', 'Blank: not specific dates.', 'Example: Jan 18, 20 and 22'],
     'Drop-off window': ['Meals: the best time to drop meals off. Public on the post.', 'Blank: not answered.', 'Example: 5:30-6:30 pm'],
     'Drop-off': ['Meals: Regular drop-off (knock or doorbell) or Quiet drop-off (text on arrival). Public on the post.', 'Example: Quiet drop-off (text on arrival)'],
-    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or Me, The second adult, Other (hardship).', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
+    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or You, Second adult, Other (hardship; Me, The second adult on the old Meals form).', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
     'Other contact name': ['Meals: the Other person to coordinate with. Private.', 'Blank: Other not ticked.', 'Example: Sister Helper'],
     'Other contact phone': ['Meals: the Other person\'s phone. Private.', 'Blank: Other not ticked.', 'Example: 555-0104'],
     Adults: ['Meals: how many adults the meals should feed, including extra help.', 'Blank: not answered.', 'Example: 2'],
@@ -486,11 +501,17 @@ var DEFAULT_CATEGORIES = [
 ];
 
 /**
- * Meals (2.6, decision 28): one request kind with one form (two Help tiles open it prefilled)
- * whose drafts go into one of two opportunity categories, by the form's first answer. Seeded
- * once by Id (seedMeals_); rows Sam typed are never overwritten. The old `meals` row stays.
+ * Meals. 2.6 (decision 28) had one request kind, meal-request, with one branching form. 2.7
+ * (decision 29) has two request kinds, each with its own plain form and its own opportunity
+ * category: meal-baby-request (Meals for New Moms & Dads → meals-new-moms) and
+ * meal-hardship-request (Meals for Members in Hardship → meals-hardship). Seeded once by Id
+ * (seedMeals_, seedMealForms_); rows Sam typed are never overwritten. The upgrade ticks Archived
+ * on meal-request once; its folder, sheet and rows keep working. The old `meals` row stays.
  */
 var MEAL_REQUEST_ID = 'meal-request';
+var MEAL_BABY_REQUEST_ID = 'meal-baby-request';
+var MEAL_HARDSHIP_REQUEST_ID = 'meal-hardship-request';
+var MEAL_REQUEST_IDS = [MEAL_REQUEST_ID, MEAL_BABY_REQUEST_ID, MEAL_HARDSHIP_REQUEST_ID];
 var MEAL_BABY_ID = 'meals-new-moms';
 var MEAL_HARDSHIP_ID = 'meals-hardship';
 var MEAL_CATEGORY_IDS = [MEAL_BABY_ID, MEAL_HARDSHIP_ID];
@@ -519,7 +540,8 @@ var MEAL_FIELDS = [
 var DROPOFF_KINDS = ['Regular', 'Quiet'];
 var FAMILY_EMAILS_MAX = 10;
 var MEAL_CATEGORIES = [
-  { Id: MEAL_REQUEST_ID, Name: 'Meals', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_BABY_ID + ', ' + MEAL_HARDSHIP_ID },
+  { Id: MEAL_BABY_REQUEST_ID, Name: 'Meals for New Moms & Dads', Icon: '🍼', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_BABY_ID },
+  { Id: MEAL_HARDSHIP_REQUEST_ID, Name: 'Meals for Members in Hardship', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_HARDSHIP_ID },
   { Id: MEAL_BABY_ID, Name: 'Meals for New Moms', Icon: '🍼', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
   { Id: MEAL_HARDSHIP_ID, Name: 'Meals for Members in Hardship', Icon: '🍲', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
 ];

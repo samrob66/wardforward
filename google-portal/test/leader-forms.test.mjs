@@ -3,6 +3,7 @@
 // plan docs/superpowers/plans/2026-11-29-google-portal-2.7-leader-forms.md.
 import { describe, it, expect } from 'vitest';
 import { loadPortal } from './harness.mjs';
+import { formSubmitEvent } from './fakes.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
@@ -168,5 +169,167 @@ describe('task 2: listForms', () => {
       const name = gp.fakes.spreadsheet.rowsOf('Categories').find((c) => c.Id === f.id).Name;
       expect(alert).toContain(name + ': ' + f.url);
     }
+  });
+});
+
+// ---------- task 4: two meals forms; the upgrade from 2.6 ----------
+
+const BABY = 'meal-baby-request';
+const HARDSHIP = 'meal-hardship-request';
+const OLD = 'meal-request';
+const OLD_ROW = { Id: OLD, Name: 'Meals', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': 'meals-new-moms, meals-hardship' };
+const OLD_BABY = {
+  'What are the meals for?': 'A new baby',
+  "Mom's name": 'Anna Sample',
+  "Mom's phone": '555-0100',
+  "Mom's email": 'anna.sample@example.test',
+  "Dad's name": 'Ben Sample',
+  "Dad's phone": '555-0101',
+  'Who should the sisters coordinate with?': ['Mom', 'Dad'],
+  Address: '123 Example Lane',
+  'How often?': 'Every other day',
+  'Drop-off': 'Quiet drop-off (text on arrival)',
+};
+const OLD_HARDSHIP = {
+  'What are the meals for?': 'A member in hardship',
+  'Your name': 'Carla Example',
+  'Your phone': '555-0102',
+  'Your email': 'carla.example@example.test',
+  'Who should the sisters coordinate with?': ['Me'],
+  Address: '9 Sample Court',
+  'How often?': 'Daily',
+  'Drop-off': 'Regular drop-off (knock or doorbell)',
+};
+const rowsOfKind = (gp, id) => gp.fakes.spreadsheets.get(fileOf(gp, id)['Sheet id']).rowsOf('Requests');
+const catRow = (gp, id) => gp.fakes.spreadsheet.rowsOf('Categories').find((c) => c.Id === id);
+
+/**
+ * A ward set up by 2.6: the one meals kind (meal-request) with its form, sheet and two test
+ * answers (one new baby, one hardship), and no 2.7 meals kinds; SCHEMA_VERSION phase-2.6.
+ */
+function install26() {
+  const gp = loadPortal({ seed: true });
+  const t = gp.serviceTab_('Categories');
+  for (const id of [BABY, HARDSHIP]) t.remove(t.find('Id', id));
+  t.append(OLD_ROW);
+  gp.gpBegin_();
+  gp.fakes.props.delete('SYSTEM_ID');
+  gp.gpMenuSetUp(); // (MEAL_FORMS_SEEDED is already set by the seed, so nothing is archived yet)
+  gp.gpBegin_();
+  const form = formOf(gp, OLD);
+  gp.gpOnRequestSubmit(formSubmitEvent(form, OLD_BABY, 'resp-a'));
+  gp.gpOnRequestSubmit(formSubmitEvent(form, OLD_HARDSHIP, 'resp-b'));
+  gp.gpBegin_();
+  gp.fakes.props.delete('MEAL_FORMS_SEEDED');
+  gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.6');
+  gp.fakes.mail.sent.length = 0;
+  return gp;
+}
+
+describe('task 4: the 2.6 meals kind becomes two plain forms', () => {
+  it('the upgrade adds the two kinds once and ticks Archived on meal-request once; its form, folder, sheet and rows stay', () => {
+    const gp = install26();
+    const before = { file: { ...fileOf(gp, OLD) }, forms: gp.fakes.forms.size, rows: rowsOfKind(gp, OLD).length };
+    expect(before.rows).toBe(2);
+    gp.ensureUpgraded_();
+    gp.gpBegin_();
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
+    expect(catRow(gp, OLD).Archived).toBe(true);
+    expect(catRow(gp, BABY)).toMatchObject({ Name: 'Meals for New Moms & Dads', 'Opportunity category': 'meals-new-moms', Notify: 'Coordinators', Archived: false });
+    expect(catRow(gp, HARDSHIP)).toMatchObject({ Name: 'Meals for Members in Hardship', 'Opportunity category': 'meals-hardship', Notify: 'Coordinators', Archived: false });
+    expect({ ...fileOf(gp, OLD) }).toEqual(before.file);
+    expect(gp.fakes.forms.has(before.file['Form id'])).toBe(true);
+    expect(rowsOfKind(gp, OLD)).toHaveLength(2);
+    // Again (and Set up): no second copy of either row.
+    gp.gpEnsureTabs_(gp.fakes.spreadsheet);
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    for (const id of [BABY, HARDSHIP, OLD]) expect(gp.fakes.spreadsheet.rowsOf('Categories').filter((c) => c.Id === id)).toHaveLength(1);
+  });
+
+  it('Archived is ticked only once: un-ticked by hand, it stays un-ticked', () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    const t = gp.serviceTab_('Categories');
+    t.update(t.find('Id', OLD), { Archived: false });
+    gp.gpEnsureTabs_(gp.fakes.spreadsheet);
+    gp.gpBegin_();
+    expect(catRow(gp, OLD).Archived).toBe(false);
+  });
+
+  it('Set up after the upgrade makes the two new forms and sheets, and never touches the archived form', () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    const old = formOf(gp, OLD);
+    const oldState = { title: old.title, description: old.description, items: old.items.length };
+    const before = gp.fakes.forms.size;
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    expect(gp.fakes.forms.size).toBe(before + 2);
+    expect({ title: old.title, description: old.description, items: old.items.length }).toEqual(oldState);
+    expect(formOf(gp, BABY).items.map((i) => i.title)).toContain('Due date');
+    expect(formOf(gp, HARDSHIP).items.map((i) => i.title)).toContain('Your name');
+    expect(gp.fakes.alerts.at(-1)).toContain('New request forms: Meals for New Moms & Dads, Meals for Members in Hardship.');
+    // The Forms tab offers the two new forms, not the archived one.
+    const ids = plain(gp.apiListForms_({ k: linkFor(gp, 'sister.example@example.test') })).forms.map((f) => f.id);
+    expect(ids).toEqual(expect.arrayContaining([BABY, HARDSHIP]));
+    expect(ids).not.toContain(OLD);
+  });
+
+  it("the old sheet's rows keep working: Make opportunity makes a new-baby and a hardship draft", () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    const ss = gp.fakes.spreadsheets.get(fileOf(gp, OLD)['Sheet id']);
+    const t = gp.table_(ss.getSheetByName('Requests'));
+    for (const r of t.rows()) t.update(r, { 'Make opportunity': true });
+    gp.gpBegin_();
+    expect(gp.makeDraftsFromRequests_()).toBe(2);
+    gp.gpBegin_();
+    const posts = gp.fakes.spreadsheet.rowsOf('Posts');
+    const baby = posts.find((p) => p.Category === 'meals-new-moms');
+    const hardship = posts.find((p) => p.Category === 'meals-hardship');
+    expect(baby).toMatchObject({ Title: 'Meals for the Sample family', 'Coordinate with': 'Anna and Ben', 'Drop-off': 'Quiet', 'Show on Serve': 'No', Status: 'Draft' });
+    expect(hardship).toMatchObject({ Title: 'Meals for the Example family', 'Coordinate with': 'Carla', 'Family emails': 'carla.example@example.test', 'Drop-off': 'Regular' });
+    expect(hardship['Private details']).toBe('Address: 9 Sample Court\nCarla: 555-0102');
+  });
+
+  it('an answer still sent to the old form is filed into its sheet the old way (with Meals for)', () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    gp.gpBegin_();
+    gp.gpOnRequestSubmit(formSubmitEvent(formOf(gp, OLD), OLD_HARDSHIP, 'resp-c'));
+    const rows = rowsOfKind(gp, OLD);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({ Kind: 'Meals', Name: 'Carla Example', 'Meals for': 'A member in hardship', 'Coordinate with': 'Me' });
+  });
+
+  it("the old sheet's closed rows are still purged after 30 days", () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    gp.gpBegin_();
+    const ss = gp.fakes.spreadsheets.get(fileOf(gp, OLD)['Sheet id']);
+    const t = gp.table_(ss.getSheetByName('Requests'));
+    t.update(t.rows()[0], { Status: 'Done', 'Closed on': '2026-10-20' });
+    gp.gpBegin_();
+    gp.dailyRequests_();
+    expect(rowsOfKind(gp, OLD).map((r) => r.Name)).toEqual(['Carla Example']);
+  });
+
+  it('a fresh install seeds only the two new kinds (no meal-request, nothing archived)', () => {
+    const gp = loadPortal({ seed: true });
+    const ids = gp.fakes.spreadsheet.rowsOf('Categories').map((c) => c.Id);
+    expect(ids).toContain(BABY);
+    expect(ids).toContain(HARDSHIP);
+    expect(ids).not.toContain(OLD);
+    expect(gp.fakes.spreadsheet.rowsOf('Categories').filter((c) => c.Archived)).toEqual([]);
+  });
+
+  it('every meals sheet column has a field note; the Meals for and Coordinate with notes name both versions', () => {
+    const gp = loadPortal();
+    for (const h of [...gp.MEAL_BABY_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]) expect(gp.FIELD_NOTES.requestSheet[h]).toBeTruthy();
+    expect(plain(gp.FIELD_NOTES.requestSheet['Meals for']).join(' ')).toContain('Old Meals form only (before 2.7)');
+    expect(plain(gp.FIELD_NOTES.requestSheet['Coordinate with']).join(' ')).toContain('You, Second adult, Other');
   });
 });

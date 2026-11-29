@@ -270,6 +270,7 @@ function gpEnsureTabs_(ss) {
   seedMovingNotify_(ss);
   seedMovingOpportunity_(ss);
   seedMeals_(ss);
+  seedMealForms_(ss);
   addDropdowns_(ss);
   writeReadMe_(ss);
 }
@@ -360,9 +361,9 @@ function ensureSettingsRows_(ss) {
 }
 
 /**
- * Once per project (2.6, decision 28): the meals request kind and its two opportunity categories,
- * each added only when no row has its Id. Never re-added after someone deletes it; a row Sam typed
- * is never changed.
+ * Once per project (2.6, decision 28; since 2.7 the two meals request kinds): the meals request
+ * kinds and their two opportunity categories, each added only when no row has its Id. Never
+ * re-added after someone deletes it; a row Sam typed is never changed.
  */
 function seedMeals_(ss) {
   var p = props_();
@@ -373,6 +374,26 @@ function seedMeals_(ss) {
   });
   if (add.length) t.appendMany(add);
   p.setProperty('MEALS_SEEDED', 'yes');
+}
+
+/**
+ * Once per project (2.7, decision 29), for a sheet seeded by 2.6: the two meals request kinds
+ * (meal-baby-request, meal-hardship-request) are added when no row has their Id, and the old
+ * one-form meal-request row gets Archived ticked, so its form is no longer offered. Its folder,
+ * sheet, rows and 30-day purge stay. A row Sam typed is never changed, a deleted row is never
+ * re-added, and an un-ticked Archived is left alone on later runs.
+ */
+function seedMealForms_(ss) {
+  var p = props_();
+  if (p.getProperty('MEAL_FORMS_SEEDED')) return;
+  var t = table_(ss.getSheetByName(TAB.categories));
+  var add = MEAL_CATEGORIES.filter(function (c) {
+    return c.Kind === CATEGORY_KIND.request && !t.find('Id', c.Id);
+  });
+  if (add.length) t.appendMany(add);
+  var old = t.find('Id', MEAL_REQUEST_ID);
+  if (old && !isTicked(old.Archived)) t.update(old, { Archived: true });
+  p.setProperty('MEAL_FORMS_SEEDED', 'yes');
 }
 
 /** Seeds the default categories once: only while the tab has never been seeded. */

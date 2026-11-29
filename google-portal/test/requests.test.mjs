@@ -129,10 +129,10 @@ const filesOf = (gp) => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'
 describe('buildRequestForms_', () => {
   it('makes one form, folder and month sheet per request category, once', () => {
     const { gp } = setupForms();
-    expect(filesOf(gp).map((f) => f['Category id'])).toEqual(['moving', 'christmas', 'other', 'christmas-giving', 'meal-request']);
+    expect(filesOf(gp).map((f) => f['Category id'])).toEqual(['moving', 'christmas', 'other', 'christmas-giving', 'meal-baby-request', 'meal-hardship-request']);
     gp.buildRequestForms_(gp.settings_(), gp.serviceTab_('Categories').rows());
-    expect(filesOf(gp)).toHaveLength(5);
-    expect(gp.fakes.forms.size).toBe(5);
+    expect(filesOf(gp)).toHaveLength(6);
+    expect(gp.fakes.forms.size).toBe(6);
     const f = filesOf(gp)[0];
     expect(f.Month).toBe('2026-12');
     expect(gp.fakes.drive.folders.get(f['Folder id']).name).toBe('Requests – Moving help');
@@ -177,8 +177,8 @@ describe('Set up refreshes request forms', () => {
     forms()[0].setTitle('Moving help — Old Ward Name');
     gp.gpMenuSetUp();
     gp.gpMenuSetUp();
-    expect(gp.fakes.forms.size).toBe(5);
-    expect(filesOf(gp)).toHaveLength(5);
+    expect(gp.fakes.forms.size).toBe(6);
+    expect(filesOf(gp)).toHaveLength(6);
     const [moving, christmas, other] = forms();
     expect(christmas.description).toContain('Only the bishopric and the Christmas gift coordinators see this request.');
     expect(other.description).toContain('Only the bishopric and the people they name see this request.');
@@ -285,7 +285,7 @@ describe('dailyRequests_', () => {
     expect(now.Month).toBe('2027-01');
     expect(now['Sheet id']).not.toBe(f['Sheet id']);
     // Every request file rotates; the old Moving file is among those permanently deleted.
-    expect(gp.fakes.drive.removed).toHaveLength(5);
+    expect(gp.fakes.drive.removed).toHaveLength(6);
     expect(gp.fakes.drive.removed).toContain(f['Sheet id']);
     const ss = gp.fakes.spreadsheets.get(now['Sheet id']);
     expect(ss.getName()).toBe('Requests – Moving help – 2027-01');

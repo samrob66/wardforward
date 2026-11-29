@@ -148,8 +148,10 @@ var REQUEST_TAB = 'Requests';
 var REQUEST_HEADERS = ['Request id', 'Received', 'Kind', 'Name', 'Phone or email', 'Moving', 'Moving date', 'For', 'Note', 'Offer', 'Status', 'Assigned to', 'Leader note', 'Closed on', 'Make opportunity', 'Copy contact to private details', 'Posted as'];
 var REQUEST_STATUS = ['New', 'In progress', 'Done', 'Declined'];
 /**
- * The meals request sheet's own columns (2.6, decision 28), after the standard ones: one per form
- * answer, then the columns the coordinators fill in by hand after the birth.
+ * The old one-form meals request sheet's own columns (2.6, decision 28; the meal-request kind,
+ * archived by 2.7 but its sheet keeps working), after the standard ones: one per form answer,
+ * then the columns the coordinators fill in by hand after the birth. Every 2.7 meals column is
+ * one of these, so this list is also the set of meals columns with a field note.
  */
 var MEAL_REQUEST_HEADERS = [
   'Meals for', "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Due date', 'Induction date', 'Boy, girl or surprise',
@@ -157,6 +159,19 @@ var MEAL_REQUEST_HEADERS = [
   'Address', 'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
   'Adults', 'Kids', 'Allergies', 'Favorite foods',
   "Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS',
+];
+/** 2.7 (decision 29): the Meals for New Moms & Dads request sheet's own columns, then the hand columns. */
+var MEAL_BABY_HEADERS = [
+  "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Address', 'Due date', 'Induction date', 'Boy, girl or surprise',
+  'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
+  'Adults', 'Kids', 'Allergies', 'Favorite foods',
+  "Baby's name", 'Gender', 'Birth date', 'Photo link', 'Shared with RS',
+];
+/** 2.7 (decision 29): the Meals for Members in Hardship request sheet's own columns (nothing about a baby). */
+var MEAL_HARDSHIP_HEADERS = [
+  'Adult name', 'Adult phone', 'Adult email', 'Second adult name', 'Second adult phone', 'Second adult email', 'Address',
+  'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone',
+  'Adults', 'Kids', 'Allergies', 'Favorite foods',
 ];
 
 /** Tabs only the script writes; Sync sharing protects them (owner only). */
@@ -421,8 +436,8 @@ var FIELD_NOTES = {
     'Make opportunity': ['Tick to make a Draft opportunity from this request within the hour (only for kinds with an Opportunity category).', 'The box unticks itself.', 'Example: ticked'],
     'Copy contact to private details': ['Tick with Make opportunity to put the name and phone or email in the draft\'s private details.', 'Unticked: not copied.', 'Example: ticked'],
     'Posted as': ['What Make opportunity did. Written by the script: Draft made <date> — finish and publish it on the leader page (<title>, <post id>), or Not made: <why>.', 'Example: Draft made 2026-12-01 — finish and publish it on the leader page (Moving help, p1a2b3)'],
-    // Meals request sheet (2.6, decision 28): one column per form answer, then the hand columns.
-    'Meals for': ['Meals: the first answer, A new baby or A member in hardship. Make opportunity picks the category from it.', 'Example: A new baby'],
+    // Meals request sheets (2.6, decision 28; 2.7 two forms): one column per form answer, then the hand columns.
+    'Meals for': ['Old Meals form only (before 2.7): its first answer, A new baby or A member in hardship. Make opportunity picks the category from it.', 'The 2.7 meals forms have no such column.', 'Example: A new baby'],
     "Mom's name": ['Meals (new baby): the mother\'s name.', 'Blank: not given.', 'Example: Anna Sample'],
     "Mom's phone": ['Meals (new baby): the mother\'s phone. Private: only in the draft\'s private details, when she is ticked to coordinate, or when nobody is ticked.', 'Example: 555-0100'],
     "Mom's email": ['Meals (new baby): the mother\'s email. Goes to the post\'s Family emails when she is ticked to coordinate, or when nobody is ticked.', 'Blank: not given.', 'Example: anna.sample@example.test'],
@@ -432,7 +447,7 @@ var FIELD_NOTES = {
     'Due date': ['Meals (new baby): the due date, YYYY-MM-DD (a best guess is fine).', 'Example: 2027-01-15'],
     'Induction date': ['Meals (new baby): a planned induction date, YYYY-MM-DD.', 'Blank: none planned.', 'Example: 2027-01-10'],
     'Boy, girl or surprise': ['Meals (new baby): Boy, Girl or Surprise.', 'Blank: not answered.', 'Example: Surprise'],
-    'Adult name': ['Meals (hardship): the name of the person asking.', 'Blank: a new-baby request.', 'Example: Sister Sample'],
+    'Adult name': ['Meals (hardship): the name of the person asking.', 'Required on the form.', 'Example: Sister Sample'],
     'Adult phone': ['Meals (hardship): their phone. Private: only in the draft\'s private details, when they are ticked to coordinate, or when nobody is ticked.', 'Example: 555-0102'],
     'Adult email': ['Meals (hardship): their email. Goes to Family emails when they are ticked to coordinate, or when nobody is ticked.', 'Blank: not given.', 'Example: sister.sample@example.test'],
     'Second adult name': ['Meals (hardship): an optional second adult in the home.', 'Blank: none.', 'Example: Brother Sample'],
@@ -444,7 +459,7 @@ var FIELD_NOTES = {
     'Specific dates': ['Meals: the dates they asked for, when How often is Specific dates.', 'Blank: not specific dates.', 'Example: Jan 18, 20 and 22'],
     'Drop-off window': ['Meals: the best time to drop meals off. Public on the post.', 'Blank: not answered.', 'Example: 5:30-6:30 pm'],
     'Drop-off': ['Meals: Regular drop-off (knock or doorbell) or Quiet drop-off (text on arrival). Public on the post.', 'Example: Quiet drop-off (text on arrival)'],
-    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or Me, The second adult, Other (hardship).', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
+    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or You, Second adult, Other (hardship; Me, The second adult on the old Meals form).', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
     'Other contact name': ['Meals: the Other person to coordinate with. Private.', 'Blank: Other not ticked.', 'Example: Sister Helper'],
     'Other contact phone': ['Meals: the Other person\'s phone. Private.', 'Blank: Other not ticked.', 'Example: 555-0104'],
     Adults: ['Meals: how many adults the meals should feed, including extra help.', 'Blank: not answered.', 'Example: 2'],
@@ -494,11 +509,17 @@ var DEFAULT_CATEGORIES = [
 ];
 
 /**
- * Meals (2.6, decision 28): one request kind with one form (two Help tiles open it prefilled)
- * whose drafts go into one of two opportunity categories, by the form's first answer. Seeded
- * once by Id (seedMeals_); rows Sam typed are never overwritten. The old `meals` row stays.
+ * Meals. 2.6 (decision 28) had one request kind, meal-request, with one branching form. 2.7
+ * (decision 29) has two request kinds, each with its own plain form and its own opportunity
+ * category: meal-baby-request (Meals for New Moms & Dads → meals-new-moms) and
+ * meal-hardship-request (Meals for Members in Hardship → meals-hardship). Seeded once by Id
+ * (seedMeals_, seedMealForms_); rows Sam typed are never overwritten. The upgrade ticks Archived
+ * on meal-request once; its folder, sheet and rows keep working. The old `meals` row stays.
  */
 var MEAL_REQUEST_ID = 'meal-request';
+var MEAL_BABY_REQUEST_ID = 'meal-baby-request';
+var MEAL_HARDSHIP_REQUEST_ID = 'meal-hardship-request';
+var MEAL_REQUEST_IDS = [MEAL_REQUEST_ID, MEAL_BABY_REQUEST_ID, MEAL_HARDSHIP_REQUEST_ID];
 var MEAL_BABY_ID = 'meals-new-moms';
 var MEAL_HARDSHIP_ID = 'meals-hardship';
 var MEAL_CATEGORY_IDS = [MEAL_BABY_ID, MEAL_HARDSHIP_ID];
@@ -527,7 +548,8 @@ var MEAL_FIELDS = [
 var DROPOFF_KINDS = ['Regular', 'Quiet'];
 var FAMILY_EMAILS_MAX = 10;
 var MEAL_CATEGORIES = [
-  { Id: MEAL_REQUEST_ID, Name: 'Meals', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_BABY_ID + ', ' + MEAL_HARDSHIP_ID },
+  { Id: MEAL_BABY_REQUEST_ID, Name: 'Meals for New Moms & Dads', Icon: '🍼', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_BABY_ID },
+  { Id: MEAL_HARDSHIP_REQUEST_ID, Name: 'Meals for Members in Hardship', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_HARDSHIP_ID },
   { Id: MEAL_BABY_ID, Name: 'Meals for New Moms', Icon: '🍼', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
   { Id: MEAL_HARDSHIP_ID, Name: 'Meals for Members in Hardship', Icon: '🍲', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
 ];
@@ -1233,6 +1255,7 @@ function gpEnsureTabs_(ss) {
   seedMovingNotify_(ss);
   seedMovingOpportunity_(ss);
   seedMeals_(ss);
+  seedMealForms_(ss);
   addDropdowns_(ss);
   writeReadMe_(ss);
 }
@@ -1323,9 +1346,9 @@ function ensureSettingsRows_(ss) {
 }
 
 /**
- * Once per project (2.6, decision 28): the meals request kind and its two opportunity categories,
- * each added only when no row has its Id. Never re-added after someone deletes it; a row Sam typed
- * is never changed.
+ * Once per project (2.6, decision 28; since 2.7 the two meals request kinds): the meals request
+ * kinds and their two opportunity categories, each added only when no row has its Id. Never
+ * re-added after someone deletes it; a row Sam typed is never changed.
  */
 function seedMeals_(ss) {
   var p = props_();
@@ -1336,6 +1359,26 @@ function seedMeals_(ss) {
   });
   if (add.length) t.appendMany(add);
   p.setProperty('MEALS_SEEDED', 'yes');
+}
+
+/**
+ * Once per project (2.7, decision 29), for a sheet seeded by 2.6: the two meals request kinds
+ * (meal-baby-request, meal-hardship-request) are added when no row has their Id, and the old
+ * one-form meal-request row gets Archived ticked, so its form is no longer offered. Its folder,
+ * sheet, rows and 30-day purge stay. A row Sam typed is never changed, a deleted row is never
+ * re-added, and an un-ticked Archived is left alone on later runs.
+ */
+function seedMealForms_(ss) {
+  var p = props_();
+  if (p.getProperty('MEAL_FORMS_SEEDED')) return;
+  var t = table_(ss.getSheetByName(TAB.categories));
+  var add = MEAL_CATEGORIES.filter(function (c) {
+    return c.Kind === CATEGORY_KIND.request && !t.find('Id', c.Id);
+  });
+  if (add.length) t.appendMany(add);
+  var old = t.find('Id', MEAL_REQUEST_ID);
+  if (old && !isTicked(old.Archived)) t.update(old, { Archived: true });
+  p.setProperty('MEAL_FORMS_SEEDED', 'yes');
 }
 
 /** Seeds the default categories once: only while the tab has never been seeded. */
@@ -5798,16 +5841,20 @@ var REQ_MAP = [
 ];
 
 /**
- * The meals form (2.6, decision 28): one form, two doors. The first question picks the path
- * (Google Forms section branching): the baby section or the hardship section, then the shared
- * section. Both paths ask "Who should the sisters coordinate with?" under the same title (and the
- * Other contact's name and phone), so each answer lands in one sheet column.
+ * The meals forms (2.7, decision 29): two plain forms, no branching and no prefilled question.
+ * Meals for New Moms & Dads asks about the parents and the baby; Meals for Members in Hardship
+ * asks about the person asking and an optional second adult. Both ask "Who should the sisters
+ * coordinate with?" (and the Other contact's name and phone) under the same titles, so each
+ * answer lands in one sheet column. The 2.6 one-form meals kind (meal-request, branching on
+ * "What are the meals for?") is archived; answers already in its sheet keep working through the
+ * same question titles (MEAL_MAP), MEAL_FOR and its hardship choices (MEAL_COORD_OLD_HARDSHIP).
  */
 var MEAL_FOR = ['A new baby', 'A member in hardship'];
 var MEAL_DROPOFF = ['Regular drop-off (knock or doorbell)', 'Quiet drop-off (text on arrival)'];
 var MEAL_OFTEN = ['Daily', 'Every other day', 'Specific dates'];
 var MEAL_COORD_BABY = ['Mom', 'Dad', 'Other'];
-var MEAL_COORD_HARDSHIP = ['Me', 'The second adult', 'Other'];
+var MEAL_COORD_HARDSHIP = ['You', 'Second adult', 'Other'];
+var MEAL_COORD_OLD_HARDSHIP = ['Me', 'The second adult', 'Other'];
 var MEAL_Q = {
   forWhat: 'What are the meals for?',
   momName: "Mom's name",
@@ -5840,16 +5887,13 @@ var MEAL_Q = {
   likes: 'Favorite foods or cuisines',
 };
 var MEAL_TEXT = {
-  opening:
-    'Congratulations on your new baby! Or, if times are hard right now, we are so sorry, and glad to help. The Relief Society service committee would love to bring your family some meals. Meals for a new baby usually start at least 3 days after baby arrives. Best guesses are fine: we will check in with you before anything is scheduled.',
-  babySection: 'About the baby and parents',
-  babyHelp: 'Congratulations! Best guesses are fine.',
-  hardshipSection: 'About you',
-  hardshipHelp: 'We are sorry things are hard. Thank you for letting us help.',
-  sharedSection: 'The meals',
-  sharedHelp: 'This helps the sisters who sign up bring the right meal at the right time.',
-  confirmation:
-    'Thank you. A meal coordinator will contact you soon.\n\nNew baby? After baby comes, we\'ll check back with you: if you\'re comfortable, we\'d love to share a photo, name, gender and birth date with the Relief Society presidency.',
+  babyOpening:
+    'Congratulations on your new baby! The Relief Society service committee would love to bring your family some meals. Meals for a new baby usually start at least 3 days after baby arrives. Best guesses are fine: we will check in with you before anything is scheduled.',
+  hardshipOpening: "We're so sorry you're going through a hard time. Fill this in and the Relief Society will be in touch.",
+  // The P.S. (decision 28 §2), on the baby form only.
+  babyConfirmation:
+    "Thank you. A meal coordinator will contact you soon.\n\nAfter baby comes, we'll check back with you: if you're comfortable, we'd love to share a photo, name, gender and birth date with the Relief Society presidency.",
+  hardshipConfirmation: 'Thank you. A meal coordinator will contact you soon.',
 };
 
 /** Question title → request sheet column (meals), with the longest answer kept. */
@@ -5906,7 +5950,7 @@ function joinNames_(list) {
 }
 
 function requestFormDescription_(s, c) {
-  var opening = c.Id === MEAL_REQUEST_ID ? [MEAL_TEXT.opening, ''] : [];
+  var opening = c.Id === MEAL_BABY_REQUEST_ID ? [MEAL_TEXT.babyOpening, ''] : c.Id === MEAL_HARDSHIP_REQUEST_ID ? [MEAL_TEXT.hardshipOpening, ''] : [];
   if (c.Id === GIVING_ID) {
     return [GIVING_TEXT.intro, '', FORM_FOOTER + (s.contact_email ? '\nContact: ' + s.contact_email : '')].join('\n');
   }
@@ -5925,11 +5969,12 @@ function shortText_(n) {
 }
 
 /**
- * The meals form's questions (spec section 2): the first question branches to the baby section or
- * the hardship section; both continue to the shared section (the baby section skips the hardship
- * one through the hardship page break's goToPage).
+ * A meals form's questions (2.7, decision 29): one plain form per kind, in the order of the spec
+ * (section 4), with no sections, no branching and no prefilled question. hardship: the Members in
+ * Hardship form (you and an optional second adult, nothing about a baby); otherwise the New Moms
+ * & Dads form (decision 28's baby questions).
  */
-function addMealQuestions_(form) {
+function addMealQuestions_(form, hardship) {
   var text = function (title, n, required, help) {
     var it = form.addTextItem().setTitle(title).setRequired(!!required).setValidation(shortText_(n));
     if (help) it.setHelpText(help);
@@ -5942,71 +5987,63 @@ function addMealQuestions_(form) {
       .setRequired(!!required)
       .setValidation(FormApp.createTextValidation().setHelpText('An email address.').requireTextIsEmail().build());
   };
-  var coordinate = function (choices) {
-    form.addCheckboxItem().setTitle(MEAL_Q.coordinate).setChoiceValues(choices).setRequired(false).setHelpText('The sisters bringing meals will reach out to the people you tick.');
-    text(MEAL_Q.otherName, 80, false, 'Only if you ticked Other.');
-    text(MEAL_Q.otherPhone, 40, false, 'Only if you ticked Other.');
+  var paragraph = function (title, n, help) {
+    var it = form
+      .addParagraphTextItem()
+      .setTitle(title)
+      .setRequired(false)
+      .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(n).build());
+    if (help) it.setHelpText(help);
+    return it;
   };
-  var first = form.addMultipleChoiceItem().setTitle(MEAL_Q.forWhat).setRequired(true);
-
-  var baby = form.addPageBreakItem().setTitle(MEAL_TEXT.babySection).setHelpText(MEAL_TEXT.babyHelp);
-  text(MEAL_Q.momName, 80, true);
-  text(MEAL_Q.momPhone, 40, true);
-  email(MEAL_Q.momEmail, false);
-  text(MEAL_Q.dadName, 80, false);
-  text(MEAL_Q.dadPhone, 40, false);
-  email(MEAL_Q.dadEmail, false);
-  form.addDateItem().setTitle(MEAL_Q.due).setRequired(true).setHelpText('Your best guess is fine.');
-  form.addDateItem().setTitle(MEAL_Q.induction).setRequired(false);
-  form.addMultipleChoiceItem().setTitle(MEAL_Q.gender).setChoiceValues(['Boy', 'Girl', 'Surprise']).setRequired(false);
-  coordinate(MEAL_COORD_BABY);
-
-  var hardship = form.addPageBreakItem().setTitle(MEAL_TEXT.hardshipSection).setHelpText(MEAL_TEXT.hardshipHelp);
-  text(MEAL_Q.yourName, 80, true);
-  text(MEAL_Q.yourPhone, 40, true);
-  email(MEAL_Q.yourEmail, false);
-  text(MEAL_Q.secondName, 80, false, 'Optional: another adult in your home the sisters may contact.');
-  text(MEAL_Q.secondPhone, 40, false);
-  email(MEAL_Q.secondEmail, false);
-  coordinate(MEAL_COORD_HARDSHIP);
-
-  var shared = form.addPageBreakItem().setTitle(MEAL_TEXT.sharedSection).setHelpText(MEAL_TEXT.sharedHelp);
-  // After the baby section, skip the hardship section.
-  hardship.setGoToPage(shared);
+  if (hardship) {
+    text(MEAL_Q.yourName, 80, true);
+    text(MEAL_Q.yourPhone, 40, true);
+    email(MEAL_Q.yourEmail, false);
+    text(MEAL_Q.secondName, 80, false, 'Optional: another adult in your home the sisters may contact.');
+    text(MEAL_Q.secondPhone, 40, false);
+    email(MEAL_Q.secondEmail, false);
+  } else {
+    text(MEAL_Q.momName, 80, true);
+    text(MEAL_Q.momPhone, 40, true);
+    email(MEAL_Q.momEmail, false);
+    text(MEAL_Q.dadName, 80, false);
+    text(MEAL_Q.dadPhone, 40, false);
+    email(MEAL_Q.dadEmail, false);
+  }
   form
     .addParagraphTextItem()
     .setTitle(MEAL_Q.address)
     .setRequired(true)
     .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(200).build());
-  text(MEAL_Q.start, 100, false, 'For example: 3 days after baby comes.');
+  if (!hardship) {
+    form.addDateItem().setTitle(MEAL_Q.due).setRequired(true).setHelpText('Your best guess is fine.');
+    form.addDateItem().setTitle(MEAL_Q.induction).setRequired(false);
+    form.addMultipleChoiceItem().setTitle(MEAL_Q.gender).setChoiceValues(['Boy', 'Girl', 'Surprise']).setRequired(false);
+  }
+  text(MEAL_Q.start, 100, false, hardship ? 'For example: next Monday.' : 'For example: 3 days after baby comes.');
   form.addMultipleChoiceItem().setTitle(MEAL_Q.often).setChoiceValues(MEAL_OFTEN).setRequired(true);
   text(MEAL_Q.dates, 200, false);
   text(MEAL_Q.window, 60, false, 'For example: 5:30–6:30 pm.');
   form.addMultipleChoiceItem().setTitle(MEAL_Q.dropoff).setChoiceValues(MEAL_DROPOFF).setRequired(true);
+  form
+    .addCheckboxItem()
+    .setTitle(MEAL_Q.coordinate)
+    .setChoiceValues(hardship ? MEAL_COORD_HARDSHIP : MEAL_COORD_BABY)
+    .setRequired(false)
+    .setHelpText('The sisters bringing meals will reach out to the people you tick.');
+  text(MEAL_Q.otherName, 80, false, 'Only if you ticked Other.');
+  text(MEAL_Q.otherPhone, 40, false, 'Only if you ticked Other.');
   text(MEAL_Q.adults, 10, false, 'Including any extra help staying with you.');
   text(MEAL_Q.kids, 10, false);
-  form
-    .addParagraphTextItem()
-    .setTitle(MEAL_Q.allergies)
-    .setRequired(false)
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(300).build());
-  form
-    .addParagraphTextItem()
-    .setTitle(MEAL_Q.likes)
-    .setRequired(false)
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(300).build());
-  form
-    .addParagraphTextItem()
-    .setTitle(REQ_Q.note)
-    .setRequired(false)
-    .setHelpText('Optional, up to 200 characters.')
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthLessThanOrEqualTo(200).build());
-  // The first question's choices jump to their section (set once the page breaks exist).
-  first.setChoices([first.createChoice(MEAL_FOR[0], baby), first.createChoice(MEAL_FOR[1], hardship)]);
+  paragraph(MEAL_Q.allergies, 300);
+  paragraph(MEAL_Q.likes, 300);
+  paragraph(REQ_Q.note, 200, 'Optional, up to 200 characters.');
 }
 
 function addRequestQuestions_(form, c) {
-  if (c.Id === MEAL_REQUEST_ID) return addMealQuestions_(form);
+  if (c.Id === MEAL_BABY_REQUEST_ID) return addMealQuestions_(form, false);
+  if (c.Id === MEAL_HARDSHIP_REQUEST_ID) return addMealQuestions_(form, true);
   var short = shortText_;
   form.addTextItem().setTitle(REQ_Q.name).setRequired(true).setValidation(short(80));
   form.addTextItem().setTitle(REQ_Q.contact).setRequired(true).setValidation(short(100));
@@ -6038,7 +6075,8 @@ function addRequestQuestions_(form, c) {
 }
 
 function requestFormConfirmation_(c) {
-  if (c.Id === MEAL_REQUEST_ID) return MEAL_TEXT.confirmation;
+  if (c.Id === MEAL_BABY_REQUEST_ID) return MEAL_TEXT.babyConfirmation;
+  if (c.Id === MEAL_HARDSHIP_REQUEST_ID) return MEAL_TEXT.hardshipConfirmation;
   return c.Id === GIVING_ID ? GIVING_TEXT.confirmation : 'Thank you. A leader will contact you.';
 }
 
@@ -6056,9 +6094,27 @@ function requestTable_(ss, row, categoryId) {
   return tabOf_(ss, REQUEST_TAB);
 }
 
-/** The request sheet's headers for a kind: the standard ones, then the meals ones (2.6). */
+/**
+ * The request sheet's headers for a kind: the standard ones, then that kind's meals ones (2.7:
+ * each meals kind only its own; the old 2.6 meal-request sheet keeps its full list).
+ */
 function requestHeadersFor_(categoryId) {
-  return categoryId === MEAL_REQUEST_ID ? REQUEST_HEADERS.concat(MEAL_REQUEST_HEADERS) : REQUEST_HEADERS;
+  if (categoryId === MEAL_BABY_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_BABY_HEADERS);
+  if (categoryId === MEAL_HARDSHIP_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_HARDSHIP_HEADERS);
+  if (categoryId === MEAL_REQUEST_ID) return REQUEST_HEADERS.concat(MEAL_REQUEST_HEADERS);
+  return REQUEST_HEADERS;
+}
+
+/** Whether request kind id is a meals kind (its drafts are meal posts; 2.6 or 2.7). */
+function isMealRequestKind_(id) {
+  return MEAL_REQUEST_IDS.indexOf(String(id == null ? '' : id)) >= 0;
+}
+
+/** Whether a meals request row is about a new baby (2.7: by its kind; the old 2.6 kind: by its Meals for answer). */
+function isBabyMealRow_(categoryId, r) {
+  if (categoryId === MEAL_BABY_REQUEST_ID) return true;
+  if (categoryId === MEAL_HARDSHIP_REQUEST_ID) return false;
+  return String((r && r['Meals for']) || '').trim() !== MEAL_FOR[1];
 }
 
 /** Adds any request-sheet column this version needs (e.g. Make opportunity) to an older sheet. */
@@ -6075,8 +6131,9 @@ function ensureRequestColumns_(ss, categoryId) {
 // ---------- turning a request into a draft opportunity (2.2, decision 19) ----------
 
 /**
- * The request kind's Opportunity category row, when it names a live Opportunity category. The
- * meals kind (2.6) names two, [new baby, hardship], and the row's Meals for answer picks one.
+ * The request kind's Opportunity category row, when it names a live Opportunity category. The old
+ * 2.6 meals kind names two, [new baby, hardship], and the row's Meals for answer picks one; the
+ * 2.7 meals kinds each name their own.
  */
 function draftCategoryFor_(kind, catsById, r) {
   var ids = splitList(kind['Opportunity category']);
@@ -6169,19 +6226,23 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   var v = function (k) {
     return String(r[k] == null ? '' : r[k]).trim();
   };
-  var baby = v('Meals for') !== MEAL_FOR[1];
+  var baby = isBabyMealRow_(kind.Id, r);
+  // Each person's tick: its choice on the form (hardship 2.7: You / Second adult, which map like
+  // Mom / Dad; the old 2.6 form said Me / The second adult).
   var people = baby
     ? [
-        { tick: MEAL_COORD_BABY[0], name: v("Mom's name"), phone: v("Mom's phone"), email: v("Mom's email") },
-        { tick: MEAL_COORD_BABY[1], name: v("Dad's name"), phone: v("Dad's phone"), email: v("Dad's email") },
+        { ticks: [MEAL_COORD_BABY[0]], name: v("Mom's name"), phone: v("Mom's phone"), email: v("Mom's email") },
+        { ticks: [MEAL_COORD_BABY[1]], name: v("Dad's name"), phone: v("Dad's phone"), email: v("Dad's email") },
       ]
     : [
-        { tick: MEAL_COORD_HARDSHIP[0], name: v('Adult name'), phone: v('Adult phone'), email: v('Adult email') },
-        { tick: MEAL_COORD_HARDSHIP[1], name: v('Second adult name'), phone: v('Second adult phone'), email: v('Second adult email') },
+        { ticks: [MEAL_COORD_HARDSHIP[0], MEAL_COORD_OLD_HARDSHIP[0]], name: v('Adult name'), phone: v('Adult phone'), email: v('Adult email') },
+        { ticks: [MEAL_COORD_HARDSHIP[1], MEAL_COORD_OLD_HARDSHIP[1]], name: v('Second adult name'), phone: v('Second adult phone'), email: v('Second adult email') },
       ];
   var ticks = splitList(v('Coordinate with'));
   var ticked = people.filter(function (p) {
-    return ticks.indexOf(p.tick) >= 0;
+    return p.ticks.some(function (t) {
+      return ticks.indexOf(t) >= 0;
+    });
   });
   var reach = ticked.length ? ticked : people;
   var title = mealTitle_(
@@ -6198,7 +6259,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   var lines = [];
   if (v('Address')) lines.push('Address: ' + v('Address'));
   reach.forEach(function (p) {
-    if (p.phone) lines.push((firstWord_(p.name) || p.tick) + ': ' + p.phone);
+    if (p.phone) lines.push((firstWord_(p.name) || p.ticks[0]) + ': ' + p.phone);
   });
   if (ticks.indexOf('Other') >= 0 && (v('Other contact name') || v('Other contact phone'))) {
     lines.push('Other contact: ' + [v('Other contact name'), v('Other contact phone')].filter(String).join(', '));
@@ -6318,7 +6379,7 @@ function makeDraftsFromRequests_() {
             var key = 'request ' + String(r['Request id']).trim();
             var post = byCreator[key];
             if (!post) {
-              var d = kind.Id === MEAL_REQUEST_ID ? mealDraftFromRequest_(s, kind, oc, r, now) : draftFromRequest_(s, kind, oc, r, today, now);
+              var d = isMealRequestKind_(kind.Id) ? mealDraftFromRequest_(s, kind, oc, r, now) : draftFromRequest_(s, kind, oc, r, today, now);
               postsT.append(d.post);
               if (d.slot) serviceTab_(TAB.slots).append(d.slot);
               post = d.post;
@@ -6626,14 +6687,17 @@ function alertAdmins_(lines) {
 }
 
 /**
- * Meals (2.6): every answer into its own column (MEAL_MAP), plus the standard Name and Phone or
- * email (the mother, or the person asking), so the sheet reads like the other request sheets.
+ * Meals: every answer into its own column (MEAL_MAP), only the columns that kind's sheet has (2.7:
+ * a baby sheet never gets hardship columns, nor the other way round), plus the standard Name and
+ * Phone or email (the mother, or the person asking), so the sheet reads like the other request
+ * sheets.
  */
-function mealRequestRow_(answers, row) {
+function mealRequestRow_(answers, row, categoryId) {
+  var cols = requestHeadersFor_(categoryId);
   MEAL_MAP.forEach(function (m) {
-    if (m[0] in answers) row[m[1]] = clip(String(answers[m[0]]).trim(), m[2]);
+    if (m[0] in answers && cols.indexOf(m[1]) >= 0) row[m[1]] = clip(String(answers[m[0]]).trim(), m[2]);
   });
-  var baby = row['Meals for'] !== MEAL_FOR[1];
+  var baby = isBabyMealRow_(categoryId, row);
   var name = baby ? row["Mom's name"] || row["Dad's name"] : row['Adult name'];
   var phone = baby ? row["Mom's phone"] || row["Dad's phone"] : row['Adult phone'];
   if (name) row.Name = clip(name, 80);
@@ -6699,7 +6763,7 @@ function gpOnRequestSubmit(e) {
       REQ_MAP.forEach(function (m) {
         if (m[0] in answers) row[m[1]] = clip(answers[m[0]].trim(), m[2]);
       });
-      if (cat.Id === MEAL_REQUEST_ID) mealRequestRow_(answers, row);
+      if (isMealRequestKind_(cat.Id)) mealRequestRow_(answers, row, cat.Id);
       requestTable_(SpreadsheetApp.openById(file['Sheet id']), row, cat.Id).append(row);
       return { file: file, cat: cat };
     });
@@ -7805,4 +7869,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section.\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\").\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  QR code: the card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave the button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Hymnal (2.5): Georgia, navy, a 1px navy rule under each heading, items between hairlines. */\n  .gp-hub-cols { display: grid; grid-template-columns: 1fr; gap: 0 1.25rem; max-width: 760px; margin: 0 auto 1.25rem; font-family: Georgia, 'Times New Roman', serif; color: #2c3a4a; }\n  .gp-hub-section { min-width: 0; margin: 0 0 1rem; }\n  .gp-hub-section h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; font-weight: normal; color: #1d3557; margin: 0 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid #1d3557; }\n  .gp-hub-card { border-top: 1px solid #d9dde3; border-bottom: 1px solid #d9dde3; }\n  .gp-hub-card:hover { background: rgba(29, 53, 87, 0.03); }\n  .gp-hub-top { display: flex; align-items: stretch; }\n  .gp-hub-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding: 0.6rem 0.25rem 0.1rem; text-decoration: none; color: #1d3557; }\n  .gp-hub-icon { flex: none; display: flex; align-items: center; color: #8a7637; }\n  .gp-hub-title { display: block; font-size: 1rem; font-weight: normal; line-height: 1.3; color: #1d3557; }\n  .gp-hub-qr { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-width: 76px; min-height: 44px; padding: 0 0.6rem; background: transparent; border: none; cursor: pointer; color: #1d3557; font-family: inherit; font-size: 0.74rem; line-height: 1.2; text-align: center; }\n  .gp-hub-qr:hover { background: #f4f7fc; }\n  .gp-hub-qr svg { flex: none; width: 1.4em; height: 1.4em; }\n  .gp-hub-main:focus-visible, .gp-hub-qr:focus-visible { outline: 2px solid #1d3557; outline-offset: -2px; }\n  .gp-hub-link { display: block; font-size: 0.78rem; color: #5b6776; padding: 0 0.25rem 0.55rem 2.15rem; }\n</style>\n<div class=\"gp-hub-cols\">\n  <section class=\"gp-hub-section\" aria-labelledby=\"gp-hub-serve\">\n    <h2 id=\"gp-hub-serve\">Service Opportunities</h2>\n    <div class=\"gp-hub-card\">\n      <div class=\"gp-hub-top\">\n        <a class=\"gp-hub-main\" href=\"serve.html\">\n          <span class=\"gp-hub-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></span>\n          <strong class=\"gp-hub-title\">Ways to serve in {{WARD_NAME}}</strong>\n        </a>\n        <button class=\"gp-hub-qr\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n          <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z\"/></svg>\n          Show<br>QR Code\n        </button>\n      </div>\n      <div class=\"gp-hub-link\">{{SERVE_SHORT_LINK}}</div>\n    </div>\n  </section>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "8dd03177c64c";
+var GP_BUILD = "61db2acff875";

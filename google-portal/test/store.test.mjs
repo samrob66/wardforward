@@ -76,7 +76,7 @@ describe('gpEnsureTabs_', () => {
     const cats = gp.serviceTab_('Categories').rows();
     expect(cats.map((c) => c.Id)).toEqual([
       'moving', 'christmas', 'other', 'christmas-giving', 'meals', 'moving-help', 'service-project', 'activity', 'temple', 'youth', 'children', 'other-service',
-      'meal-request', 'meals-new-moms', 'meals-hardship', // 2.6 (decision 28)
+      'meal-baby-request', 'meal-hardship-request', 'meals-new-moms', 'meals-hardship', // 2.6 (decision 28), 2.7 (decision 29)
     ]);
     const christmas = cats.find((c) => c.Id === 'christmas');
     expect(christmas.Kind).toBe('Request');
@@ -86,7 +86,7 @@ describe('gpEnsureTabs_', () => {
     t.remove(t.find('Id', 'activity'));
     gp.gpEnsureTabs_(ss);
     expect(gp.serviceTab_('Categories').rows().map((c) => c.Id)).not.toContain('activity');
-    expect(gp.serviceTab_('Categories').rows()).toHaveLength(14);
+    expect(gp.serviceTab_('Categories').rows()).toHaveLength(15);
   });
 });
 
