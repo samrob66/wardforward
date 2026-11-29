@@ -1,16 +1,16 @@
 /**
  * Web entry points. The web app is deployed "Execute as: Me" (the shared account) and "Who has
  * access: Anyone".
- *   GET  ?api=serve|post|help|ping   JSON for the hub pages
- *   GET  ?page=serve|post|help|confirm|leader|me   the same pages served by the script (fallback)
+ *   GET  ?api=serve|post|ping   JSON for the hub pages
+ *   GET  ?page=serve|post|confirm|leader|me   the same pages served by the script (fallback)
  *   POST (text/plain body holding JSON {action, ...})   every action that changes or reads private data
  *   gpApi(req)   the fallback pages' google.script.run channel
+ * There is no Request Help page since 2.7 (decision 29): ?page=help and ?api=help are not found.
  */
 
 var PAGE_TITLES = {
   serve: 'Service Opportunities',
   post: 'Service Opportunity',
-  help: 'Request Help or Service',
   confirm: 'Your Sign-up',
   leader: 'Leader Page',
   me: 'My Sign-ups',
@@ -56,7 +56,7 @@ function jsonOut_(obj) {
 function doGet(e) {
   gpBegin_();
   var p = (e && e.parameter) || {};
-  if (p.api === 'serve' || p.api === 'post' || p.api === 'help') {
+  if (p.api === 'serve' || p.api === 'post') {
     return jsonOut_(dispatch_(p.api, { p: p.p }));
   }
   if (p.api === 'ping') return jsonOut_({ ok: true, at: nowLocal_(), build: GP_BUILD });
@@ -87,7 +87,7 @@ function gpApi(req) {
   gpBegin_();
   if (!req || typeof req !== 'object') return { ok: false, error: TEXT.badRequest };
   var a = req.action;
-  if (a !== 'serve' && a !== 'post' && a !== 'help' && POST_ACTIONS.indexOf(a) < 0) return { ok: false, error: TEXT.notFound };
+  if (a !== 'serve' && a !== 'post' && POST_ACTIONS.indexOf(a) < 0) return { ok: false, error: TEXT.notFound };
   // Round-trip through JSON so the page gets plain data (google.script.run refuses some values).
   return JSON.parse(JSON.stringify(dispatch_(a, req)));
 }
@@ -101,9 +101,6 @@ function dispatch_(action, data) {
     },
     post: function () {
       return apiPost_(data.p);
-    },
-    help: function () {
-      return apiHelp_();
     },
     signup: function () {
       return apiSignup_(data);
@@ -374,13 +371,13 @@ function isQrSafeShortLink_(bare) {
 }
 
 /**
- * The hub sections snippet with the ward's short links (2.5.1). A card whose short link is blank
+ * The hub section snippet with the ward's short link (2.5.1). A card whose short link is blank
  * (or not a plain host/path) loses its Show QR Code button and short-link label, so no button
- * opens an empty code; its link to serve.html / help.html stays.
+ * opens an empty code; its link to serve.html stays. (2.7: the Service Requests card is gone.)
  */
 function renderHubSections_(s) {
   var html = GP_HUB_SECTIONS;
-  var links = { SERVE_SHORT_LINK: bareShortLink_(s.serve_short_link), HELP_SHORT_LINK: bareShortLink_(s.help_short_link) };
+  var links = { SERVE_SHORT_LINK: bareShortLink_(s.serve_short_link) };
   Object.keys(links).forEach(function (name) {
     var bare = links[name];
     var ph = '\\{\\{' + name + '\\}\\}';
@@ -392,6 +389,5 @@ function renderHubSections_(s) {
   return fillTemplate_(html, {
     WARD_NAME: s.ward_name || '',
     SERVE_SHORT_LINK: links.SERVE_SHORT_LINK,
-    HELP_SHORT_LINK: links.HELP_SHORT_LINK,
   });
 }

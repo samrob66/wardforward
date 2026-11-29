@@ -140,7 +140,6 @@ GP.footer();
     if (!listed) {
       parts.push(el('p', { class: 'gp-muted' }, filter === 'All' ? 'Nothing to sign up for right now. Please check back soon.' : 'Nothing open for ' + (filter === 'Everyone' ? everyoneTitle : filter) + ' right now.'));
     }
-    parts.push(el('p', { class: 'gp-more' }, [el('a', { class: 'gp-btn gp-light', href: GP.pageUrl('help') }, 'Request help or service')]));
     GP.show(main, parts);
   }
 

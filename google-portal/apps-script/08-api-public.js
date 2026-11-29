@@ -1,11 +1,12 @@
 /**
- * Public API: what the serve, post, help and confirm pages call. Each handler returns a plain
+ * Public API: what the serve, post and confirm pages call. Each handler returns a plain
  * object {ok: true, ...} or {ok: false, error, fields?}. Public answers never contain a
- * volunteer's name or email, private details, or anything from a request.
+ * volunteer's name or email, private details, or anything from a request. There is no public
+ * Request Help page (2.7, decision 29): leaders share request forms from the leader page.
  */
 
 function wardInfo_(s) {
-  return { name: s.ward_name, contact: s.contact_email, serveLink: s.serve_short_link, helpLink: s.help_short_link };
+  return { name: s.ward_name, contact: s.contact_email, serveLink: s.serve_short_link };
 }
 
 /**
@@ -129,13 +130,13 @@ function serveOffers_() {
     if (!c || c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !isTicked(c['On Serve page'])) return [];
     var f = systemTab_(SYS_TAB.requestFiles).find('Category id', GIVING_ID);
     if (!f || !f['Form id']) return [];
-    // The form's published link, cached like the Help page (Set up clears it), so a Serve
-    // rebuild every minute doesn't open the form each time.
+    // The form's published link, cached for hours (Set up clears it), so a Serve rebuild every
+    // minute doesn't open the form each time.
     var url = cache_().get(GIVING_URL_CACHE_KEY);
     if (!url) {
       url = FormApp.openById(f['Form id']).getPublishedUrl();
       try {
-        cache_().put(GIVING_URL_CACHE_KEY, url, HELP_CACHE_SECONDS);
+        cache_().put(GIVING_URL_CACHE_KEY, url, FORM_URL_CACHE_SECONDS);
       } catch (e2) {
         // answer anyway
       }
@@ -178,50 +179,6 @@ function apiPost_(publicId) {
   var meal = mealOf_(post);
   if (meal) out.meal = meal;
   return { ok: true, ward: wardInfo_(s), post: out };
-}
-
-/**
- * Request tiles: request categories with a form, not archived, with On Help page ticked. Never
- * the Christmas giving form (decision 17: it can only be offered on the Serve page).
- */
-function apiHelp_() {
-  var cached = cache_().get('help');
-  if (cached) return JSON.parse(cached);
-  var s = settings_();
-  var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
-  var tiles = [];
-  serviceTab_(TAB.categories)
-    .rows()
-    .forEach(function (c) {
-      if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !isTicked(c['On Help page'])) return;
-      if (c.Id === GIVING_ID) return;
-      var f = files[c.Id];
-      if (!f || !f['Form id']) return;
-      var url = '';
-      var form = null;
-      try {
-        form = FormApp.openById(f['Form id']);
-        url = form.getPublishedUrl();
-      } catch (e) {
-        log_('help form missing', c.Id + ' | ' + e);
-        return;
-      }
-      // Meals (2.6, decision 28): two tiles open the same form, its first question answered.
-      if (c.Id === MEAL_REQUEST_ID) {
-        var pre = mealPrefilledUrls_(form);
-        tiles.push({ id: MEAL_REQUEST_ID + '-baby', name: 'Meals for New Moms & Dads', icon: c.Icon, url: pre.baby });
-        tiles.push({ id: MEAL_REQUEST_ID + '-hardship', name: 'Meals for Members in Hardship', icon: c.Icon, url: pre.hardship });
-        return;
-      }
-      tiles.push({ id: c.Id, name: c.Name, icon: c.Icon, url: url });
-    });
-  var answer = { ok: true, ward: wardInfo_(s), tiles: tiles };
-  try {
-    cache_().put('help', JSON.stringify(answer), HELP_CACHE_SECONDS);
-  } catch (e) {
-    // answer anyway
-  }
-  return answer;
 }
 
 // ---------- abuse counters ----------

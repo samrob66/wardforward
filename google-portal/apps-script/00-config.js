@@ -7,7 +7,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.6';
+var GP_VERSION = 'phase-2.7';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -188,7 +188,6 @@ var SETTINGS_ROWS = [
   ['web_app_url', '', 'The web app address from Deploy (ends in /exec).'],
   ['preview_image_url', '', 'Optional picture shown when a page link is shared.'],
   ['serve_short_link', '', 'zippa.run short link to the Service Opportunities page.'],
-  ['help_short_link', '', 'zippa.run short link to the Request Help page.'],
   ['reminder_hour', 18, 'Hour of the day (0-23) reminders go out for the next day.'],
   ['default_cancel_cutoff_hours', 24, 'Hours before a role starts after which a cancellation tells leaders they are short.'],
   ['email_reserve', 30, 'Emails kept back each day for reminders and leader notices.'],
@@ -224,7 +223,6 @@ var FIELD_NOTES = {
     web_app_url: ['The Web app URL from Deploy, ending in /exec (not a form link).', 'Required once deployed (setup section 4).', 'Example: https://script.google.com/macros/s/EXAMPLE/exec'],
     preview_image_url: ['Optional picture shown when a page link is shared (https).', 'Blank: no preview picture.', 'Example: https://rb1.example.test/preview.png'],
     serve_short_link: ['The zippa.run short link to the Service Opportunities page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Serve'],
-    help_short_link: ['The zippa.run short link to the Request Help page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Help'],
     reminder_hour: ['Hour of the day (0-23) the reminders for the next day go out.', 'Default 18.', 'Example: 18'],
     default_cancel_cutoff_hours: ['Hours before a role starts after which a cancel tells leaders they are short.', 'Default 24. A post can set its own.', 'Example: 24'],
     email_reserve: ['Emails kept back each day for reminders and leader notices.', 'Default 30.', 'Example: 30'],
@@ -274,8 +272,8 @@ var FIELD_NOTES = {
       Discord: ['Discord announcements for this category. Not used yet.', 'Leave unticked.', 'Example: ticked'],
       Archived: ['Tick to retire a category: it disappears from pickers, pages and forms; its history stays.', 'Unticked: in use.', 'Example: ticked'],
       Notify: ['Request rows: who gets the short "New ... request" email. Bishop, Owners, Coordinators or emails, commas.', 'Blank: everyone who can open the folder.', 'Example: Bishop, brother.counselor@example.test'],
-      'On Help page': ['Request rows: ticked kinds show on the public Request Help page.', 'Unticked: a private form (share its link yourself). Run Set up after changing it.', 'Example: ticked'],
-      'On Serve page': ['Christmas giving offers row only: ticked shows the "Offer to give at Christmas" card on Service Opportunities.', 'Unticked: on no public page.', 'Example: ticked'],
+      'On Help page': ['Not used since 2.7 (there is no public Request Help page; leaders share request forms from the leader page Forms tab).', 'Leave blank.'],
+      'On Serve page': ['Christmas giving offers row only: ticked shows the "Offer to give at Christmas" card on Service Opportunities.', 'Unticked: on no public page (leaders share it from the Forms tab).', 'Example: ticked'],
       'Opportunity category': ['Request rows: the Id of the opportunity category a request can be turned into (Make opportunity).', 'Blank: never turned into an opportunity.', 'Example: moving-help'],
       Approvers: ['Opportunity rows: who gets the "Waiting for approval" emails and may approve. Emails, commas; each needs a Leaders row.', 'Blank: Settings default_approvers, else the organization\'s leaders and the bishopric.', 'Example: sister.example@example.test'],
       Picture: ['Opportunity rows: a picture shown at the top of this category\'s posts (post page, Serve card, leader page). A full https address of an image.', 'Blank: no picture.', 'Example: https://rb1.example.test/links/meals-baby.jpg'],
@@ -454,9 +452,10 @@ var FIELD_NOTES = {
 };
 
 /**
- * The private Christmas giving offer form (decision 16): a request kind that is not on the Help
- * page, read by the bishopric and its Coordinators (the Christmas gift coordinators), whose
- * notices go to the Coordinators. Added once to sheets seeded before it existed.
+ * The Christmas giving offer form (decision 16): a request kind read by the bishopric and its
+ * Coordinators (the Christmas gift coordinators), whose notices go to the Coordinators. Added once
+ * to sheets seeded before it existed. Since 2.7 (decision 29) every request form is shared only by
+ * leaders, from the leader page's Forms tab.
  */
 var GIVING_ID = 'christmas-giving';
 var GIVING_CATEGORY = {
@@ -468,14 +467,13 @@ var GIVING_CATEGORY = {
   Coordinators: '',
   Confidential: true,
   Notify: 'Coordinators',
-  'On Help page': false,
 };
 
 /** Categories seeded once, when the tab is empty. */
 var DEFAULT_CATEGORIES = [
-  { Id: 'moving', Name: 'Moving help', Icon: '🚚', Kind: 'Request', 'Owning organizations': 'Elders Quorum, Relief Society', Notify: 'Owners, Coordinators', 'On Help page': true, 'Opportunity category': 'moving-help' },
-  { Id: 'christmas', Name: 'Christmas help', Icon: '🎄', Kind: 'Request', 'Owning organizations': 'Bishopric', Confidential: true, 'On Help page': true },
-  { Id: 'other', Name: 'Other help', Icon: '💬', Kind: 'Request', 'Owning organizations': 'Bishopric', Confidential: true, Notify: 'Bishop', 'On Help page': true },
+  { Id: 'moving', Name: 'Moving help', Icon: '🚚', Kind: 'Request', 'Owning organizations': 'Elders Quorum, Relief Society', Notify: 'Owners, Coordinators', 'Opportunity category': 'moving-help' },
+  { Id: 'christmas', Name: 'Christmas help', Icon: '🎄', Kind: 'Request', 'Owning organizations': 'Bishopric', Confidential: true },
+  { Id: 'other', Name: 'Other help', Icon: '💬', Kind: 'Request', 'Owning organizations': 'Bishopric', Confidential: true, Notify: 'Bishop' },
   GIVING_CATEGORY,
   { Id: 'meals', Name: 'Meals', Icon: '🍲', Kind: 'Opportunity', 'Owning organizations': 'Relief Society' },
   { Id: 'moving-help', Name: 'Moving', Icon: '📦', Kind: 'Opportunity', 'Owning organizations': 'Elders Quorum' },
@@ -521,7 +519,7 @@ var MEAL_FIELDS = [
 var DROPOFF_KINDS = ['Regular', 'Quiet'];
 var FAMILY_EMAILS_MAX = 10;
 var MEAL_CATEGORIES = [
-  { Id: MEAL_REQUEST_ID, Name: 'Meals', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'On Help page': true, 'Opportunity category': MEAL_BABY_ID + ', ' + MEAL_HARDSHIP_ID },
+  { Id: MEAL_REQUEST_ID, Name: 'Meals', Icon: '🍲', Kind: 'Request', 'Owning organizations': 'Relief Society', Notify: 'Coordinators', 'Opportunity category': MEAL_BABY_ID + ', ' + MEAL_HARDSHIP_ID },
   { Id: MEAL_BABY_ID, Name: 'Meals for New Moms', Icon: '🍼', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
   { Id: MEAL_HARDSHIP_ID, Name: 'Meals for Members in Hardship', Icon: '🍲', Kind: 'Opportunity', 'Owning organizations': 'Relief Society', 'Default audiences': 'Sisters' },
 ];
@@ -535,7 +533,8 @@ var CONFIDENTIAL_WHO_DEFAULT = 'the bishopric and the people they name';
 
 var LOCK_WAIT_MS = 10000;
 var SERVE_CACHE_SECONDS = 60;
-var HELP_CACHE_SECONDS = 21600;
+/** How long a request form's public link is cached (Set up clears it). */
+var FORM_URL_CACHE_SECONDS = 21600;
 var LEADER_LINK_DAYS = 90;
 var CONFIRM_LINK_HOURS = 48;
 var LOG_KEEP_DAYS = 90;

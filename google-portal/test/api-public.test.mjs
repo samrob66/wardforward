@@ -26,7 +26,7 @@ describe('apiServe_ and apiPost_', () => {
     expect(signup(gp).ok).toBe(true);
     const serve = plain(gp.apiServe_());
     expect(serve.ok).toBe(true);
-    expect(serve.ward).toEqual({ name: 'Riverbend 1st Ward (example)', contact: 'help@riverbend.example', serveLink: '', helpLink: '' });
+    expect(serve.ward).toEqual({ name: 'Riverbend 1st Ward (example)', contact: 'help@riverbend.example', serveLink: '' });
     expect(serve.posts.map((p) => p.publicId)).toEqual(['pubmeals01']);
     expect(serve.posts[0]).toMatchObject({ needed: 61, filled: 1 });
     const post = plain(gp.apiPost_('pubmeals01'));
@@ -177,15 +177,7 @@ describe('apiCancel_', () => {
   });
 });
 
-describe('apiHelp_ and apiRequestLeaderLink_', () => {
-  it('lists request categories that have a form', () => {
-    const gp = setup();
-    const form = gp.FormApp.create('Moving help');
-    gp.systemTab_('Request files').append({ 'Category id': 'moving', 'Folder id': 'f', 'Form id': form.getId(), 'Sheet id': 's', Month: '2026-12' });
-    const r = plain(gp.apiHelp_());
-    expect(r.tiles).toEqual([{ id: 'moving', name: 'Moving help', icon: '🚚', url: form.getPublishedUrl() }]);
-  });
-
+describe('apiRequestLeaderLink_', () => {
   it('requestLeaderLink answers the same either way', () => {
     const gp = setup();
     expect(plain(gp.apiRequestLeaderLink_({ email: 'stranger@example.test' }))).toEqual(plain(gp.apiRequestLeaderLink_({ email: 'sister.example@example.test' })));

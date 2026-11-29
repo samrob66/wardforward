@@ -235,30 +235,6 @@ function addMealQuestions_(form) {
   first.setChoices([first.createChoice(MEAL_FOR[0], baby), first.createChoice(MEAL_FOR[1], hardship)]);
 }
 
-/**
- * The two prefilled links for the meals form's Help tiles: {baby, hardship}, each the form with
- * the first question already answered. Falls back to the plain link when the form has no such
- * question (an older form) or the prefill fails.
- */
-function mealPrefilledUrls_(form) {
-  var plain = form.getPublishedUrl();
-  try {
-    var item = null;
-    form.getItems().forEach(function (it) {
-      if (!item && it.getTitle() === MEAL_Q.forWhat) item = it;
-    });
-    if (!item) return { baby: plain, hardship: plain };
-    var mc = item.asMultipleChoiceItem();
-    return {
-      baby: form.createResponse().withItemResponse(mc.createResponse(MEAL_FOR[0])).toPrefilledUrl(),
-      hardship: form.createResponse().withItemResponse(mc.createResponse(MEAL_FOR[1])).toPrefilledUrl(),
-    };
-  } catch (e) {
-    log_('meals prefill failed', clip(e && e.message ? e.message : e, 200));
-    return { baby: plain, hardship: plain };
-  }
-}
-
 function addRequestQuestions_(form, c) {
   if (c.Id === MEAL_REQUEST_ID) return addMealQuestions_(form);
   var short = shortText_;
@@ -618,31 +594,27 @@ function draftNoticeRecipients_(kind, post, leaders, organizations, categories) 
 }
 
 /**
- * Lines naming each request form that is not on the Help page, and always the Christmas giving
- * form, with its link and where it shows (decisions 16 and 17).
+ * Set up's lines naming every request form (not archived) with its link (2.7, decision 29: every
+ * form is shared only by leaders, from the leader page's Forms tab). The Christmas giving form
+ * says when it is also on the Service Opportunities page (decision 17).
  */
-function privateFormLines_() {
+function formLinkLines_() {
   var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
   var out = [];
   serviceTab_(TAB.categories)
     .rows()
     .forEach(function (c) {
       if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived)) return;
-      var giving = c.Id === GIVING_ID;
-      if (!giving && isTicked(c['On Help page'])) return;
       var f = files[c.Id];
       if (!f || !f['Form id']) return;
-      var where = !giving
-        ? '(not on the Help page; share privately)'
-        : isTicked(c['On Serve page'])
-        ? '(on the Service Opportunities page; you can also share the link)'
-        : '(not on any public page; share privately)';
+      var where = c.Id === GIVING_ID && isTicked(c['On Serve page']) ? ' (also on the Service Opportunities page)' : '';
       try {
-        out.push(c.Name + ' ' + where + ': ' + FormApp.openById(f['Form id']).getPublishedUrl());
+        out.push(c.Name + where + ': ' + FormApp.openById(f['Form id']).getPublishedUrl());
       } catch (e) {
         out.push(c.Name + ': could not open its form (' + clip(e && e.message ? e.message : e, 120) + ').');
       }
     });
+  if (out.length) out.unshift('Request form links (leaders share them from the Forms tab on the leader page, only after talking with the member):');
   return out;
 }
 
@@ -811,10 +783,9 @@ function buildRequestForms_(s, categories, refreshed, problems) {
     made.push(c.Name);
   });
   try {
-    cache_().remove('help');
     cache_().remove(GIVING_URL_CACHE_KEY);
   } catch (e) {
-    // the help cache expires on its own
+    // the cache expires on its own
   }
   return made;
 }

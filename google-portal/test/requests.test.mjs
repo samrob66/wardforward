@@ -564,13 +564,7 @@ describe('Christmas giving offers (decision 16)', () => {
     expect(form.deletedResponses).toHaveLength(1);
   });
 
-  it('is not on the Help page; the other request kinds are', () => {
-    const gp = wardWithCouple();
-    const ids = plain(gp.apiHelp_()).tiles.map((t) => t.id);
-    expect(ids).toEqual(['moving', 'christmas', 'other', 'meal-request-baby', 'meal-request-hardship']);
-  });
-
-  it('Set up names the giving form link, since it is not on the Help page', () => {
+  it('Set up names every request form link, the giving form too (2.7: forms go through leaders)', () => {
     const gp = wardWithCouple();
     const form = gp.fakes.forms.get(fileFor(gp, 'christmas-giving')['Form id']);
     gp.gpMenuSetUp();
@@ -588,7 +582,7 @@ describe('Christmas giving offers (decision 16)', () => {
     expect(plain(gp0.requestNotifyList(moving, LEADERS)).to).toEqual(['helper.coord@example.test']);
   });
 
-  it('is added once to an already-seeded Categories tab, unticked for the Help page, and never over a typed row', () => {
+  it('is added once to an already-seeded Categories tab and never over a typed row', () => {
     // A Categories tab from before the giving row: remove it and the new columns' seeding marks.
     const gp = loadPortal({ seed: true });
     const t = gp.serviceTab_('Categories');
@@ -598,7 +592,8 @@ describe('Christmas giving offers (decision 16)', () => {
     const rows = () => gp.fakes.spreadsheet.rowsOf('Categories');
     const giving = rows().filter((c) => c.Id === 'christmas-giving');
     expect(giving).toHaveLength(1);
-    expect(giving[0]).toMatchObject({ Name: 'Christmas giving offers', Icon: '🎁', Kind: 'Request', Confidential: true, 'Owning organizations': 'Bishopric', Coordinators: '', Notify: 'Coordinators', 'On Help page': false });
+    expect(giving[0]).toMatchObject({ Name: 'Christmas giving offers', Icon: '🎁', Kind: 'Request', Confidential: true, 'Owning organizations': 'Bishopric', Coordinators: '', Notify: 'Coordinators' });
+    expect(giving[0]['On Help page']).toBe(false); // 2.7: the column is not used; left blank
     // Run again: still one. Delete it: Set up doesn't bring it back.
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
     expect(rows().filter((c) => c.Id === 'christmas-giving')).toHaveLength(1);
@@ -618,31 +613,30 @@ describe('Christmas giving offers (decision 16)', () => {
     expect(mine[0]).toMatchObject({ Name: 'Gifts we can give', Coordinators: COUPLE[0] });
   });
 
-  it('adding the On Help page column to an older tab ticks every existing row, so they keep showing', () => {
+  it('On Help page is no longer seeded or read (2.7): an older tab without it gets the column, blank, and nothing is ticked', () => {
     const gp = loadPortal({ seed: true });
     const sh = gp.fakes.spreadsheet.getSheetByName('Categories');
-    const t = gp.serviceTab_('Categories');
-    t.remove(t.find('Id', 'christmas-giving'));
-    // Drop the On Help page and Notify columns (they are the last two).
     const head = sh.raw()[0];
-    for (const name of ['On Help page', 'Notify']) {
-      const c = head.indexOf(name) + 1;
-      for (let r = 1; r <= sh.getMaxRows(); r++) {
-        sh.validations.delete(`${r},${c}`);
-        if (sh.cell(r, c) !== '') sh.write(r, c, '');
-      }
+    const c = head.indexOf('On Help page') + 1;
+    for (let r = 1; r <= sh.getMaxRows(); r++) {
+      sh.validations.delete(`${r},${c}`);
+      if (sh.cell(r, c) !== '') sh.write(r, c, '');
     }
-    for (const k of ['GIVING_SEEDED', 'HELP_PAGE_SEEDED', 'NOTIFY_SEEDED']) gp.fakes.props.delete(k);
+    gp.fakes.props.delete('HELP_PAGE_SEEDED');
     gp.gpBegin_();
     expect(gp.table_(sh).headers).not.toContain('On Help page');
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
-    const rows = gp.fakes.spreadsheet.rowsOf('Categories');
-    for (const r of rows) expect([r.Id, r['On Help page']]).toEqual([r.Id, r.Id !== 'christmas-giving']);
-    // Unticking stays unticked on the next Set up.
-    const t2 = gp.serviceTab_('Categories');
-    t2.update(t2.find('Id', 'moving'), { 'On Help page': false });
+    expect(gp.table_(sh).headers).toContain('On Help page');
+    for (const r of gp.fakes.spreadsheet.rowsOf('Categories')) expect([r.Id, r['On Help page']]).toEqual([r.Id, false]);
+    expect(typeof gp.seedHelpPage_).toBe('undefined');
+  });
+
+  it('an existing ticked On Help page cell is left as it is and changes nothing', () => {
+    const gp = loadPortal({ seed: true });
+    const t = gp.serviceTab_('Categories');
+    t.update(t.find('Id', 'moving'), { 'On Help page': true });
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
-    expect(gp.fakes.spreadsheet.rowsOf('Categories').find((c) => c.Id === 'moving')['On Help page']).toBe(false);
+    expect(gp.fakes.spreadsheet.rowsOf('Categories').find((r) => r.Id === 'moving')['On Help page']).toBe(true);
   });
 });
 
@@ -705,17 +699,6 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     expect(plain(gp.apiServe_()).offers).toEqual([]);
   });
 
-  it('the Help page never shows the giving form, even with On Help page ticked', () => {
-    const gp = wardWithCouple();
-    setGiving(gp, { 'On Help page': true, 'On Serve page': true });
-    gp.gpMenuSetUp(); // clears the Help page cache
-    gp.gpBegin_();
-    const help = plain(gp.apiHelp_());
-    expect(help.tiles.map((t) => t.id)).toEqual(['moving', 'christmas', 'other', 'meal-request-baby', 'meal-request-hardship']);
-    expect(JSON.stringify(help)).not.toContain('christmas-giving');
-    expect(JSON.stringify(help)).not.toContain(giveUrl(gp));
-  });
-
   it('ticking changes nothing about who can open the folders or who is told', () => {
     function snapshot(gp) {
       const ids = [gp.fakes.spreadsheet.getId(), ...filesOf(gp).map((f) => f['Folder id'])];
@@ -737,15 +720,17 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     expect(snapshot(gp)).toEqual(before);
   });
 
-  it("Set up lists the giving form's link either way, saying where it shows", () => {
+  it("Set up lists every form's link; the giving form says when it is also on Serve", () => {
     const gp = wardWithCouple();
     gp.gpMenuSetUp();
-    expect(gp.fakes.alerts.at(-1)).toContain('Christmas giving offers (not on any public page; share privately): ' + giveUrl(gp));
+    const alert = () => gp.fakes.alerts.at(-1);
+    expect(alert()).toContain('Request form links (leaders share them from the Forms tab on the leader page, only after talking with the member):');
+    expect(alert()).toContain('Christmas giving offers: ' + giveUrl(gp));
+    expect(alert()).toContain('Moving help: ');
+    expect(alert()).not.toMatch(/Help page|share privately/);
     setGiving(gp, { 'On Serve page': true });
     gp.gpMenuSetUp();
-    expect(gp.fakes.alerts.at(-1)).toContain('Christmas giving offers (on the Service Opportunities page; you can also share the link): ' + giveUrl(gp));
-    // Request kinds on the Help page are not listed.
-    expect(gp.fakes.alerts.at(-1)).not.toContain('Moving help (');
+    expect(alert()).toContain('Christmas giving offers (also on the Service Opportunities page): ' + giveUrl(gp));
   });
 
   it('the On Serve page column is appended to an existing sheet without changing other rows', () => {
@@ -764,8 +749,7 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     gp.gpBegin_();
     expect(gp.table_(sh).headers).not.toContain('On Serve page');
     const t = gp.serviceTab_('Categories');
-    t.update(t.find('Id', 'moving'), { Coordinators: 'helper.coord@example.test', 'On Help page': true });
-    t.update(t.find('Id', 'other'), { 'On Help page': false });
+    t.update(t.find('Id', 'moving'), { Coordinators: 'helper.coord@example.test' });
     // (rowsOf keys the emptied last column as '' before the header comes back.)
     const before = gp.fakes.spreadsheet.rowsOf('Categories').map(({ '': gone, ...rest }) => rest);
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);

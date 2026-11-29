@@ -348,7 +348,8 @@ describe('Install triggers, hub files, leader links, health', () => {
     gp.gpMenuMakeHubFiles();
     gp.gpMenuMakeHubFiles();
     const live = [...gp.fakes.drive.files.values()].filter((f) => f.mime === 'text/html' && !f.trashed);
-    expect(live.map((f) => f.name).sort()).toEqual(['confirm.html', 'help.html', 'hub-sections.html', 'leader.html', 'me.html', 'post.html', 'serve.html']);
+    // 2.7 (decision 29): no help.html.
+    expect(live.map((f) => f.name).sort()).toEqual(['confirm.html', 'hub-sections.html', 'leader.html', 'me.html', 'post.html', 'serve.html']);
     const serve = live.find((f) => f.name === 'serve.html').content;
     expect(serve).toContain('fallback: false');
     expect(serve).toContain('Riverbend 1st Ward (example)');
@@ -356,6 +357,18 @@ describe('Install triggers, hub files, leader links, health', () => {
     const folder = gp.fakes.drive.folders.get(live[0].parents[0]);
     expect(folder.name).toBe('Hub files (copy to the hub)');
     expect(gp.fakes.alerts.at(-1)).toContain(folder.getUrl());
+  });
+
+  it('moves a help.html left by an older version to the Trash (2.7)', () => {
+    const gp = afterSetUp();
+    gp.gpMenuMakeHubFiles();
+    const folder = [...gp.fakes.drive.folders.values()].find((f) => f.name === 'Hub files (copy to the hub)');
+    const old = folder.createFile('help.html', '<p>old</p>', 'text/html');
+    gp.gpMenuMakeHubFiles();
+    expect(old.trashed).toBe(true);
+    const live = [...gp.fakes.drive.files.values()].filter((f) => f.mime === 'text/html' && !f.trashed).map((f) => f.name);
+    expect(live).not.toContain('help.html');
+    expect(gp.fakes.alerts.at(-1)).toContain('There is no help.html any more');
   });
 
   it('Send leader links now sends ticked rows', () => {

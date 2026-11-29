@@ -5,6 +5,8 @@
 
 var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit'];
 var HUB_FOLDER_NAME = 'Hub files (copy to the hub)';
+/** Hub files an older version made that Make hub files now moves to the Trash (2.7: help.html). */
+var RETIRED_HUB_FILES = ['help.html'];
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -101,7 +103,8 @@ function gpMenuSetUp() {
   if (migrated) lines.push('Volunteers from before phase 2 marked Approved: ' + migrated + '.');
   lines.push(made.length ? 'New request forms: ' + made.join(', ') + '.' : 'Request forms: already made.');
   if (refreshed.length) lines.push('Updated the wording of: ' + refreshed.join(', ') + '.');
-  lines = lines.concat(privateFormLines_());
+  var formLines = formLinkLines_();
+  if (formLines.length) lines.push(formLines.join('\n'));
   if (problems.length) lines.push('Problems: ' + problems.join(' '));
   var tz = tzMismatchLine_(s);
   if (tz) lines.push('Time zone: ' + tz);
@@ -326,10 +329,16 @@ function gpMenuMakeHubFiles() {
     while (old.hasNext()) old.next().setTrashed(true);
     folder.createFile(name, files[name], MimeType.HTML);
   });
+  // 2.7 (decision 29): there is no Request Help page; an older run's help.html goes to the Trash
+  // so nobody copies it to the hub again.
+  RETIRED_HUB_FILES.forEach(function (name) {
+    var stale = folder.getFilesByName(name);
+    while (stale.hasNext()) stale.next().setTrashed(true);
+  });
   ui_().alert(
     'Hub files are ready in the folder "' + HUB_FOLDER_NAME + '": ' + folder.getUrl() + '\n\n' +
     'Download each file and give them to the hub owner to put next to the hub page (index.html). ' +
-    'hub-sections.html says where its sections go.'
+    'hub-sections.html says where its section goes. There is no help.html any more: if the hub still has one from an older version, delete it there.'
   );
 }
 

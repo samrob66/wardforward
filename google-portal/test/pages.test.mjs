@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { GP_DIR, PAGE_NAMES, buildPage } from '../build.mjs';
 
 const PAGE_FOOTER = 'This page is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.';
+const PAGES = join(GP_DIR, 'pages');
 const read = (f) => readFileSync(join(GP_DIR, 'pages', f), 'utf8');
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
@@ -119,17 +120,18 @@ describe('page files', () => {
     expect(css).toMatch(/min-height:\s*44px/);
   });
 
-  it('the hub sections snippet links serve.html and help.html with QR buttons, no PNGs', () => {
+  it('the hub section snippet links serve.html with a QR button, no PNGs, and no Service Requests card (2.7)', () => {
     const html = read('hub-sections.html');
-    for (const s of ['Service Opportunities', 'Service Requests', 'serve.html', 'help.html', '{{SERVE_SHORT_LINK}}', '{{HELP_SHORT_LINK}}', '{{WARD_NAME}}']) {
+    for (const s of ['Service Opportunities', 'serve.html', '{{SERVE_SHORT_LINK}}', '{{WARD_NAME}}']) {
       expect(html).toContain(s);
     }
+    const snippet = html.slice(html.indexOf('-->'));
+    for (const s of ['Service Requests', 'help.html', 'HELP_SHORT_LINK', 'Request help']) expect(snippet).not.toContain(s);
     expect(html).not.toMatch(/\.png/i);
-    expect(html).not.toMatch(/<img/i);
+    expect(html).not.toMatch(/<img/i);
     // The hub's own Show QR Code pattern: a button calling its QR pop-up with the short link.
     expect(html).toContain(`onclick="openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')"`);
-    expect(html).toContain(`onclick="openQR('Service Requests','https://{{HELP_SHORT_LINK}}')"`);
-    expect(html.match(/<button class="gp-hub-qr" type="button"/g)).toHaveLength(2);
+    expect(html.match(/<button class="gp-hub-qr" type="button"/g)).toHaveLength(1);
     expect(html).toMatch(/Show<br\s*\/?>QR Code/);
     // The top comment explains the QR pop-up instead of PNG files.
     const comment = html.slice(0, html.indexOf('-->'));
@@ -144,8 +146,8 @@ describe('page files', () => {
     expect(css).not.toMatch(/\.gp-hub-card span\s*\{/);
     expect(css).toMatch(/\.gp-hub-title\s*\{[^}]*color:\s*#1d3557/);
     expect(css).toMatch(/\.gp-hub-link\s*\{[^}]*color:\s*#5b6776/);
-    expect(html.match(/class="gp-hub-title"/g)).toHaveLength(2);
-    expect(html.match(/class="gp-hub-link"/g)).toHaveLength(2);
+    expect(html.match(/class="gp-hub-title"/g)).toHaveLength(1);
+    expect(html.match(/class="gp-hub-link"/g)).toHaveLength(1);
   });
 });
 
@@ -654,17 +656,12 @@ const MEAL = { allergies: 'Peanuts', likes: 'Soups', serves: 'Feeds 2 adults, 3 
 const PIC = 'https://img.example.test/welcome-baby.jpg';
 const imgs = (root) => root.all().filter((n) => n.tagName === 'img');
 
-describe('help.html: the two meal tiles (2.6)', () => {
-  it('both meal-request items are ordinary tiles linking to their own urls, with the server names', async () => {
-    const tiles = [
-      { id: 'moving', name: 'Help with a move', icon: '📦', url: 'https://docs.example.test/forms/d/e/move/viewform' },
-      { id: 'meal-request-baby', name: 'Meals for New Moms & Dads', icon: '🍼', url: 'https://docs.example.test/forms/d/e/meal/viewform?entry.1=A+new+baby' },
-      { id: 'meal-request-hardship', name: 'Meals for Members in Hardship', icon: '🍲', url: 'https://docs.example.test/forms/d/e/meal/viewform?entry.1=A+member+in+hardship' },
-    ];
-    const doc = await renderPage('help', '', { help: { ok: true, tiles } });
-    const links = doc.ids['gp-main'].all().filter((n) => n.tagName === 'a');
-    expect(links.map((a) => [a.textContent, a.attrs.href])).toEqual(tiles.map((t) => [t.icon + t.name, t.url]));
-    expect(links.every((a) => a.className === 'gp-htile')).toBe(true);
+describe('no Request Help page (2.7, decision 29)', () => {
+  it('there is no help.html source, no help page in the build and no help GET action in gp.js', () => {
+    expect(existsSync(join(PAGES, 'help.html'))).toBe(false);
+    expect(PAGE_NAMES).not.toContain('help');
+    expect(read('gp.js')).not.toMatch(/help:\s*true/);
+    for (const name of PAGE_NAMES) expect(buildPage(name)).not.toMatch(/pageUrl\('help'\)|help\.html/);
   });
 });
 

@@ -83,7 +83,7 @@ describe('theme settings', () => {
   it('only one value set: only that one is used', () => {
     const gp = loadPortal({ seed: true });
     setSetting(gp, 'theme_accent', '#2f5d50');
-    const html = gp.renderPage_('help', gp.settings_(), false);
+    const html = gp.renderPage_('confirm', gp.settings_(), false);
     expect(html).toContain('--gp-accent: #2f5d50');
     expect(html).not.toContain('--gp-band: url("http'); // gp.css's own drawn band only
     expect(html).not.toContain('fonts.googleapis.com');

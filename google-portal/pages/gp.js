@@ -4,7 +4,7 @@
 var GP = (function () {
   'use strict';
   var cfg = { page: '', wardName: '', webAppUrl: '', contact: '', fallback: false };
-  var GET_ACTIONS = { serve: true, post: true, help: true };
+  var GET_ACTIONS = { serve: true, post: true };
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var AUDIENCES = ['Brothers', 'Sisters', 'Youth', 'Children'];

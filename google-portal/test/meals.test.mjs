@@ -18,7 +18,6 @@ describe('task 1: Categories columns and the meals seeds', () => {
       Kind: 'Request',
       'Owning organizations': 'Relief Society',
       Notify: 'Coordinators',
-      'On Help page': true,
       Confidential: false,
       'Opportunity category': 'meals-new-moms, meals-hardship',
     });
@@ -39,7 +38,7 @@ describe('task 1: Categories columns and the meals seeds', () => {
     gp.fakes.props.delete('MEALS_SEEDED');
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.5.3');
     gp.ensureUpgraded_();
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.6');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const mine = cats(gp).filter((c) => c.Id === 'meals-hardship');
     expect(mine).toHaveLength(1);
     expect(mine[0].Name).toBe('Hardship meals (ours)');
@@ -144,24 +143,6 @@ describe('task 2: the meals form (one form, two doors)', () => {
     expect(byTitle('Induction date (if planned)')[0].required).toBe(false);
     expect(byTitle('Boy, girl or surprise?')[0].required).toBe(false);
     expect(byTitle('Address')[0].required).toBe(true);
-  });
-
-  it('the Help page shows two tiles that open the same form with the first question answered', () => {
-    const gp = mealsWard();
-    const tiles = plain(gp.apiHelp_()).tiles.filter((t) => t.id.startsWith('meal-request'));
-    const f = mealForm(gp);
-    const entry = `entry.${f.items[0].id}=`;
-    expect(tiles).toEqual([
-      { id: 'meal-request-baby', name: 'Meals for New Moms & Dads', icon: '🍲', url: `${f.getPublishedUrl()}?usp=pp_url&${entry}A%20new%20baby` },
-      { id: 'meal-request-hardship', name: 'Meals for Members in Hardship', icon: '🍲', url: `${f.getPublishedUrl()}?usp=pp_url&${entry}A%20member%20in%20hardship` },
-    ]);
-  });
-
-  it('an older meals form without the first question still gets both links, plain', () => {
-    const gp = mealsWard();
-    const f = mealForm(gp);
-    f.items = f.items.filter((i) => i.title !== 'What are the meals for?');
-    expect(plain(gp.mealPrefilledUrls_(f))).toEqual({ baby: f.getPublishedUrl(), hardship: f.getPublishedUrl() });
   });
 
   it('Set up again refreshes the wording and never makes a second meals form', () => {

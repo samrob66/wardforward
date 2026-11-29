@@ -94,11 +94,10 @@ describe('serve page: Christmas giving card', () => {
   });
 });
 
-describe('help page', () => {
-  it('never shows an offer, whatever the answer carries', () => {
-    const tiles = [{ id: 'moving', name: 'Moving help', icon: '🚚', url: 'https://docs.example.test/forms/d/e/pub-form1/viewform' }];
-    const main = runPage('help', { ok: true, tiles, offers: [OFFER] });
-    expect(main.textContent).not.toContain('Offer to give at Christmas');
-    expect(links(main).map((a) => a.attrs.href)).toEqual([tiles[0].url]);
+describe('serve page (2.7, decision 29)', () => {
+  it('has no "Request help or service" button and links no help page', () => {
+    const main = runPage('serve', { ok: true, ward: { name: 'Riverbend 1st Ward (example)' }, posts: [], offers: [] });
+    expect(main.textContent).not.toContain('Request help');
+    expect(links(main).map((a) => a.attrs.href).join(' ')).not.toContain('help');
   });
 });

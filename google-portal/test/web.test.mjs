@@ -65,12 +65,22 @@ describe('doPost and gpApi', () => {
     expect(json(gp.doPost({ postData: { contents: '[1]' } }))).toEqual({ ok: false, error: 'Bad request.' });
   });
 
-  it('gpApi also allows serve, post and help', () => {
+  it('gpApi also allows serve and post; help is gone (2.7, decision 29)', () => {
     const gp = setup();
     expect(gp.gpApi({ action: 'serve' }).ok).toBe(true);
     expect(gp.gpApi({ action: 'post', p: 'pubmeals01' }).ok).toBe(true);
-    expect(gp.gpApi({ action: 'help' }).ok).toBe(true);
+    expect(gp.gpApi({ action: 'help' })).toEqual({ ok: false, error: 'Not found.' });
     expect(gp.gpApi({ action: 'nope' })).toEqual({ ok: false, error: 'Not found.' });
+  });
+
+  it('an old ?page=help or ?api=help gets the ordinary not-found answer (2.7)', () => {
+    const gp = setup();
+    expect(json(gp.doGet({ parameter: { page: 'help' } }))).toEqual({ ok: false, error: 'Not found.' });
+    expect(json(gp.doGet({ parameter: { api: 'help' } }))).toEqual({ ok: false, error: 'Not found.' });
+    expect(json(gp.doPost({ postData: { contents: '{"action":"help"}' } }))).toEqual({ ok: false, error: 'Not found.' });
+    expect(gp.PAGE_TITLES.help).toBeUndefined();
+    expect(gp.GP_PAGES.help).toBeUndefined();
+    expect(typeof gp.apiHelp_).toBe('undefined');
   });
 
   it('a handler exception gives the generic message and one Log row, no details', () => {
@@ -124,39 +134,28 @@ describe('renderPage_', () => {
     expect(html).not.toContain('{{');
   });
 
-  it('gives each hub card a QR button with its short link', () => {
+  it('gives the one hub card a QR button with its short link; no Service Requests card (2.7)', () => {
     const gp = setup();
     setSetting(gp, 'serve_short_link', 'https://short.example.test/rbServe');
-    setSetting(gp, 'help_short_link', 'http://short.example.test/rbHelp');
     const html = gp.renderHubSections_(gp.settings_());
     expect(html).toContain(`openQR('Service Opportunities','https://short.example.test/rbServe')`);
-    expect(html).toContain(`openQR('Service Requests','https://short.example.test/rbHelp')`);
     expect(html).toContain('<div class="gp-hub-link">short.example.test/rbServe</div>');
-    expect(html).toContain('<div class="gp-hub-link">short.example.test/rbHelp</div>');
+    expect(html.match(/class="gp-hub-qr"/g)).toHaveLength(1);
+    const snippet = html.slice(html.indexOf('-->')); // the top comment says help.html is gone
+    expect(snippet).not.toContain('Service Requests');
+    expect(snippet).not.toContain('help.html');
     expect(html).not.toMatch(/\.png/i);
   });
 
-  it('leaves the QR button out of a card whose short link is blank, keeping its link', () => {
+  it('leaves the QR button out when the short link is blank, keeping its link', () => {
     const gp = setup();
     setSetting(gp, 'serve_short_link', '');
-    setSetting(gp, 'help_short_link', 'https://short.example.test/rbHelp');
-    const html = gp.renderHubSections_(gp.settings_());
-    expect(html).not.toContain(`openQR('Service Opportunities'`);
-    expect(html.match(/class="gp-hub-qr"/g)).toHaveLength(1);
-    expect(html).toContain(`openQR('Service Requests','https://short.example.test/rbHelp')`);
-    expect(html).toContain('href="serve.html"');
-    expect(html).toContain('href="help.html"');
-    expect(html).not.toMatch(/<div class="gp-hub-link"><\/div>/);
-    expect(html).not.toContain("'https://'");
-  });
-
-  it('leaves both QR buttons out when neither short link is set', () => {
-    const gp = setup();
     const html = gp.renderHubSections_(gp.settings_());
     expect(html).not.toMatch(/class="gp-hub-qr"/);
     expect(html).not.toContain('onclick="openQR(');
     expect(html).toContain('href="serve.html"');
-    expect(html).toContain('href="help.html"');
+    expect(html).not.toMatch(/<div class="gp-hub-link"><\/div>/);
+    expect(html).not.toContain("'https://'");
     expect(html).not.toContain('{{');
   });
 

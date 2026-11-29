@@ -269,7 +269,6 @@ function gpEnsureTabs_(ss) {
   seedNotify_(ss);
   seedMovingNotify_(ss);
   seedMovingOpportunity_(ss);
-  seedHelpPage_(ss);
   seedMeals_(ss);
   addDropdowns_(ss);
   writeReadMe_(ss);
@@ -443,20 +442,6 @@ function seedMovingOpportunity_(ss) {
   p.setProperty('MOVING_OPPORTUNITY_SEEDED', 'yes');
 }
 
-/**
- * Once per project: when the On Help page column first appears, every row but the giving form's
- * is ticked, so the request kinds already on the Help page stay there. Later unticks are kept.
- */
-function seedHelpPage_(ss) {
-  var p = props_();
-  if (p.getProperty('HELP_PAGE_SEEDED')) return;
-  var t = table_(ss.getSheetByName(TAB.categories));
-  t.rows().forEach(function (c) {
-    if (c.Id !== GIVING_ID && !isTicked(c['On Help page'])) t.update(c, { 'On Help page': true });
-  });
-  p.setProperty('HELP_PAGE_SEEDED', 'yes');
-}
-
 function addDropdowns_(ss) {
   var leaders = ss.getSheetByName(TAB.leaders);
   var orgs = settingsFrom_(ss).organizations;
@@ -489,8 +474,8 @@ function readMeLines_(s) {
     'Leaders: who gets a leader link and which files. Tick the role boxes (Bishopric: the bishop, both counselors, the Executive Secretary and the Ward Clerk); tick "Send leader link" to email a link. Then run Service Portal > Sync sharing.',
     'Categories: kinds of opportunities and requests, their owners and coordinators. The bishopric can open every request folder. Other request kinds (e.g. Moving) also go to their owning organizations\' leaders and Coordinators. Confidential kinds: Christmas and Other requests go only to the bishopric and that kind\'s Coordinators (people listed there need no Leaders row).',
     'Notify (Categories): who gets the "new request" email. Blank: everyone who can open that kind\'s folder, which includes the whole bishopric. Otherwise names separated by commas: Bishop (the Leaders row whose Calling is Bishop), Owners (the owning organizations\' leaders with Org editor or Ward council ticked), Coordinators (the people in that row\'s Coordinators) or email addresses. Only people who can open the folder are emailed.',
-    'On Help page (Categories): ticked request kinds show on the public Request Help page. The Christmas giving offers form is never shown there.',
-    'On Serve page (Categories): only for the christmas-giving row (ignored on every other row). Ticked: the Service Opportunities page shows an "Offer to give at Christmas" card linking to its form. Unticked: share its link privately (Set up shows it). Either way only the bishopric and its Coordinators see the answers.',
+    'Request forms: there is no public Request Help page (since 2.7). Members go to their ministering brothers or sisters or an organization leader; after talking it through, a leader sends the form from the leader page\'s Forms tab (copy the link or show its QR code). On Help page (Categories) is not used; leave it blank.',
+    'On Serve page (Categories): only for the christmas-giving row (ignored on every other row). Ticked: the Service Opportunities page shows an "Offer to give at Christmas" card linking to its form. Unticked: leaders share its link from the Forms tab. Either way only the bishopric and its Coordinators see the answers.',
     'Posts, Slots, Sign-ups: written only by the script from the leader page and the public pages. Do not type in them.',
     'Volunteers: everyone who has signed up, with Pending / Approved / Declined / Revoked, who decided and when. Written only by the script (approve and decline on the leader page).',
     'Needs help soon: open roles still short in the next 14 days, refreshed every 10 minutes.',
