@@ -683,6 +683,13 @@ export class FakeForm {
   getPublishedUrl() {
     return `https://docs.example.test/forms/d/e/pub-${this.id}/viewform`;
   }
+  /** Form.shortenFormUrl(url): Google's short link; throws for a link that is not this form's (or when failShorten is set). */
+  shortenFormUrl(url) {
+    this.shortenCalls = (this.shortenCalls || 0) + 1;
+    if (this.failShorten) throw new Error('Could not shorten the URL');
+    if (url !== this.getPublishedUrl()) throw new Error('Not a Google Forms URL');
+    return `https://forms.example.test/short-${this.id}`;
+  }
   getEditUrl() {
     return `https://docs.example.test/forms/d/${this.id}/edit`;
   }

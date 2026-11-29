@@ -5322,6 +5322,33 @@ function apiVolunteers_(data) {
   return { ok: true, volunteers: list };
 }
 
+/**
+ * Any leader (2.7, decision 29): every request form a leader may send after talking with a member,
+ * {id, name, icon, url, ready}, for each Request row that is not archived and has a form, in
+ * Categories row order (the Christmas giving form included). A form that can't be opened is
+ * {ready: false, url: ''}, so one broken form never breaks the list. Read-only.
+ */
+function apiListForms_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
+  var forms = [];
+  lc.categories.forEach(function (c) {
+    if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !c.Id) return;
+    var f = files[c.Id];
+    if (!f || !f['Form id']) return;
+    var item = { id: String(c.Id), name: String(c.Name == null ? '' : c.Name), icon: String(c.Icon == null ? '' : c.Icon), url: '', ready: false };
+    try {
+      item.url = formPublicUrl_(f['Form id']);
+      item.ready = !!item.url;
+    } catch (e) {
+      log_('form not ready', c.Id + ' | ' + clip(e && e.message ? e.message : e, 200));
+    }
+    forms.push(item);
+  });
+  return { ok: true, forms: forms };
+}
+
 /** Ward council and bishopric: short roles of open posts in the next 14 days. */
 function apiNeedsHelp_(data) {
   var lc = leaderCtx_(data);
@@ -5390,6 +5417,7 @@ var POST_ACTIONS = [
   'preapproveClear',
   'setProgress',
   'setShowOnServe',
+  'listForms',
 ];
 
 function jsonOut_(obj) {
@@ -5534,6 +5562,9 @@ function dispatch_(action, data) {
     },
     setShowOnServe: function () {
       return apiSetShowOnServe_(data);
+    },
+    listForms: function () {
+      return apiListForms_(data);
     },
   };
   if (!handlers.hasOwnProperty(action)) return { ok: false, error: TEXT.notFound };
@@ -6332,6 +6363,59 @@ function draftNoticeRecipients_(kind, post, leaders, organizations, categories) 
   return to.length ? to : noticeRecipients(post, leaders);
 }
 
+/** Script cache key prefix for a request form's public link (cleared by buildRequestForms_). */
+var FORM_URL_CACHE_PREFIX = 'form_url_';
+
+/**
+ * A request form's public link (2.7): the short forms.gle link when Google gives one
+ * (Form.shortenFormUrl), else its published link. Cached per form for 6 hours, so the Forms tab
+ * opens no form on most visits. Throws when the form can't be opened.
+ */
+function formPublicUrl_(formId) {
+  var key = FORM_URL_CACHE_PREFIX + formId;
+  var cached = null;
+  try {
+    cached = cache_().get(key);
+  } catch (e) {
+    cached = null;
+  }
+  if (cached) return cached;
+  var form = FormApp.openById(formId);
+  var published = form.getPublishedUrl();
+  var url = published;
+  try {
+    var short = form.shortenFormUrl(published);
+    if (short && /^https:\/\/\S+$/i.test(String(short))) url = String(short);
+  } catch (e) {
+    // no short link: the published one works the same
+  }
+  try {
+    cache_().put(key, url, FORM_URL_CACHE_SECONDS);
+  } catch (e) {
+    // answer anyway
+  }
+  return url;
+}
+
+/** Forgets every cached request form link (Set up, which may make new forms). */
+function clearFormUrlCache_() {
+  try {
+    var keys = systemTab_(SYS_TAB.requestFiles)
+      .rows()
+      .filter(function (f) {
+        return f['Form id'];
+      })
+      .map(function (f) {
+        return FORM_URL_CACHE_PREFIX + f['Form id'];
+      });
+    keys.forEach(function (k) {
+      cache_().remove(k);
+    });
+  } catch (e) {
+    // the cache expires on its own
+  }
+}
+
 /**
  * Set up's lines naming every request form (not archived) with its link (2.7, decision 29: every
  * form is shared only by leaders, from the leader page's Forms tab). The Christmas giving form
@@ -6348,7 +6432,7 @@ function formLinkLines_() {
       if (!f || !f['Form id']) return;
       var where = c.Id === GIVING_ID && isTicked(c['On Serve page']) ? ' (also on the Service Opportunities page)' : '';
       try {
-        out.push(c.Name + where + ': ' + FormApp.openById(f['Form id']).getPublishedUrl());
+        out.push(c.Name + where + ': ' + formPublicUrl_(f['Form id']));
       } catch (e) {
         out.push(c.Name + ': could not open its form (' + clip(e && e.message ? e.message : e, 120) + ').');
       }
@@ -6526,6 +6610,7 @@ function buildRequestForms_(s, categories, refreshed, problems) {
   } catch (e) {
     // the cache expires on its own
   }
+  clearFormUrlCache_();
   return made;
 }
 
@@ -7720,4 +7805,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section.\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\").\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  QR code: the card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave the button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Hymnal (2.5): Georgia, navy, a 1px navy rule under each heading, items between hairlines. */\n  .gp-hub-cols { display: grid; grid-template-columns: 1fr; gap: 0 1.25rem; max-width: 760px; margin: 0 auto 1.25rem; font-family: Georgia, 'Times New Roman', serif; color: #2c3a4a; }\n  .gp-hub-section { min-width: 0; margin: 0 0 1rem; }\n  .gp-hub-section h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; font-weight: normal; color: #1d3557; margin: 0 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid #1d3557; }\n  .gp-hub-card { border-top: 1px solid #d9dde3; border-bottom: 1px solid #d9dde3; }\n  .gp-hub-card:hover { background: rgba(29, 53, 87, 0.03); }\n  .gp-hub-top { display: flex; align-items: stretch; }\n  .gp-hub-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding: 0.6rem 0.25rem 0.1rem; text-decoration: none; color: #1d3557; }\n  .gp-hub-icon { flex: none; display: flex; align-items: center; color: #8a7637; }\n  .gp-hub-title { display: block; font-size: 1rem; font-weight: normal; line-height: 1.3; color: #1d3557; }\n  .gp-hub-qr { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-width: 76px; min-height: 44px; padding: 0 0.6rem; background: transparent; border: none; cursor: pointer; color: #1d3557; font-family: inherit; font-size: 0.74rem; line-height: 1.2; text-align: center; }\n  .gp-hub-qr:hover { background: #f4f7fc; }\n  .gp-hub-qr svg { flex: none; width: 1.4em; height: 1.4em; }\n  .gp-hub-main:focus-visible, .gp-hub-qr:focus-visible { outline: 2px solid #1d3557; outline-offset: -2px; }\n  .gp-hub-link { display: block; font-size: 0.78rem; color: #5b6776; padding: 0 0.25rem 0.55rem 2.15rem; }\n</style>\n<div class=\"gp-hub-cols\">\n  <section class=\"gp-hub-section\" aria-labelledby=\"gp-hub-serve\">\n    <h2 id=\"gp-hub-serve\">Service Opportunities</h2>\n    <div class=\"gp-hub-card\">\n      <div class=\"gp-hub-top\">\n        <a class=\"gp-hub-main\" href=\"serve.html\">\n          <span class=\"gp-hub-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></span>\n          <strong class=\"gp-hub-title\">Ways to serve in {{WARD_NAME}}</strong>\n        </a>\n        <button class=\"gp-hub-qr\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n          <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z\"/></svg>\n          Show<br>QR Code\n        </button>\n      </div>\n      <div class=\"gp-hub-link\">{{SERVE_SHORT_LINK}}</div>\n    </div>\n  </section>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "f7c0d1b8f1b6";
+var GP_BUILD = "5e4524133c33";

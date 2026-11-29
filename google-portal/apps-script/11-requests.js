@@ -593,6 +593,59 @@ function draftNoticeRecipients_(kind, post, leaders, organizations, categories) 
   return to.length ? to : noticeRecipients(post, leaders);
 }
 
+/** Script cache key prefix for a request form's public link (cleared by buildRequestForms_). */
+var FORM_URL_CACHE_PREFIX = 'form_url_';
+
+/**
+ * A request form's public link (2.7): the short forms.gle link when Google gives one
+ * (Form.shortenFormUrl), else its published link. Cached per form for 6 hours, so the Forms tab
+ * opens no form on most visits. Throws when the form can't be opened.
+ */
+function formPublicUrl_(formId) {
+  var key = FORM_URL_CACHE_PREFIX + formId;
+  var cached = null;
+  try {
+    cached = cache_().get(key);
+  } catch (e) {
+    cached = null;
+  }
+  if (cached) return cached;
+  var form = FormApp.openById(formId);
+  var published = form.getPublishedUrl();
+  var url = published;
+  try {
+    var short = form.shortenFormUrl(published);
+    if (short && /^https:\/\/\S+$/i.test(String(short))) url = String(short);
+  } catch (e) {
+    // no short link: the published one works the same
+  }
+  try {
+    cache_().put(key, url, FORM_URL_CACHE_SECONDS);
+  } catch (e) {
+    // answer anyway
+  }
+  return url;
+}
+
+/** Forgets every cached request form link (Set up, which may make new forms). */
+function clearFormUrlCache_() {
+  try {
+    var keys = systemTab_(SYS_TAB.requestFiles)
+      .rows()
+      .filter(function (f) {
+        return f['Form id'];
+      })
+      .map(function (f) {
+        return FORM_URL_CACHE_PREFIX + f['Form id'];
+      });
+    keys.forEach(function (k) {
+      cache_().remove(k);
+    });
+  } catch (e) {
+    // the cache expires on its own
+  }
+}
+
 /**
  * Set up's lines naming every request form (not archived) with its link (2.7, decision 29: every
  * form is shared only by leaders, from the leader page's Forms tab). The Christmas giving form
@@ -609,7 +662,7 @@ function formLinkLines_() {
       if (!f || !f['Form id']) return;
       var where = c.Id === GIVING_ID && isTicked(c['On Serve page']) ? ' (also on the Service Opportunities page)' : '';
       try {
-        out.push(c.Name + where + ': ' + FormApp.openById(f['Form id']).getPublishedUrl());
+        out.push(c.Name + where + ': ' + formPublicUrl_(f['Form id']));
       } catch (e) {
         out.push(c.Name + ': could not open its form (' + clip(e && e.message ? e.message : e, 120) + ').');
       }
@@ -787,6 +840,7 @@ function buildRequestForms_(s, categories, refreshed, problems) {
   } catch (e) {
     // the cache expires on its own
   }
+  clearFormUrlCache_();
   return made;
 }
 

@@ -1062,6 +1062,33 @@ function apiVolunteers_(data) {
   return { ok: true, volunteers: list };
 }
 
+/**
+ * Any leader (2.7, decision 29): every request form a leader may send after talking with a member,
+ * {id, name, icon, url, ready}, for each Request row that is not archived and has a form, in
+ * Categories row order (the Christmas giving form included). A form that can't be opened is
+ * {ready: false, url: ''}, so one broken form never breaks the list. Read-only.
+ */
+function apiListForms_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
+  var forms = [];
+  lc.categories.forEach(function (c) {
+    if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !c.Id) return;
+    var f = files[c.Id];
+    if (!f || !f['Form id']) return;
+    var item = { id: String(c.Id), name: String(c.Name == null ? '' : c.Name), icon: String(c.Icon == null ? '' : c.Icon), url: '', ready: false };
+    try {
+      item.url = formPublicUrl_(f['Form id']);
+      item.ready = !!item.url;
+    } catch (e) {
+      log_('form not ready', c.Id + ' | ' + clip(e && e.message ? e.message : e, 200));
+    }
+    forms.push(item);
+  });
+  return { ok: true, forms: forms };
+}
+
 /** Ward council and bishopric: short roles of open posts in the next 14 days. */
 function apiNeedsHelp_(data) {
   var lc = leaderCtx_(data);

@@ -47,6 +47,7 @@ var POST_ACTIONS = [
   'preapproveClear',
   'setProgress',
   'setShowOnServe',
+  'listForms',
 ];
 
 function jsonOut_(obj) {
@@ -191,6 +192,9 @@ function dispatch_(action, data) {
     },
     setShowOnServe: function () {
       return apiSetShowOnServe_(data);
+    },
+    listForms: function () {
+      return apiListForms_(data);
     },
   };
   if (!handlers.hasOwnProperty(action)) return { ok: false, error: TEXT.notFound };

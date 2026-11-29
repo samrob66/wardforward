@@ -569,7 +569,7 @@ describe('Christmas giving offers (decision 16)', () => {
     const form = gp.fakes.forms.get(fileFor(gp, 'christmas-giving')['Form id']);
     gp.gpMenuSetUp();
     expect(gp.fakes.alerts.at(-1)).toContain('Christmas giving offers');
-    expect(gp.fakes.alerts.at(-1)).toContain(form.getPublishedUrl());
+    expect(gp.fakes.alerts.at(-1)).toContain(form.shortenFormUrl(form.getPublishedUrl())); // the short forms link (2.7)
   });
 
   it('Notify Coordinators means that kind\'s Coordinators, still limited to readers', () => {
@@ -649,6 +649,7 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     gp.gpBegin_();
   }
   const giveUrl = (gp) => gp.fakes.forms.get(fileFor(gp, 'christmas-giving')['Form id']).getPublishedUrl();
+  const giveShort = (gp) => 'https://forms.example.test/short-' + fileFor(gp, 'christmas-giving')['Form id'];
 
   it('unticked (the default): Serve has no offers', () => {
     const gp = wardWithCouple();
@@ -725,12 +726,12 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     gp.gpMenuSetUp();
     const alert = () => gp.fakes.alerts.at(-1);
     expect(alert()).toContain('Request form links (leaders share them from the Forms tab on the leader page, only after talking with the member):');
-    expect(alert()).toContain('Christmas giving offers: ' + giveUrl(gp));
+    expect(alert()).toContain('Christmas giving offers: ' + giveShort(gp));
     expect(alert()).toContain('Moving help: ');
     expect(alert()).not.toMatch(/Help page|share privately/);
     setGiving(gp, { 'On Serve page': true });
     gp.gpMenuSetUp();
-    expect(alert()).toContain('Christmas giving offers (also on the Service Opportunities page): ' + giveUrl(gp));
+    expect(alert()).toContain('Christmas giving offers (also on the Service Opportunities page): ' + giveShort(gp));
   });
 
   it('the On Serve page column is appended to an existing sheet without changing other rows', () => {
