@@ -513,7 +513,20 @@ function healthLines_(opts) {
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.request && !isTicked(c.Archived);
     });
-  add(formCount >= reqCats.length, 'Request forms: ' + formCount + ' of ' + reqCats.length + (formCount >= reqCats.length ? '.' : '. Run Set up.'));
+  // 2.7: counted per kind, so an archived kind's form (e.g. the old meal-request) never hides a
+  // kind still waiting for its form (the Forms tab leaves such a kind out until Set up makes it).
+  var formIds = {};
+  files.forEach(function (f) {
+    if (f['Form id']) formIds[f['Category id']] = true;
+  });
+  var noForm = reqCats.filter(function (c) {
+    return !formIds[c.Id];
+  });
+  var liveForms = reqCats.length - noForm.length;
+  add(!noForm.length, 'Request forms: ' + liveForms + ' of ' + reqCats.length + (noForm.length ? '. Run Set up.' : '.'));
+  noForm.forEach(function (c) {
+    add(false, 'Request kind ' + clip(c.Name || c.Id, 80) + ' has no form yet, so leaders don\'t see it on the Forms tab. Run Service Portal > Set up.');
+  });
   notifyBishopProblems_(reqCats, leaders_()).forEach(function (line) {
     add(false, line);
   });

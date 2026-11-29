@@ -876,7 +876,7 @@ Do this before the ward starts using the portal.
 - [ ] In a private window, open each form from its copied link (Moving, Christmas, Other, the
       two meals forms) and submit it with test words. The right leaders each get a *New …
       request* email that names only the kind of request and the folder link, nothing from the
-      form. The old `help.html` and `?page=help` no longer open a page.
+      form. The hub no longer has `help.html`, and `?page=help` shows only Not found.
 - [ ] Open the **Christmas giving offers** form from the Forms tab and submit a test offer. It
       lands in the **Requests – Christmas giving offers** sheet with **Offer** filled; only the
       Christmas gift coordinators get the email (or the bishopric, if no coordinators are typed

@@ -317,6 +317,35 @@ describe('task 4: the 2.6 meals kind becomes two plain forms', () => {
     expect(rowsOfKind(gp, OLD).map((r) => r.Name)).toEqual(['Carla Example']);
   });
 
+  it('Check health counts request forms per kind: exact after the 2.6 upgrade (the archived form not counted)', () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    expect(fileOf(gp, OLD)['Form id']).toBeTruthy(); // the archived kind still has its form
+    const lines = gp.healthLines_({ job: false });
+    expect(lines).toContain('OK Request forms: 6 of 6.');
+    expect(lines.join('\n')).not.toMatch(/has no form yet/);
+  });
+
+  it('a Request row with no form yet makes Check health warn, naming the kind, even with the archived form around', () => {
+    const gp = install26();
+    gp.ensureUpgraded_();
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    gp.serviceTab_('Categories').append({ Id: 'lend-a-hand', Name: 'Lend a hand', Icon: '🤲', Kind: 'Request', 'Owning organizations': 'Relief Society' });
+    gp.gpBegin_();
+    const lines = gp.healthLines_({ job: false });
+    expect(lines).toContain('PROBLEM Request forms: 6 of 7. Run Set up.');
+    expect(lines).toContain("PROBLEM Request kind Lend a hand has no form yet, so leaders don't see it on the Forms tab. Run Service Portal > Set up.");
+    // Set up makes it; the warning goes.
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    const after = gp.healthLines_({ job: false });
+    expect(after).toContain('OK Request forms: 7 of 7.');
+    expect(after.join('\n')).not.toMatch(/has no form yet/);
+  });
+
   it('a fresh install seeds only the two new kinds (no meal-request, nothing archived)', () => {
     const gp = loadPortal({ seed: true });
     const ids = gp.fakes.spreadsheet.rowsOf('Categories').map((c) => c.Id);
