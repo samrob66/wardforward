@@ -2,7 +2,7 @@
 // Spec docs/superpowers/specs/2026-11-29-google-portal-leader-forms-design.md;
 // plan docs/superpowers/plans/2026-11-29-google-portal-2.7-leader-forms.md.
 import { describe, it, expect } from 'vitest';
-import { loadPortal } from './harness.mjs';
+import { loadPortal, setSetting } from './harness.mjs';
 import { formSubmitEvent } from './fakes.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
@@ -331,5 +331,97 @@ describe('task 4: the 2.6 meals kind becomes two plain forms', () => {
     for (const h of [...gp.MEAL_BABY_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]) expect(gp.FIELD_NOTES.requestSheet[h]).toBeTruthy();
     expect(plain(gp.FIELD_NOTES.requestSheet['Meals for']).join(' ')).toContain('Old Meals form only (before 2.7)');
     expect(plain(gp.FIELD_NOTES.requestSheet['Coordinate with']).join(' ')).toContain('You, Second adult, Other');
+  });
+});
+
+// ---------- task 5: a form that exists is never rebuilt or re-themed ----------
+
+/** Form methods that may run on a form after it exists: reading, the title and description refresh, short links, deleting a filed answer. */
+const ALLOWED_ON_EXISTING = new Set(['getId', 'getTitle', 'setTitle', 'getDescription', 'setDescription', 'getItems', 'getPublishedUrl', 'getEditUrl', 'shortenFormUrl', 'deleteResponse', 'getResponses']);
+
+/** Wraps every method of every existing form so each call is recorded as [formId, method]. */
+function recordFormCalls(gp) {
+  const calls = [];
+  for (const form of gp.fakes.forms.values()) {
+    const proto = Object.getPrototypeOf(form);
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      if (name === 'constructor' || typeof proto[name] !== 'function') continue;
+      const real = proto[name];
+      form[name] = function (...args) {
+        calls.push([form.id, name]);
+        return real.apply(this, args);
+      };
+    }
+  }
+  return calls;
+}
+
+describe('task 5: an existing form is never copied, re-themed, emptied or replaced', () => {
+  it('Set up again (new template, new ward name, renamed kind), the upgrade, the jobs and the Forms tab leave every form as it is but its title and description', () => {
+    const gp = afterSetUp();
+    // Sam's hand work in Google Forms after Set up: a header picture and a theme on every form.
+    const snapshot = new Map();
+    for (const f of gp.fakes.forms.values()) {
+      f.headerImage = 'header-' + f.id + '.png';
+      f.theme = 'sam-theme';
+      snapshot.set(f.id, { items: f.items.slice(), types: f.items.map((i) => [i.type, i.title, i.required, (i.choices || []).join('|')]), confirmation: f.confirmation, accepting: f.accepting, published: f.published, collectEmail: f.collectEmail });
+    }
+    const filesBefore = sysOf(gp).rowsOf('Request files').map((r) => ({ ...r }));
+    const template = gp.FormApp.create('Branded template');
+    template.theme = 'template-theme';
+    template.addTextItem().setTitle('Leftover question');
+    const calls = recordFormCalls(gp);
+    const copiesBefore = gp.fakes.drive.copies.length;
+
+    setSetting(gp, 'form_template_url', template.getEditUrl());
+    setSetting(gp, 'ward_name', 'Riverbend 2nd Ward (example)');
+    const t = gp.serviceTab_('Categories');
+    t.update(t.find('Id', 'moving'), { Name: 'Help with a move' });
+    gp.gpBegin_();
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.6');
+    gp.ensureUpgraded_();
+    gp.gpMenuInstallTriggers();
+    gp.gpMenuMakeHubFiles();
+    gp.makeDraftsFromRequests_();
+    gp.apiListForms_({ k: linkFor(gp, 'bishop.example@example.test') });
+    gp.fakes.setNow('2027-01-01 02:30'); // a new month: the request sheets rotate
+    gp.gpBegin_();
+    gp.dailyRequests_();
+    gp.gpBegin_();
+
+    // No copy of anything, no new form, the same form ids.
+    expect(gp.fakes.drive.copies.length).toBe(copiesBefore);
+    expect(sysOf(gp).rowsOf('Request files').map((r) => [r['Category id'], r['Form id'], r['Folder id']])).toEqual(filesBefore.map((r) => [r['Category id'], r['Form id'], r['Folder id']]));
+    for (const [id, before] of snapshot) {
+      const f = gp.fakes.forms.get(id);
+      expect(f.headerImage).toBe('header-' + id + '.png');
+      expect(f.theme).toBe('sam-theme');
+      expect(f.items).toHaveLength(before.items.length);
+      f.items.forEach((it, i) => expect(it).toBe(before.items[i])); // the very same questions, none deleted or re-added
+      expect(f.items.map((i) => [i.type, i.title, i.required, (i.choices || []).join('|')])).toEqual(before.types);
+      expect([f.confirmation, f.accepting, f.published, f.collectEmail]).toEqual([before.confirmation, before.accepting, before.published, before.collectEmail]);
+    }
+    // Only reading, the title/description refresh and short links ran on them.
+    const other = calls.filter(([, name]) => !ALLOWED_ON_EXISTING.has(name));
+    expect(other).toEqual([]);
+    expect(calls.some(([, n]) => n === 'deleteItem')).toBe(false);
+    expect(calls.some(([, n]) => n === 'setTitle')).toBe(true); // (the recorder saw the refresh)
+    // The refresh did run: new ward name and the renamed kind.
+    const moving = gp.fakes.forms.get(filesBefore.find((r) => r['Category id'] === 'moving')['Form id']);
+    expect(moving.title).toBe('Help with a move — Riverbend 2nd Ward (example)');
+  });
+
+  it("a form Set up can't open is reported, never replaced by a new one", () => {
+    const gp = afterSetUp();
+    const f = fileOf(gp, 'christmas');
+    gp.fakes.forms.delete(f['Form id']);
+    const before = gp.fakes.forms.size;
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    expect(gp.fakes.forms.size).toBe(before);
+    expect(fileOf(gp, 'christmas')['Form id']).toBe(f['Form id']);
+    expect(gp.fakes.alerts.at(-1)).toContain('Could not open the Christmas help form to refresh its wording');
   });
 });

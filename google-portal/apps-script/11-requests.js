@@ -781,6 +781,10 @@ function requestFormTitle_(s, c) {
 /**
  * A form made earlier gets the current title and description (so a ward that set up on older
  * wording gets the new one by running Set up again). Returns true when something changed.
+ * Nothing else is ever done to a form once it exists (2.7, decision 29: Sam adds header pictures
+ * by hand in Google Forms): it is never copied from the template again, re-themed, emptied of its
+ * questions or replaced. A later version that needs a new question must append it to the
+ * existing form (test/leader-forms.test.mjs task 5 pins this).
  */
 function refreshRequestForm_(s, c, formId) {
   var form = FormApp.openById(formId);
