@@ -1,8 +1,9 @@
 # google-portal: the Google-only volunteer portal
 
-A ward's Service Opportunities sign-ups and Request Help forms built only from the ward's own
+A ward's Service Opportunities sign-ups and request forms built only from the ward's own
 Google account (Sheets, Forms, Drive, Apps Script, Gmail) plus its hub page, with no WardForward
-app and no outside service. Spec:
+app and no outside service. Since 2.7 request forms are shared only by leaders, from the leader
+page's Forms tab (there is no public Request Help page). Spec:
 `docs/superpowers/specs/2026-11-24-google-only-alternative-design.md`. Phase 1 plan:
 `docs/superpowers/plans/2026-11-24-google-portal-phase-1.md`. 1.1 plan (the whole bishopric
 edits the Service Sheet and reads the Christmas and Other requests; spec §12 decisions 14–17, with the Christmas gift coordinators, Notify and the Christmas giving form, which 1.1.1 can show on the Service Opportunities page):
@@ -26,6 +27,10 @@ page; spec §12 decision 24):
 2.6 plan (Meals for new parents and members in hardship, server half; spec
 `docs/superpowers/specs/2026-11-28-google-portal-meals-design.md`, §12 decision 28):
 `docs/superpowers/plans/2026-11-28-google-portal-2.6-meals.md`.
+2.7 plan (forms through leaders: no public Request Help page, the leader page's Forms tab with
+in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
+`docs/superpowers/specs/2026-11-29-google-portal-leader-forms-design.md`, decision 29):
+`docs/superpowers/plans/2026-11-29-google-portal-2.7-leader-forms.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -37,8 +42,9 @@ page; spec §12 decision 24):
 |---|---|
 | `apps-script/NN-*.js` | The Apps Script source, one concern per file, loaded in numeric order into one global scope |
 | `apps-script/appsscript.json` | The manifest (V8, Drive v3 advanced service, web app as the owner for anyone) |
-| `pages/*.html`, `gp.css`, `gp.js` | The serve, post, help, confirm (confirm / withdraw / cancel links), leader and me (My sign-ups) pages and their shared look and code |
-| `pages/hub-sections.html` | The two sections the ward pastes into its hub page |
+| `pages/*.html`, `gp.css`, `gp.js` | The serve, post, confirm (confirm / withdraw / cancel links), leader and me (My sign-ups) pages and their shared look and code |
+| `pages/qr.js` | The vendored QR encoder (MIT, an ES5 port of uqr) for the leader page's Forms tab; the build inlines it into `leader.html` only (`<!-- GP:JS+QR -->`) |
+| `pages/hub-sections.html` | The Service Opportunities section the ward pastes into its hub page |
 | `build.mjs` | Builds `dist/` from the sources |
 | `dist/Code.gs`, `dist/appsscript.json` | **Generated and committed.** What gets pasted into the Apps Script editor. Never edit by hand |
 | `test/` | Vitest tests (Node). `fakes.mjs` fakes every Google service in memory; `harness.mjs` loads the generated `Code.gs` into a `vm` context |

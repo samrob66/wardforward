@@ -137,7 +137,7 @@ done with Levels 1–3 tools (or only by a workaround outside the system).
 
 | Feature | Google-only | How / what's lost |
 |---|---|---|
-| "Request Help or Service" page with picture tiles | Full | Hub page `help.html` with tiles linking to each request's Google Form (§5.5). |
+| "Request Help or Service" page with picture tiles | Removed in 2.7 | Was hub page `help.html` with tiles linking to each request's Google Form (§5.5). Since 2.7 (decision 29) leaders send request forms from the leader page's Forms tab. |
 | Minimal forms (name, contact, optional 200-char note; moving in/out + date; Christmas: my family / another family) | Full | One Google Form per request kind. |
 | Requester's email verified by link | Changed (by choice) | Not done. Forms can only verify an email by making the person sign in to Google (Sam's rule: "not everyone has Gmail"). Instead the form asks for name and a phone or email, sends **nothing** to the requester, and the leader confirms in person. Fewer emails, nothing revealed if someone types another person's address. A fake request costs one conversation. |
 | Each form says who will see it | Full | Form description. |
@@ -914,6 +914,22 @@ help soon", quota reserve and health email.
     Family emails; Categories gain Picture and Sign-up notices to, which with Family emails get
     an email for every sign-up and cancellation (first name, date, role). A Draft may have no
     dates; publishing needs one. Ministering assignments are never stored (Handbook 38.8.32).
+
+29. **Forms through leaders, no public Request Help page** (Sam and Sam's wife, 2026-11-29, in
+    2.7). The full design is `2026-11-29-google-portal-leader-forms-design.md`. Members go to
+    their ministering brothers or sisters or an organization leader, who talks it through and
+    only then sends a form. The Help page (`help.html`, the `help` action, Settings
+    `help_short_link`, the hub's Service Requests card, serve.html's Request help button) is
+    gone; Categories On Help page is unused, and decision 16's private forms are superseded:
+    every request form is shared only by leaders, from a **Forms** tab every leader sees on the
+    leader page (Copy link with the short forms.gle link; a QR code drawn in the page with
+    Download PNG and Print). The meals kind of decision 28 becomes two plain forms,
+    `meal-baby-request` and `meal-hardship-request`, each with its own sheet columns and
+    opportunity category (no branching, no prefill); the 2.6 `meal-request` row is archived
+    once and its rows keep working. A form that exists is never copied, re-themed, emptied or
+    replaced, so header pictures Sam adds by hand stay. The Service Opportunities page is
+    unchanged. This supersedes the rows above that describe the Help page (§3's "Request Help or
+    Service" row, §5.5 tiles, decision 16's On Help page).
 
 ## 13. Settled with Sam, and open questions
 

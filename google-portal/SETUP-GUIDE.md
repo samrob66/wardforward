@@ -13,9 +13,11 @@ The examples use an invented ward, **Riverbend 1st Ward (example)**, with the sh
 What you are building:
 
 - a **Service Sheet** (a Google Sheet) with the portal's script inside it;
-- a public **Service Opportunities** page where members sign up, a **Request Help** page with
-  one short Google Form per kind of request, and a **leader page** where leaders create
-  opportunities, approve first-time volunteers and see who signed up;
+- a public **Service Opportunities** page where members sign up, one short Google Form per
+  kind of request (shared only by leaders, from the leader page's **Forms** tab, after they
+  have talked with the member: there is no public Request Help page), and a **leader page**
+  where leaders create opportunities, approve first-time volunteers, see who signed up and send
+  request forms;
 - a **My sign-ups** page each volunteer reaches from their emails;
 - private **request folders**, one per kind of request, that only the right leaders can open.
 
@@ -33,6 +35,40 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already set up before 2.7** (before the Forms tab: no public Request Help page, and
+> two meals forms instead of one), do this once, signed in to the shared account in a private
+> window. Nothing you typed is removed:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save.
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up**. It adds two Categories rows, **Meals for New Moms &
+>    Dads** (`meal-baby-request`) and **Meals for Members in Hardship**
+>    (`meal-hardship-request`), and makes their two forms, folders and month sheets. It ticks
+>    **Archived** on the old **Meals** row (`meal-request`): its form is no longer offered, but
+>    its folder, its sheet and the requests already in it stay (Make opportunity still works on
+>    them, and they are removed 30 days after they close, as always). It ends by listing every
+>    request form's link.
+> 4. In **Categories**, type the three meal coordinators' emails in **Coordinators** on the two
+>    new rows (as on the old Meals row).
+> 5. Run **Service Portal > Install triggers** (the two new forms need their triggers) and
+>    **Sync sharing** (the coordinators get the two new folders).
+> 6. **Header pictures:** open each new form in Google Forms and add its header picture by
+>    hand (section 6, step 9). Set up never touches a form again once it exists, so the
+>    picture stays.
+> 7. Run **Make hub files** and give the hub owner the new `serve.html`, `leader.html`, the
+>    other page files and the new `hub-sections.html` part (section 6, steps 1–3). The Service
+>    Requests card is gone from the hub part, so the hub owner replaces the old part between
+>    `BEGIN` and `END`, and **deletes `help.html`** from the hub. Make hub files also moves the
+>    old `help.html` in its Drive folder to the Trash.
+> 8. Settings **help_short_link** is no longer used: leave the row or clear it (nothing reads
+>    it). If you made a `<prefix>Help` short link on app.zippa.run, delete it or point it at
+>    `serve.html`. The Categories column **On Help page** is no longer used either; leave it.
+> 9. Optional: archive request kinds you no longer want leaders to send (tick **Archived**),
+>    e.g. **Other help** or a hand-added kind.
+> 10. Send the leaders the new LEADER-GUIDE (*Request forms*).
+>
+> If your ward is also before 2.6, do that box too (below); this box's Set up covers its rows.
+
 > **If you already set up before 2.6** (before Meals for new parents and members in hardship),
 > do this once, signed in to the shared account in a private window:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save.
@@ -40,17 +76,17 @@ How a volunteer is known (no Google account needed):
 >    **Version** to **New version**, click **Deploy**.
 > 3. Run **Service Portal > Set up**. It adds two Categories columns (**Picture**, **Sign-up
 >    notices to**), nine Posts columns (Show on Serve, the meal fields, Family emails,
->    Progress), and three Categories rows: the **Meals** request kind (`meal-request`) and the
->    **Meals for New Moms** and **Meals for Members in Hardship** opportunity categories. It
->    makes the Meals form, its Requests folder and month sheet, and adds a note on every new
->    header. Your old **Meals** opportunity row stays as it is.
+>    Progress), and four Categories rows: the **Meals for New Moms & Dads** and **Meals for
+>    Members in Hardship** request kinds (2.7) and the **Meals for New Moms** and **Meals for
+>    Members in Hardship** opportunity categories. It makes the two meals forms, their Requests
+>    folders and month sheets, and adds a note on every new header. Your old **Meals**
+>    opportunity row stays as it is.
 > 4. Fill in the meals rows as in section 3, step 6 (*Meals*): the three meal coordinators in
->    **Coordinators** on all three rows (and a **Leaders** row each), the coordinators' Google
+>    **Coordinators** on all four rows (and a **Leaders** row each), the coordinators' Google
 >    Group in **Sign-up notices to** on the two opportunity rows, and a **Picture** for each.
-> 5. Run **Service Portal > Install triggers** (the Meals form needs its trigger) and **Sync
->    sharing** (the coordinators get the Meals folder).
-> 6. Run **Make hub files** and give the hub owner the new page files when the leader page
->    update arrives (section 6, steps 1–3). The Help page shows the two Meals tiles by itself.
+> 5. Run **Service Portal > Install triggers** (the meals forms need their triggers) and **Sync
+>    sharing** (the coordinators get the meals folders).
+> 6. Run **Make hub files** and give the hub owner the new page files (section 6, steps 1–3).
 > 7. Send the leaders and coordinators the new LEADER-GUIDE (*Meals*).
 >
 > If your ward is also before 2.5, do that box too (below).
@@ -63,7 +99,7 @@ How a volunteer is known (no Google account needed):
 > 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
 >    **Version** to **New version**, click **Deploy**. The script's own pages (`…/exec?page=…`)
 >    show the new look at once.
-> 3. Run **Service Portal > Make hub files** and give the hub owner **all six page files** and
+> 3. Run **Service Portal > Make hub files** and give the hub owner **all the page files** and
 >    the new `hub-sections.html` part (section 6, steps 1–3). The hub's pages change only once
 >    they are replaced.
 > 4. Optional, for the hub owner: the hub's own QR pop-up can have a **Print** button that makes
@@ -173,7 +209,7 @@ How a volunteer is known (no Google account needed):
 >    and for nobody else.
 > 4. Run **Service Portal > Set up**. It keeps everything you typed and makes whatever is still
 >    missing (this is also section 3, step 7). It adds three Categories columns: **Notify** (the
->    **other** row gets `Bishop`), **On Help page** (ticked for every row you had) and **On
+>    **other** row gets `Bishop`), **On Help page** (not used since 2.7; left blank) and **On
 >    Serve page** (unticked). It adds a new row, **Christmas giving offers**, and makes its
 >    form, folder and sheet. It also updates the wording of request forms it made before
 >    (*Updated the wording of: …*), and ends by listing the giving form's link.
@@ -304,7 +340,6 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | web_app_url | Leave blank for now (step 4). Later: the **Web app URL** from the Deploy box, ending in `/exec` — not a form link (docs.google.com/forms/…) | |
    | preview_image_url | Optional picture for link previews | (blank) |
    | serve_short_link | Leave blank for now (step 6) | |
-   | help_short_link | Leave blank for now (step 6) | |
    | reminder_hour | Hour reminders go out the day before (0–23) | `18` |
    | default_cancel_cutoff_hours | Hours before a role when a cancel makes you "short" | `24` |
    | email_reserve | Emails kept back each day for reminders and leader notices | `30` |
@@ -350,14 +385,15 @@ private window, use a separate Chrome profile signed in only to the shared accou
      Leaders row with **Bishopric** ticked) and anyone listed in **Coordinators** (emails,
      separated by commas). No other ward council member sees them unless you list them there.
    - **Christmas giving offers** (`christmas-giving`) is the form where families offer gifts.
-     It is Confidential: only the bishopric and its Coordinators see the answers. It is never on
-     the Request Help page. You choose how people find it with its **On Serve page** box (the
-     last column; if it isn't there, run Set up, which adds it):
+     It is Confidential: only the bishopric and its Coordinators see the answers. Leaders send
+     it from the **Forms** tab like every request form, and you may also offer it on the
+     Service Opportunities page with its **On Serve page** box (if the column isn't there, run
+     Set up, which adds it):
      - **Ticked**: the Service Opportunities page shows a small *🎁 Offer to give at Christmas*
        card at the top, linking to the form. Once the hub has the current `serve.html` (from
        **Make hub files**, section 6), it appears (or goes) within a minute; no Set up needed.
-     - **Unticked** (the default): it is on no public page; share its link privately (section
-       6, step 7).
+     - **Unticked** (the default): it is on no public page; leaders share its link or QR code
+       from the Forms tab (section 6, step 7).
      On Serve page means nothing on any other row.
    - **Christmas gift coordinators.** If a couple outside the bishopric is called to match
      Christmas requests with givers, type both their emails in **Coordinators** on **both** the
@@ -385,9 +421,13 @@ private window, use a separate Chrome profile signed in only to the shared accou
      type `Owners, Coordinators` if you don't want that.
      Only people who can open the folder are ever emailed; Sync sharing lists anyone in Notify
      who can't.
-   - **On Help page**: ticked request kinds show on the public Request Help page. If you add a
-     new request kind later, tick it (unticked kinds are left off). After changing On Help
-     page, run Set up (the Help page can otherwise take up to 6 hours to change).
+   - **There is no public Request Help page** (since 2.7). Members go to their ministering
+     brothers or sisters or an organization leader (the Executive Secretary to see the bishop);
+     the leader talks it through and only then sends the right form from the leader page's
+     **Forms** tab (copy its link, or show, download or print its QR code). Every leader sees
+     every request form there, in Categories row order; a kind you add later appears there after
+     Set up makes its form, and an **Archived** kind disappears. **On Help page** is not used;
+     leave it blank.
    - **Opportunity category** (request rows): the **Id** of the opportunity category a request
      of this kind can be turned into, as a **Draft** a leader finishes and publishes (see the
      LEADER-GUIDE, *Turning a request into an opportunity*). The **moving** row starts as
@@ -426,17 +466,22 @@ private window, use a separate Chrome profile signed in only to the shared accou
    scrambled fingerprint of each (a salted hash), who added it and when, so nobody can read the
    list back. To take someone off, clear the whole list and paste it again without them.
 
-   **Meals** (2.6). Three rows work together; Set up adds them once:
-   - **Meals** (`meal-request`, a Request kind owned by the Relief Society, Notify
-     `Coordinators`, On Help page ticked). Its one form has two doors: the Help page shows two
-     tiles, **Meals for New Moms & Dads** and **Meals for Members in Hardship**, both opening the
-     same form with its first question (*What are the meals for?*) already answered. Its
-     **Opportunity category** is `meals-new-moms, meals-hardship`: a new-baby request becomes a
-     draft in the first, a hardship request in the second. Requests email only the
-     coordinators; the bishopric and the Relief Society leaders can open the folder.
+   **Meals** (2.6, two forms since 2.7). Four rows work together; Set up adds them once:
+   - **Meals for New Moms & Dads** (`meal-baby-request`) and **Meals for Members in
+     Hardship** (`meal-hardship-request`): Request kinds owned by the Relief Society, Notify
+     `Coordinators`, each with its own plain form. The baby form opens with congratulations and
+     asks about Mom, Dad, the due date and the baby; the hardship form opens with *We're so
+     sorry you're going through a hard time. Fill this in and the Relief Society will be in
+     touch.* and asks about the person and an optional second adult. Each has its own
+     **Opportunity category** (`meals-new-moms`, `meals-hardship`), and its own request sheet
+     with only its own columns (the baby sheet also has the hand-filled Baby's name, Gender,
+     Birth date, Photo link and **Shared with RS**). Requests email only the coordinators; the
+     bishopric and the Relief Society leaders can open the folders.
    - **Meals for New Moms** (`meals-new-moms`) and **Meals for Members in Hardship**
      (`meals-hardship`): Opportunity rows, Relief Society, Default audiences Sisters.
-   - Type the three meal coordinators' emails in **Coordinators** on **all three** rows, e.g.
+   - A ward set up on 2.6 also has the old **Meals** row (`meal-request`); 2.7 ticks its
+     **Archived** box once (its old requests keep working). Don't untick it.
+   - Type the three meal coordinators' emails in **Coordinators** on **all four** rows, e.g.
      `sister.meals1@example.test, sister.meals2@example.test, sister.meals3@example.test`, and
      give each a **Leaders** row (Organization Relief Society, Coordinator ticked) so they get a
      leader link. Put the coordinators' Google Group in **Sign-up notices to** on both
@@ -453,7 +498,8 @@ private window, use a separate Chrome profile signed in only to the shared accou
 7. Click **Service Portal > Set up** again. It makes the **Service Portal** folder in Drive,
    moves the Service Sheet into it, makes the private **System Sheet**, and makes one request
    form, folder and month sheet for each request kind. It ends with *Set up is done.* and the
-   link to the private **Christmas giving offers** form (keep it for section 6, step 7). If it
+   link of every request form (leaders find the same links on the leader page's **Forms**
+   tab). If it
    also mentions the **time zone**, follow its words (Extensions > Apps Script > Project
    Settings > Time zone) and run Set up again.
 
@@ -515,39 +561,35 @@ pages. The hub belongs to the ward; its owner adds the files.
 
 1. Click **Service Portal > Make hub files**. It says the files are ready and gives a folder
    link. Click the link.
-2. In that Drive folder, download each of the seven files (right-click > **Download**):
-   `serve.html`, `post.html`, `help.html`, `confirm.html`, `leader.html`, `me.html`,
-   `hub-sections.html`. They already contain the ward name, the web app address and the
-   contact.
+2. In that Drive folder, download each of the six files (right-click > **Download**):
+   `serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`, `hub-sections.html`.
+   They already contain the ward name, the web app address and the contact. (There is no
+   `help.html` since 2.7; if the hub still has one, the hub owner deletes it.)
 3. Give them to the **hub owner**, who, in the hub's GitHub repository:
-   1. clicks **Add file > Upload files**, drags in the six page files (not
+   1. clicks **Add file > Upload files**, drags in the five page files (not
       `hub-sections.html`), and clicks **Commit changes**; they sit next to `index.html`;
    2. opens `index.html`, clicks the **pencil** (Edit), pastes the part of `hub-sections.html`
       between `BEGIN` and `END` where the comment at its top says (above the ward's own
       sections), and clicks **Commit changes**.
-4. Make two short links on **app.zippa.run** (as for the hub's other links):
-   `<prefix>Serve` → `<hub_url>serve.html` and `<prefix>Help` → `<hub_url>help.html`
+4. Make one short link on **app.zippa.run** (as for the hub's other links):
+   `<prefix>Serve` → `<hub_url>serve.html`
    (Riverbend: `zippa.run/rb1Serve` → `https://example.github.io/rb1links/serve.html`).
-5. Paste them into Settings **serve_short_link** and **help_short_link**, run **Make hub files**
-   again, and give the hub owner the new `hub-sections.html` part.
-6. QR codes: nothing to make or upload. Each of the two cards has a **Show QR Code** button that
-   opens the hub's own QR pop-up with its short link, like the hub's other cards. A card shows
-   the button only once its short link is in Settings (step 5). If the hub has no QR pop-up, the
-   hub owner leaves the buttons out (the comment at the top of `hub-sections.html` says how).
-7. **The Christmas giving form.** Either tick **On Serve page** on the **christmas-giving** row
-   (section 3, step 6) so the Service Opportunities page shows an *Offer to give at Christmas*
-   card, or leave it unticked and share the link privately. The card links straight to the
-   form itself; it does not use any short link.
-   - **The giving short link is only for sharing by hand.** Find the form's link in Set up's
-     message (it lists *Christmas giving offers (not on any public page; share privately): …*
-     or *(on the Service Opportunities page; you can also share the link): …*), or in Drive >
-     **Service Portal** > the **Christmas giving offers** form > **Send** > the **link** icon >
-     **Copy**. On **app.zippa.run** make `<prefix>Give` pointing at it (Riverbend:
-     `zippa.run/rb1Give`).
-   - **Nothing goes into Settings for it.** There is no Settings row for the giving link; don't
-     paste it into serve_short_link or help_short_link.
-   - Share `<prefix>Give` only in a ward email with addresses in **Bcc**, or in the bulletin.
-     Don't put it on the hub.
+5. Paste it into Settings **serve_short_link**, run **Make hub files** again, and give the hub
+   owner the new `hub-sections.html` part.
+6. QR codes: nothing to make or upload. The Service Opportunities card has a **Show QR Code**
+   button that opens the hub's own QR pop-up with its short link, like the hub's other cards.
+   It shows the button only once the short link is in Settings (step 5). If the hub has no QR
+   pop-up, the hub owner leaves the button out (the comment at the top of `hub-sections.html`
+   says how). Request forms have their own QR codes on the leader page's **Forms** tab, drawn
+   in the page (nothing is sent to an outside QR service).
+7. **The Christmas giving form.** Leaders send it from the **Forms** tab like every request
+   form (copy the link, or download the QR code for the bulletin). You may also tick **On
+   Serve page** on the **christmas-giving** row (section 3, step 6) so the Service
+   Opportunities page shows an *Offer to give at Christmas* card; the card links straight to
+   the form itself. Optional: make a `<prefix>Give` short link on **app.zippa.run** pointing at
+   the link the Forms tab copies (Riverbend: `zippa.run/rb1Give`); nothing goes into Settings
+   for it. Share it only in a ward email with addresses in **Bcc**, or in the bulletin. Don't
+   put it on the hub.
 
 8. **The ward's look.** The portal's pages can wear the same background, colour and font as the
    hub, and new request forms can copy the look of the ward's branded Google Form. Each of these
@@ -574,10 +616,13 @@ pages. The hub belongs to the ward; its owner adds the files.
      the pages simply leave that part as standard.
    - Run **Make hub files** and give the hub owner the new page files; the script's own pages
      (`…/exec?page=…`) show the look at once.
-9. **Theme the request forms you already have, by hand.** Set up never re-makes a form that
-   exists (a new form would get a new address, breaking short links such as `<prefix>Give` and
-   needing new triggers). For each form in Drive > **Service Portal** (Moving help, Christmas
-   help, Other help, Christmas giving offers, and any you added):
+9. **Header pictures and themes, by hand, after Set up.** Once Set up has made a form, nothing
+   the script does ever changes it again but its title and description: no new copy, no theme
+   change, no deleting its questions (a new form would get a new address, breaking the links
+   and QR codes leaders have shared, and need new triggers). So add each form's header picture
+   by hand, once, after Set up makes the form; it stays. For each form in Drive > **Service
+   Portal** (Moving help, Christmas help, Other help, Christmas giving offers, Meals for New
+   Moms & Dads, Meals for Members in Hardship, and any you added):
    1. In another tab, open the **branded** form in the editor and click the **palette** icon
       (*Customize theme*) at the top. Note its **Header** picture, **Colour** and the **Font
       style** of the header, questions and text.
@@ -592,8 +637,8 @@ pages. The hub belongs to the ward; its owner adds the files.
    don't change it.
 
 **If there is no hub, or the hub test in Check health fails:** skip this step, leave
-**hub_url** blank, and point the two short links at the web app's own pages instead:
-`<web_app_url>?page=serve` and `<web_app_url>?page=help` (web_app_url being the **Web app URL** from the Deploy box, ending in `/exec` — not a form link (docs.google.com/forms/…)). These pages work the same but show
+**hub_url** blank, and point the short link at the web app's own page instead:
+`<web_app_url>?page=serve` (web_app_url being the **Web app URL** from the Deploy box, ending in `/exec` — not a form link (docs.google.com/forms/…)). These pages work the same but show
 Google's notice *This application was created by a Google Apps Script user* at the top.
 
 ---
@@ -824,13 +869,18 @@ Do this before the ward starts using the portal.
       reminder_hour back.
 - [ ] On the leader page, **Remove** a sign-up. The person gets *Your sign-up was removed* and
       the role opens again.
-- [ ] In a private window, open the Request Help page and submit each form (Moving, Christmas,
-      Other) with test words. The right leaders each get a *New … request* email that names
-      only the kind of request and the folder link, nothing from the form.
-- [ ] Open the **Christmas giving offers** form through its private link (section 6, step 7)
-      and submit a test offer. It lands in the **Requests – Christmas giving offers** sheet with
-      **Offer** filled; only the Christmas gift coordinators get the email (or the bishopric, if
-      no coordinators are typed yet); and it is **not** on the Request Help page.
+- [ ] On the leader page, open the **Forms** tab (as any leader). Every request form is listed
+      with **Copy link** and **QR code**; a form not made yet says *Form not ready: run Set up*.
+      Open a QR code: **Download** saves a PNG named after the form, **Print** prints just the
+      code and its link; scan it with a phone and the form opens.
+- [ ] In a private window, open each form from its copied link (Moving, Christmas, Other, the
+      two meals forms) and submit it with test words. The right leaders each get a *New …
+      request* email that names only the kind of request and the folder link, nothing from the
+      form. The old `help.html` and `?page=help` no longer open a page.
+- [ ] Open the **Christmas giving offers** form from the Forms tab and submit a test offer. It
+      lands in the **Requests – Christmas giving offers** sheet with **Offer** filled; only the
+      Christmas gift coordinators get the email (or the bishopric, if no coordinators are typed
+      yet).
 - [ ] Each request appears in its folder's sheet (Drive > Service Portal > Requests – …). Open
       the form itself (Drive > Service Portal > the form > **Responses** tab): it shows **0**.
       If a form says it is not accepting responses, open it and click **Publish**.
@@ -853,7 +903,9 @@ Do this before the ward starts using the portal.
 
 **Day to day.** Leaders work on the leader page: they approve first-timers under **Waiting for
 approval** (and get an urgent email when someone still waits 48 hours before serving), and the
-ward council watches **Needs help soon**. Request leaders open their Requests folder. Alert
+ward council watches **Needs help soon**. When a member asks for help, a leader talks it
+through first and then sends the right form from the **Forms** tab (link or QR code); there is
+no public request page. Request leaders open their Requests folder. Alert
 emails go to the Executive Secretary (or Settings **admin_alerts_to**) when something needs a
 person (at most one a day per job), and the nightly health email arrives only when a check fails.
 
@@ -905,7 +957,7 @@ public pages keep using the old one until step 4.
    details. If it asks to authorize again, do it as in section 3 step 2. (If a timed job runs
    before you get here, it makes the same changes itself first, so nothing goes out wrong.)
    **If your ward set up before 1.1**, this Set up also makes the 1.1 changes (the **Notify**
-   and **On Help page** columns, the **Christmas giving offers** row and its private form) and
+   column, the unused **On Help page** column, the **Christmas giving offers** row and its form) and
    lists the giving form's link; a ward already on 1.1 just sees *Request forms: already made*.
    It also adds the 1.1.1 **On Serve page** column (left unticked). A ward that already ticked
    it on the christmas-giving row keeps its tick.
@@ -925,9 +977,9 @@ public pages keep using the old one until step 4.
    sharing make the giving short link (section 6, step 7). Remember that a
    category with coordinators is theirs: from then on only they, the bishopric (and the ward
    council, if *Any ward council may create* is ticked) make and edit its opportunities.
-7. **New hub pages.** Run **Make hub files** and give the hub owner all six page files,
-   **including the new `me.html`** (the My sign-ups page); the other five changed too, so they
-   replace the old ones. The new `serve.html` draws the Brothers and Sisters side by side, the
+7. **New hub pages.** Run **Make hub files** and give the hub owner all five page files,
+   **including the new `me.html`** (the My sign-ups page); the other four changed too, so they
+   replace the old ones, and the hub owner deletes the old `help.html` (2.7). The new `serve.html` draws the Brothers and Sisters side by side, the
    category icons and, when **On Serve page** is ticked on the christmas-giving row (section 3,
    step 6), the *🎁 Offer to give at Christmas* card at the top. To show that card, tick the box
    now (or later; the page picks it up within a minute). **Once the hub owner says they are uploaded**, put the **hub_url** you

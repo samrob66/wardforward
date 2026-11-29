@@ -7,7 +7,8 @@ as you on the leader page.
 
 **Finding your way** (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
 open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
-**Short soon** (ward council and bishopric) and **Volunteers**. When people are waiting, a
+**Short soon** (ward council and bishopric), **Volunteers** and **Forms** (the request forms
+you send, 2.7). When people are waiting, a
 banner at the top of Opportunities says how many; tap it to go to Waiting. The **•••** at the
 top right holds what isn't used every day: on the main tabs, **Sign out everywhere**; on a post,
 **Edit**, **Copy the link**, **Copy this post**, **Close** and **Cancel this opportunity**.
@@ -168,6 +169,22 @@ bulletin board or a table at church.
 **Gemini.** Do not ask Gemini to read, summarize or draft from the Service Sheet, the request
 sheets or request notices.
 
+**Request forms: the Forms tab** (2.7). There is no public page where anyone can ask for help.
+Members go to their ministering brothers or sisters or to an organization leader (or to the
+Executive Secretary to see the bishop). Talk it through first and decide together whether there
+is a real need; then send the right form. Every leader has the **Forms** tab: every request form
+the ward uses (Moving help, Christmas help, Christmas giving offers, Meals for New Moms & Dads,
+Meals for Members in Hardship and any others), each with:
+- **Copy link**: copies the form's link (a short `forms.gle` link when Google gives one). Paste
+  it into a text or an email to that member.
+- **QR code**: shows the code large, with the link under it. **Download** saves it as a picture
+  (PNG) for the bulletin or a slide; **Print** prints just the code and its link. The code is
+  drawn on your phone or computer; the link is never sent to an outside QR service. If Download
+  does nothing on your phone, take a screenshot of the code.
+A form that says *Form not ready: run Set up* isn't made yet; ask the Executive Secretary.
+Send a form only after you've talked with the member. Their answers come to you and the people
+that kind notifies, never by email: see *Requests* below.
+
 **Requests.** Requests for help never come to the leader page or your inbox. You get a short
 email saying a request came in; open your **Requests** folder in Google Drive, where each
 request is a row. Fill in **Status** (New, In progress, Done, Declined), **Assigned to** and a
@@ -203,10 +220,14 @@ A **Moving** request turned into an opportunity becomes an **Elders Quorum** dra
 ask the Elders Quorum president, or the bishopric can set Moving's **Opportunity category** to a
 Relief Society category.
 
-**Meals for new parents and members in hardship (for the meal coordinators).** Families ask on
-the Help page (*Meals for New Moms & Dads* or *Meals for Members in Hardship*); you get a short
-email and the request is a row in your **Requests – Meals** sheet, one column per answer.
-1. Text the family if anything needs asking. After the birth, fill in **Baby's name**,
+**Meals for new parents and members in hardship (for the meal coordinators).** After talking
+with the family, a leader sends them one of two forms from the **Forms** tab: *Meals for New
+Moms & Dads* (about the parents, the due date and the baby) or *Meals for Members in Hardship*
+(about the person and an optional second adult; nothing about a baby). You get a short email
+and the request is a row in that form's own sheet (**Requests – Meals for New Moms & Dads** or
+**Requests – Meals for Members in Hardship**), one column per answer. (Requests that came in
+on the old single Meals form before 2.7 stay in **Requests – Meals** and work the same.)
+1. Text the family if anything needs asking. New baby: after the birth, fill in **Baby's name**,
    **Gender**, **Birth date** and **Photo link** by hand if they're happy to share, and tick
    **Shared with RS** once the row is complete and the Relief Society presidency has been told
    they can open it.
@@ -216,7 +237,7 @@ email and the request is a row in your **Requests – Meals** sheet, one column 
    name. The family asked for this to be shared. The address and phones are in the private
    details (only signed-up, approved volunteers and leaders see them). The schedule they asked
    for (*Meals start … How often …*) is in the public note: edit it as you like.
-3. Once baby is here, open the draft, add the dates (role *Bring a meal*) and **Publish**. It
+3. Once baby is here (hardship meals: once the start is agreed), open the draft, add the dates (role *Bring a meal*) and **Publish**. It
    stays off the Service Opportunities page (**Show on Service Opportunities page** off), but its link works.
 4. Send the link to the parents, then to the mother's ministering sisters (copy their emails
    from the Church's Tools app into Gmail; the portal never stores them). Tick **Parents
@@ -247,7 +268,8 @@ On the leader page (2.6):
   post** starts with none.
 
 **Matching Christmas offers (for the Christmas gift coordinators).** Families offer gifts on the
-Christmas giving form, from a link the ward shares or, if the ward turned it on, from the
+Christmas giving form, from a link a leader sends from the **Forms** tab (or puts in the
+bulletin as a QR code) or, if the ward turned it on, from the
 *Offer to give at Christmas* card on the Service Opportunities page. Only you and the bishopric
 see the offers. Each offer is a row in your **Requests – Christmas giving offers** folder, and
 each family's request is a row in **Requests – Christmas help**. An offer can be as general as
