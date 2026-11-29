@@ -320,6 +320,29 @@ button.gp-pcard:hover { background: rgba(29, 53, 87, 0.03); }
 .gp-opt { display: flex; align-items: center; justify-content: flex-start; gap: 0.75rem; width: 100%; min-height: 52px; border: 0; border-top: 1px solid var(--gp-line); border-radius: 0; background: none; color: var(--gp-heading); text-align: left; padding: 0 0.25rem; margin: 0; }
 .gp-opt.gp-red { color: var(--gp-warn); }
 
+/* Six tabs (2.7 Forms): smaller labels that may wrap, so they fit a phone. */
+.gp-tabs.gp-tabs-6 button { font-size: 0.62rem; letter-spacing: -0.01em; min-width: 0; line-height: 1.15; text-align: center; hyphens: auto; }
+.gp-tabs.gp-tabs-6 .gp-plus { width: 46px; height: 46px; }
+
+/* Forms tab (2.7, decision 29): each request form with Copy link and QR code; the large code. */
+.gp-form-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.gp-form-name { display: flex; align-items: center; gap: 0.6rem; min-width: 0; flex: 1 1 14rem; color: var(--gp-heading); }
+.gp-form-name strong { font-weight: normal; font-size: 1.02rem; overflow-wrap: anywhere; }
+.gp-form-icon { flex: none; font-size: 1.5rem; line-height: 1; }
+.gp-form-name .gp-ic { flex: none; width: 1.5rem; height: 1.5rem; color: var(--gp-gold-deep); }
+.gp-form-acts { display: flex; gap: 0.5rem; flex: none; }
+.gp-form-acts button { margin: 0; display: inline-flex; align-items: center; gap: 0.35rem; }
+.gp-form-off { margin: 0; flex: 1 1 100%; font-size: 0.9rem; }
+.gp-forms-hint { border-top: 1px solid var(--gp-line); padding-top: 0.85rem; margin-top: 0; }
+.gp-qrview { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; z-index: 31; background: #ffffff; border-radius: 6px; box-shadow: 0 10px 30px rgba(29, 53, 87, 0.2); padding: 1rem; text-align: center; }
+.gp-qrview h2 { font-size: 1.1rem; margin: 0 0 0.6rem; padding: 0; border: 0; }
+.gp-qrbox { margin: 0 auto; width: min(300px, 100%); }
+.gp-qr { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.gp-qrlink { font-size: 0.85rem; color: var(--gp-muted); overflow-wrap: anywhere; margin: 0.5rem 0 0.8rem; }
+.gp-qracts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.gp-qracts button { margin: 0; display: inline-flex; align-items: center; gap: 0.35rem; }
+.gp-qrnote { margin-top: 0.7rem; }
+
 /* Full-screen form (New and Edit) */
 .gp-form-screen { background: var(--gp-paper); }
 .gp-blk { margin: 0 1rem 1rem; padding-top: 1rem; border-top: 1px solid var(--gp-line); }
@@ -470,4 +493,10 @@ a.gp-opp.gp-has-pic { grid-template-columns: 3.6rem 1fr 72px; }
   h1, h2, h3, a, .gp-meta, .gp-muted, .gp-ward, .gp-chip, .gp-w, .gp-tile-dow, .gp-tile-day { color: #000000 !important; }
   h2, .gp-appbar, .gp-dayhead { border-color: #000000; }
   .gp-appbar { position: static; }
+  /* The leader page's large QR code (2.7): only the form's name, the code and its link. */
+  .gp-print-qr > * { display: none !important; }
+  .gp-print-qr > .gp-sheethost { display: block !important; }
+  .gp-print-qr .gp-qrview { position: static; transform: none; width: auto; max-height: none; box-shadow: none; padding: 2rem 0 0; }
+  .gp-print-qr .gp-qrbox { width: 9cm; }
+  .gp-print-qr .gp-qrnote { display: none !important; }
 }

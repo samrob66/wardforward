@@ -23,7 +23,7 @@
   <p>This page is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.</p>
   <p class="gp-contact">Contact: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p>
 </footer>
-<!-- GP:JS -->
+<!-- GP:JS+QR -->
 <script>
 GP.init({ page: 'leader', wardName: {{WARD_NAME}}, webAppUrl: {{WEB_APP_URL}}, contact: {{CONTACT_EMAIL}}, fallback: {{FALLBACK}} });
 GP.footer();
@@ -48,7 +48,7 @@ GP.footer();
     vol: { q: '', f: 'all', sort: 'name' },
   };
   var lastLinkCheck = 0;
-  var sheetHost = el('div');
+  var sheetHost = el('div', { class: 'gp-sheethost' });
   var pipHost = null;
   var bannerHost = null;
 
@@ -197,7 +197,7 @@ GP.footer();
     window.scrollTo(0, 0);
   }
 
-  /** Tabs along the bottom: Opportunities, Waiting, New, Short soon, Volunteers (each as access allows). */
+  /** Tabs along the bottom: Opportunities, Waiting, New, Short soon, Volunteers, Forms (each as access allows). */
   function tabsBar() {
     var a = me.access;
     function tab(name, iconName, label, extra) {
@@ -211,7 +211,7 @@ GP.footer();
     }
     pipHost = el('span', { class: 'gp-hidden' });
     fillPip();
-    return el('nav', { class: 'gp-tabs', 'aria-label': 'Leader page' }, [
+    var tabs = [
       tab('opps', 'list', 'Opportunities'),
       canApproveAny() ? tab('waiting', 'clock', 'Waiting', pipHost) : null,
       el('button', {
@@ -224,7 +224,11 @@ GP.footer();
       }, [el('span', { class: 'gp-plus' }, [GP.icon('plus')]), 'New']),
       a.isCouncil ? tab('needs', 'alert', 'Short soon') : null,
       tab('volunteers', 'users', 'Volunteers'),
-    ]);
+      // 2.7 (decision 29): every leader sends request forms from here, after talking with the member.
+      tab('forms', 'doc', 'Forms'),
+    ];
+    var shown = tabs.filter(Boolean).length;
+    return el('nav', { class: 'gp-tabs' + (shown > 5 ? ' gp-tabs-6' : ''), 'aria-label': 'Leader page' }, tabs);
   }
 
   function fillPip() {
@@ -326,13 +330,14 @@ GP.footer();
     ]);
   }
 
-  var TITLES = { opps: 'Opportunities', waiting: 'Waiting for approval', needs: 'Needs help soon', volunteers: 'Volunteers' };
+  var TITLES = { opps: 'Opportunities', waiting: 'Waiting for approval', needs: 'Needs help soon', volunteers: 'Volunteers', forms: 'Request forms' };
 
   function render() {
     var key = focusKey();
     var head = GP.$('gp-head');
     if (head) head.className = 'gp-head gp-signin gp-hidden';
     GP.clear(sheetHost);
+    main.className = '';
     var note = state.flash ? GP.message(state.flash.kind, state.flash.text) : null;
     state.flash = null;
     var parts = [state.relink ? relinkBox(state.relink) : null];
@@ -354,6 +359,7 @@ GP.footer();
     if (state.tab === 'waiting') renderWaiting(body);
     else if (state.tab === 'needs') renderNeeds(body);
     else if (state.tab === 'volunteers') renderVolunteers(body);
+    else if (state.tab === 'forms') renderForms(body);
     else if (state.tab === 'post') renderPost(body, postBar);
     else renderList(body);
   }
@@ -447,6 +453,144 @@ GP.footer();
       });
       GP.show(body, parts);
     }, function (e) { failed(e, body); });
+  }
+
+  // ---------- Forms (2.7, decision 29) ----------
+
+  var FORMS_HINT = "Send a form only after you've talked with the member. Their answers come to you and the people this kind notifies.";
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /** Every request form, each with Copy link and QR code; a form Set up hasn't made right says so. */
+  function renderForms(body) {
+    GP.show(body, el('p', { class: 'gp-loading' }, 'Loading…'));
+    call('listForms').then(function (res) {
+      if (!res || !res.ok) return GP.show(body, GP.message('alert', GP.errorText(res)));
+      var forms = res.forms || [];
+      var parts = [];
+      if (!forms.length) parts.push(el('p', { class: 'gp-muted' }, 'No request forms yet. The Executive Secretary makes them with Service Portal > Set up in the Service Sheet.'));
+      forms.forEach(function (f) {
+        parts.push(formRow(f));
+      });
+      parts.push(el('p', { class: 'gp-meta gp-forms-hint' }, FORMS_HINT));
+      GP.show(body, parts);
+    }, function (e) { failed(e, body); });
+  }
+
+  function formRow(f) {
+    var head = el('div', { class: 'gp-form-name' }, [
+      f.icon ? el('span', { class: 'gp-form-icon', 'aria-hidden': 'true' }, String(f.icon)) : GP.icon('doc'),
+      el('strong', {}, String(f.name || '')),
+    ]);
+    if (!f.ready || !f.url) {
+      return el('div', { class: 'gp-card gp-form-row' }, [head, el('p', { class: 'gp-muted gp-form-off' }, 'Form not ready: run Set up')]);
+    }
+    var copyLabel = el('span', {}, 'Copy link');
+    return el('div', { class: 'gp-card gp-form-row' }, [
+      head,
+      el('div', { class: 'gp-form-acts' }, [
+        el('button', { type: 'button', class: 'gp-light gp-sm', onclick: function () { GP.copyText(f.url, copyLabel); } }, [GP.icon('copy'), copyLabel]),
+        el('button', { type: 'button', class: 'gp-light gp-sm', onclick: function () { openQr(f); } }, [GP.icon('qr'), 'QR code']),
+      ]),
+    ]);
+  }
+
+  function svgEl(tag, attrs) {
+    var n = document.createElementNS ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
+    Object.keys(attrs).forEach(function (k) {
+      n.setAttribute(k, String(attrs[k]));
+    });
+    return n;
+  }
+
+  /** The code as one SVG (a white square and one path of dark modules), built node by node. */
+  function qrSvg(qr, label) {
+    var d = [];
+    for (var y = 0; y < qr.size; y++) {
+      for (var x = 0; x < qr.size; x++) if (qr.modules[y][x]) d.push('M' + x + ' ' + y + 'h1v1h-1z');
+    }
+    var svg = svgEl('svg', { class: 'gp-qr', viewBox: '0 0 ' + qr.size + ' ' + qr.size, role: 'img', 'aria-label': label, 'shape-rendering': 'crispEdges' });
+    svg.appendChild(svgEl('rect', { width: qr.size, height: qr.size, fill: '#ffffff' }));
+    svg.appendChild(svgEl('path', { d: d.join(''), fill: '#000000' }));
+    return svg;
+  }
+
+  /** 'Meals for New Moms & Dads' → 'meals-for-new-moms-dads-qr.png' */
+  function qrFileName(name) {
+    var slug = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+    return (slug || 'form') + '-qr.png';
+  }
+
+  /** A PNG of the code (about 1200 px, black on white) saved under the form's name. */
+  function downloadQr(f, qr, view, msg) {
+    var canvas = document.createElement('canvas');
+    var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    var url = '';
+    if (ctx && typeof canvas.toDataURL === 'function') {
+      var scale = Math.max(4, Math.floor(1200 / qr.size));
+      canvas.width = qr.size * scale;
+      canvas.height = qr.size * scale;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000000';
+      for (var y = 0; y < qr.size; y++) {
+        for (var x = 0; x < qr.size; x++) if (qr.modules[y][x]) ctx.fillRect(x * scale, y * scale, scale, scale);
+      }
+      try {
+        url = canvas.toDataURL('image/png');
+      } catch (e) {
+        url = '';
+      }
+    }
+    if (!/^data:image\/png/.test(url)) {
+      GP.show(msg, GP.message('alert', "This browser can't make the picture. Take a screenshot of the code instead."));
+      return;
+    }
+    // The link is our own picture (a data: address), so it is set directly, not through GP.el.
+    var a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', qrFileName(f.name));
+    a.className = 'gp-hidden';
+    view.appendChild(a);
+    a.click();
+    GP.show(msg, el('p', { class: 'gp-meta' }, 'Saved as ' + qrFileName(f.name) + '. If nothing was saved, take a screenshot of the code.'));
+  }
+
+  /** The large code: the form's name, the code, its link, then Download, Print and Close. */
+  function openQr(f) {
+    var opener = document.activeElement || null;
+    var qr = GPQR.encode(f.url, { ecc: 'M', border: 4 });
+    var msg = el('div');
+    var view = null;
+    var close = function () {
+      GP.clear(sheetHost);
+      main.className = '';
+      if (opener && typeof opener.focus === 'function') opener.focus();
+    };
+    var download = el('button', { type: 'button', onclick: function () { downloadQr(f, qr, view, msg); } }, [GP.icon('download'), 'Download']);
+    view = el('div', {
+      class: 'gp-qrview',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'QR code: ' + f.name,
+      onkeydown: function (e) {
+        if (e.key === 'Escape') close();
+      },
+    }, [
+      el('h2', {}, String(f.name || '')),
+      el('div', { class: 'gp-qrbox' }, [qrSvg(qr, 'QR code for ' + f.name)]),
+      el('p', { class: 'gp-qrlink' }, f.url),
+      el('div', { class: 'gp-qracts' }, [
+        download,
+        el('button', { type: 'button', class: 'gp-light', onclick: function () { window.print(); } }, [GP.icon('print'), 'Print']),
+        el('button', { type: 'button', class: 'gp-light', onclick: close }, [GP.icon('x'), 'Close']),
+      ]),
+      msg,
+      el('p', { class: 'gp-meta gp-qrnote' }, 'Download saves a picture (PNG) for the bulletin or a slide. Print prints just this code with its link.'),
+    ]);
+    // Print shows only the code while it is open (gp.css: .gp-print-qr).
+    main.className = 'gp-print-qr';
+    GP.show(sheetHost, [el('div', { class: 'gp-scrim', onclick: close }), view]);
+    if (typeof download.focus === 'function') download.focus();
   }
 
   // ---------- Volunteers ----------

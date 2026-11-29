@@ -31,13 +31,19 @@ const HEADER = `// GENERATED FILE: do not edit. Built by google-portal/build.mjs
 // web app deployment (Deploy > Manage deployments > pencil > Version: New version > Deploy).
 `;
 
-/** One page with gp.css and gp.js inlined. */
+/**
+ * One page with gp.css and gp.js inlined. A page that says <!-- GP:JS+QR --> (the leader page's
+ * Forms tab, 2.7) also gets the vendored QR encoder qr.js, in the same script.
+ */
 export function buildPage(name) {
   const css = read(join(PAGES_DIR, 'gp.css'));
   const js = read(join(PAGES_DIR, 'gp.js'));
+  const qr = read(join(PAGES_DIR, 'qr.js'));
   if (/<\/script/i.test(js)) throw new Error('gp.js must not contain a closing script tag');
+  if (/<\/script/i.test(qr)) throw new Error('qr.js must not contain a closing script tag');
   return read(join(PAGES_DIR, `${name}.html`))
     .replace('<!-- GP:CSS -->', () => `<style>\n${css}</style>`)
+    .replace('<!-- GP:JS+QR -->', () => `<script>\n${js}${qr}</script>`)
     .replace('<!-- GP:JS -->', () => `<script>\n${js}</script>`);
 }
 

@@ -84,7 +84,8 @@ describe('page files', () => {
       expect(html).toContain('{{PREVIEW_IMAGE}}');
       expect(html).toContain(PAGE_FOOTER);
       expect(html).toContain('<!-- GP:CSS -->');
-      expect(html).toContain('<!-- GP:JS -->');
+      // 2.7: the leader page also takes the QR encoder (its Forms tab).
+      expect(html).toContain(name === 'leader' ? '<!-- GP:JS+QR -->' : '<!-- GP:JS -->');
     });
   }
 

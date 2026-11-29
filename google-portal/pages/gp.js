@@ -314,6 +314,8 @@ var GP = (function () {
     print: [['path', { d: 'M7 9V3.5h10V9' }], ['rect', { x: 3.5, y: 9, width: 17, height: 8, rx: 1.5 }], ['path', { d: 'M7 14.5h10v6H7z' }]],
     send: [['path', { d: 'M4 12l16-7.5-5.5 16-3-6.5z' }], ['path', { d: 'M11.5 14L20 4.5' }]],
     flag: [['path', { d: 'M5.5 21V4.5' }], ['path', { d: 'M5.5 5h11l-2 4 2 4h-11' }]],
+    doc: [['path', { d: 'M6.5 3.5h7.5l4 4v13h-11.5z' }], ['path', { d: 'M14 3.5v4h4M9.5 12h5.5M9.5 15.5h5.5' }]],
+    download: [['path', { d: 'M12 4v11M7.5 10.5L12 15l4.5-4.5' }], ['path', { d: 'M5 19.5h14' }]],
   };
 
   function svgNode(tag) {

@@ -62,6 +62,28 @@ class FakeNode {
   fire(type, ev = {}) {
     for (const fn of this.listeners[type] || []) fn({ preventDefault() {}, target: this, ...ev });
   }
+  click() {
+    this.clicks = (this.clicks || 0) + 1;
+  }
+  /** A canvas (2.7: the QR code Download) records what is drawn. */
+  getContext(kind) {
+    if (this.tagName !== 'canvas' || kind !== '2d') return null;
+    if (!this.ctx) {
+      const node = this;
+      this.ctx = {
+        fillStyle: '',
+        fills: [],
+        fillRect(x, y, w, h) {
+          this.fills.push([this.fillStyle, x, y, w, h, node.width, node.height]);
+        },
+      };
+    }
+    return this.ctx;
+  }
+  toDataURL(type) {
+    if (this.tagName !== 'canvas') throw new Error('not a canvas');
+    return 'data:' + type + ';base64,RkFLRQ==';
+  }
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -131,6 +153,10 @@ async function openLeader(answers, opts = {}) {
     location: { hash: opts.hash || '#k=leaderlink' },
     confirm: () => true,
     scrollTo: () => {},
+    printed: 0,
+    print() {
+      this.printed++;
+    },
     addEventListener: (t, fn) => (winListeners[t] = winListeners[t] || []).push(fn),
   };
   const ctx = vm.createContext({ document, window, console, setTimeout, Promise });
@@ -144,7 +170,9 @@ async function openLeader(answers, opts = {}) {
     const a = answers[action];
     return Promise.resolve(typeof a === 'function' ? a(data) : a || { ok: true });
   };
-  ctx.GP.copyText = () => {};
+  ctx.GP.copyText = (text, label) => {
+    (ctx.copied = ctx.copied || []).push(text);
+  };
   vm.runInContext(scripts[1], ctx);
   await settle();
   const main = nodes['gp-main'];
@@ -152,6 +180,8 @@ async function openLeader(answers, opts = {}) {
     main,
     calls,
     answers,
+    window,
+    ctx,
     GP: ctx.GP,
     find: (pred) => main.all().find(pred),
     findAll: (pred) => main.all().filter(pred),
@@ -182,7 +212,7 @@ const chipOf = (row) => row.all().find((n) => /^gp-chip /.test(n.className));
 describe('leader page: the action inventory', () => {
   it('every action the page used before 2.5 (and the 2.4 ones) is still called', () => {
     const src = buildPage('leader');
-    for (const a of ['whoami', 'requestLeaderLink', 'signOutEverywhere', 'waiting', 'needsHelp', 'volunteers', 'listPosts', 'getPost', 'savePost', 'cancelDate', 'cancelPost', 'removeSignup', 'decide', 'bishopric', 'listVolunteers', 'decideVolunteer', 'preapproveCount', 'preapproveAdd', 'preapproveClear']) {
+    for (const a of ['whoami', 'requestLeaderLink', 'signOutEverywhere', 'waiting', 'needsHelp', 'volunteers', 'listPosts', 'getPost', 'savePost', 'cancelDate', 'cancelPost', 'removeSignup', 'decide', 'bishopric', 'listVolunteers', 'decideVolunteer', 'preapproveCount', 'preapproveAdd', 'preapproveClear', 'listForms']) {
       expect(src).toContain(`'${a}'`);
     }
     expect(src).toContain("mode: 'close'");
@@ -288,7 +318,7 @@ describe('leader page: the Meadow layout', () => {
     const waiting = { ok: true, volunteers: [1, 2].map((i) => ({ email: `w${i}@example.test`, name: 'Waiting ' + i, firstPost: 'Meals', firstPostOrganization: 'Relief Society', signups: [] })) };
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, waiting });
     const nav = page.find((n) => n.tagName === 'nav');
-    expect(nav.children.map((b) => b.textContent)).toEqual(['Opportunities', 'Waiting2', 'New', 'Short soon', 'Volunteers']);
+    expect(nav.children.map((b) => b.textContent)).toEqual(['Opportunities', 'Waiting2', 'New', 'Short soon', 'Volunteers', 'Forms']);
     const banner = page.find((n) => n.className === 'gp-banner');
     expect(banner.textContent).toContain('2 people need approval');
     await page.click(banner);
@@ -296,7 +326,7 @@ describe('leader page: the Meadow layout', () => {
     expect(page.find((n) => n.tagName === 'h1').textContent).toBe('Waiting for approval');
 
     const coord = await openLeader({ whoami: { ...WHOAMI, access: { ...WHOAMI.access, isBishopric: false, isCouncil: false, canApprove: false } }, listPosts: { ok: true, posts: [] } });
-    expect(coord.find((n) => n.tagName === 'nav').children.filter(Boolean).map((b) => b.textContent)).toEqual(['Opportunities', 'New', 'Volunteers']);
+    expect(coord.find((n) => n.tagName === 'nav').children.filter(Boolean).map((b) => b.textContent)).toEqual(['Opportunities', 'New', 'Volunteers', 'Forms']);
     expect(coord.calls.some((c) => c[0] === 'waiting')).toBe(false);
   });
 
@@ -836,5 +866,158 @@ describe('leader page against the real script answers (2.4)', () => {
     await page.click(row.all().find((n) => n.textContent === 'Approve'));
     expect(gp.fakes.spreadsheet.rowsOf('Volunteers').find((v) => v.Email === NEW).Status).toBe('Approved');
     expect(chipOf(vrows(page).find((r) => vname(r) === 'Brother New')).textContent).toBe('Approved');
+  });
+});
+
+// ---------- 2.7 (decision 29): the Forms tab ----------
+
+const FORMS = [
+  { id: 'moving', name: 'Moving help', icon: '🚚', url: 'https://forms.example.test/short-moving', ready: true },
+  { id: 'meal-baby-request', name: 'Meals for New Moms & Dads', icon: '🍼', url: 'https://forms.example.test/short-baby', ready: true },
+  { id: 'christmas', name: 'Christmas help', icon: '🎄', url: '', ready: false },
+];
+const FORMS_HINT = "Send a form only after you've talked with the member. Their answers come to you and the people this kind notifies.";
+const formRows = (page) => page.findAll((n) => /\bgp-form-row\b/.test(n.className));
+const darkCount = (qr) => qr.modules.reduce((n, r) => n + r.filter(Boolean).length, 0);
+/** Records every canvas the page makes. */
+function watchCanvases(page) {
+  const made = [];
+  const make = page.ctx.document.createElement;
+  page.ctx.document.createElement = (tag) => {
+    const n = make(tag);
+    if (tag === 'canvas') made.push(n);
+    return n;
+  };
+  return made;
+}
+
+describe('leader page: the Forms tab (2.7)', () => {
+  async function openForms(answer = { ok: true, forms: FORMS }, who = WHOAMI) {
+    const page = await openLeader({ whoami: who, listPosts: { ok: true, posts: [] }, listForms: answer });
+    await page.click(page.tab('Forms'));
+    return page;
+  }
+
+  it('every leader has it: each form with its icon, name, Copy link and QR code; a not-ready form says so; the hint under the list', async () => {
+    const coord = { ...WHOAMI, access: { ...WHOAMI.access, isBishopric: false, isCouncil: false, canApprove: false } };
+    const page = await openForms(undefined, coord);
+    expect(page.calls.filter((c) => c[0] === 'listForms')).toHaveLength(1);
+    expect(page.find((n) => n.tagName === 'h1').textContent).toBe('Request forms');
+    const rows = formRows(page);
+    expect(rows.map((r) => r.all().find((n) => n.tagName === 'strong').textContent)).toEqual(['Moving help', 'Meals for New Moms & Dads', 'Christmas help']);
+    expect(rows[0].textContent).toContain('🚚');
+    expect(rowButtons(rows[0])).toEqual(['Copy link', 'QR code']);
+    expect(rowButtons(rows[1])).toEqual(['Copy link', 'QR code']);
+    expect(rowButtons(rows[2])).toEqual([]);
+    expect(rows[2].textContent).toContain('Form not ready: run Set up');
+    const hint = page.find((n) => n.tagName === 'p' && n.textContent === FORMS_HINT);
+    expect(hint).toBeTruthy();
+    const all = page.main.all();
+    expect(all.indexOf(hint)).toBeGreaterThan(all.indexOf(rows[2])); // under the list
+    expect(all.some((n) => n.tagName === 'img')).toBe(false); // no picture from anywhere else
+  });
+
+  it('Copy link copies the form link', async () => {
+    const page = await openForms();
+    await page.click(formRows(page)[1].all().find((n) => n.tagName === 'button' && n.textContent === 'Copy link'));
+    expect(page.ctx.copied).toEqual(['https://forms.example.test/short-baby']);
+  });
+
+  it('QR code opens a large code drawn in the page from the link, with the link, Download, Print and Close', async () => {
+    const page = await openForms();
+    await page.click(formRows(page)[0].all().find((n) => n.textContent === 'QR code'));
+    const view = page.find((n) => n.attrs.role === 'dialog');
+    expect(view.attrs['aria-modal']).toBe('true');
+    expect(view.attrs['aria-label']).toBe('QR code: Moving help');
+    expect(view.textContent).toContain('Moving help');
+    expect(view.textContent).toContain('https://forms.example.test/short-moving');
+    const qr = page.ctx.GPQR.encode('https://forms.example.test/short-moving', { ecc: 'M', border: 4 });
+    const svg = view.all().find((n) => n.tagName === 'svg');
+    expect(svg.attrs.viewBox).toBe(`0 0 ${qr.size} ${qr.size}`);
+    expect(svg.attrs.role).toBe('img');
+    const path = svg.all().find((n) => n.tagName === 'path');
+    expect((path.attrs.d.match(/M/g) || []).length).toBe(darkCount(qr));
+    expect(rowButtons(view)).toEqual(['Download', 'Print', 'Close']);
+    // While it is open, printing prints only the code (the print CSS keys on this class).
+    expect(page.main.className).toContain('gp-print-qr');
+  });
+
+  it('Download makes a PNG of the code (white margin, black modules) and saves it under the form name', async () => {
+    const page = await openForms();
+    await page.click(formRows(page)[1].all().find((n) => n.textContent === 'QR code'));
+    const canvases = watchCanvases(page);
+    const view = page.find((n) => n.attrs.role === 'dialog');
+    await page.click(view.all().find((n) => n.tagName === 'button' && n.textContent === 'Download'));
+    const a = view.all().find((n) => n.tagName === 'a' && n.attrs.download);
+    expect(a.attrs.download).toBe('meals-for-new-moms-dads-qr.png');
+    expect(a.attrs.href).toBe('data:image/png;base64,RkFLRQ==');
+    expect(a.clicks).toBe(1);
+    expect(canvases).toHaveLength(1);
+    const c = canvases[0];
+    const qr = page.ctx.GPQR.encode('https://forms.example.test/short-baby', { ecc: 'M', border: 4 });
+    const fills = c.ctx.fills;
+    expect(fills[0].slice(0, 5)).toEqual(['#ffffff', 0, 0, c.width, c.height]);
+    expect(c.width).toBe(c.height);
+    expect(c.width).toBeGreaterThanOrEqual(600);
+    expect(c.width % qr.size).toBe(0);
+    expect(fills.slice(1).every((f) => f[0] === '#000000')).toBe(true);
+    expect(fills.length - 1).toBe(darkCount(qr));
+  });
+
+  it('Print prints; Close and Escape close the code and clear the print mode', async () => {
+    const page = await openForms();
+    await page.click(formRows(page)[0].all().find((n) => n.textContent === 'QR code'));
+    let view = page.find((n) => n.attrs.role === 'dialog');
+    await page.click(view.all().find((n) => n.tagName === 'button' && n.textContent === 'Print'));
+    expect(page.window.printed).toBe(1);
+    await page.click(view.all().find((n) => n.tagName === 'button' && n.textContent === 'Close'));
+    expect(page.find((n) => n.attrs.role === 'dialog')).toBeUndefined();
+    expect(page.main.className).not.toContain('gp-print-qr');
+    await page.click(formRows(page)[0].all().find((n) => n.textContent === 'QR code'));
+    view = page.find((n) => n.attrs.role === 'dialog');
+    view.fire('keydown', { key: 'Escape' });
+    await page.settle();
+    expect(page.find((n) => n.attrs.role === 'dialog')).toBeUndefined();
+    expect(page.main.className).not.toContain('gp-print-qr');
+  });
+
+  it('a browser without a canvas gets a plain message instead of a download', async () => {
+    const page = await openForms();
+    await page.click(formRows(page)[0].all().find((n) => n.textContent === 'QR code'));
+    const view = page.find((n) => n.attrs.role === 'dialog');
+    const make = page.ctx.document.createElement;
+    page.ctx.document.createElement = (tag) => (tag === 'canvas' ? make('div') : make(tag));
+    await page.click(view.all().find((n) => n.tagName === 'button' && n.textContent === 'Download'));
+    expect(view.textContent).toContain("can't make the picture");
+    expect(view.all().some((n) => n.tagName === 'a' && n.attrs.download)).toBe(false);
+  });
+
+  it('no forms yet, or an error: a clear line, no crash', async () => {
+    const none = await openForms({ ok: true, forms: [] });
+    expect(none.main.textContent).toContain('No request forms yet');
+    expect(none.main.textContent).toContain(FORMS_HINT);
+    const bad = await openForms({ ok: false, error: 'Busy, please try again.' });
+    expect(bad.main.textContent).toContain('Busy, please try again.');
+  });
+
+  it('against the real script: the Forms tab lists the ward forms with their short links', async () => {
+    const gp = loadPortal({ seed: true });
+    gp.fakes.props.delete('SYSTEM_ID');
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    const k = gp.issueToken_('leader', 'sister.helper@example.test', '2027-01-01 00:00');
+    const real = (action, data) => {
+      gp.gpBegin_();
+      return JSON.parse(JSON.stringify(gp.gpApi({ ...data, action })));
+    };
+    const page = await openLeader({}, { hash: '#k=' + k, call: real });
+    await page.click(page.tab('Forms'));
+    const want = JSON.parse(JSON.stringify(gp.apiListForms_({ k }))).forms;
+    expect(want.length).toBeGreaterThan(3);
+    const rows = formRows(page);
+    expect(rows.map((r) => r.all().find((n) => n.tagName === 'strong').textContent)).toEqual(want.map((f) => f.name));
+    await page.click(rows[0].all().find((n) => n.textContent === 'Copy link'));
+    expect(page.ctx.copied).toEqual([want[0].url]);
+    expect(want[0].url).toMatch(/^https:\/\/forms\.example\.test\/short-/);
   });
 });
