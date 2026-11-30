@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { loadPortal, setSetting } from './harness.mjs';
+import { loadPortal, setSetting, versionAtLeast } from './harness.mjs';
 import { FakeForm } from './fakes.mjs';
 
 const TEMPLATE = readFileSync(fileURLToPath(new URL('../pages/hub-sections.html', import.meta.url)), 'utf8');
@@ -421,6 +421,25 @@ describe('task 4: Check health says when the hub file\'s Christmas card is out o
     expect(hubLine(gp)).toEqual([]); // no card made, none expected
   });
 
+  it('says the card is missing but expected when Make hub files could not open the giving form', () => {
+    const gp = afterSetUp();
+    const id = givingId(gp);
+    const form = gp.fakes.forms.get(id);
+    gp.fakes.forms.delete(id); // the form can't be opened while the hub files are made
+    gp.fakes.cache.clear();
+    gp.gpMenuMakeHubFiles();
+    expect(gp.fakes.alerts.at(-1)).toMatch(/hub-sections\.html has no Christmas card: its form could not be opened/);
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe('none');
+    gp.fakes.forms.set(id, form);
+    gp.gpBegin_();
+    expect(hubLine(gp)).toEqual([
+      "PROBLEM Hub Christmas card: hub-sections.html has no Christmas card but one is expected (Make hub files couldn't open the giving form or use its link). Run Service Portal > Make hub files again; if this stays, check the giving form.",
+    ]);
+    gp.gpMenuMakeHubFiles();
+    gp.gpBegin_();
+    expect(hubLine(gp)[0]).toMatch(/^OK Hub Christmas card/);
+  });
+
   it('Make hub files says whether hub-sections.html has the Christmas card, and why not', () => {
     const gp = afterSetUp();
     gp.gpMenuMakeHubFiles();
@@ -441,6 +460,15 @@ describe('task 4: Check health says when the hub file\'s Christmas card is out o
     gp.gpBegin_();
     gp.gpMenuMakeHubFiles();
     expect(gp.fakes.alerts.at(-1)).toContain('hub-sections.html has no Christmas card: the christmas-giving row is Archived.');
+  });
+
+  it('versionAtLeast (test helper) compares GP_VERSION part by part as numbers, so phase-2.10 comes after phase-2.9', () => {
+    expect(versionAtLeast('phase-2.10', 'phase-2.9')).toBe(true);
+    expect(versionAtLeast('phase-2.9', 'phase-2.10')).toBe(false);
+    expect(versionAtLeast('phase-2.9', 'phase-2.8')).toBe(true);
+    expect(versionAtLeast('phase-2.9', 'phase-2.9')).toBe(true);
+    expect(versionAtLeast('phase-2.5', 'phase-2.5.3')).toBe(false);
+    expect(versionAtLeast('phase-3', 'phase-2.10.1')).toBe(true);
   });
 
   it('a fresh Set up with Make hub files still has no PROBLEM line in Check health', () => {

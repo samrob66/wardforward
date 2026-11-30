@@ -59,6 +59,19 @@ export function loadSignin(opts = {}) {
   return ctx;
 }
 
+/** True when GP_VERSION ('phase-2.9', 'phase-2.10', ...) is at least `min`, compared part by part as numbers. */
+export function versionAtLeast(version, min) {
+  const parts = (v) => String(v).replace(/^phase-/, '').split('.').map(Number);
+  const a = parts(version);
+  const b = parts(min);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
 export const WARD = {
   ward_name: 'Riverbend 1st Ward (example)',
   ward_prefix: 'rb1',

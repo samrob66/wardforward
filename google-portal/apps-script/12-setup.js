@@ -408,6 +408,14 @@ function hubXmasLine_(s) {
   var src = hubGivingSource_(s).source;
   var now = hubXmasStamp_(src);
   if (now === made) return made === 'none' ? null : [true, 'Hub Christmas card: hub-sections.html has the current giving form and dates.'];
+  // Made without a card although one was expected then too: the form couldn't be opened, or its
+  // link wasn't a plain https address (hubGiving_), not a change since.
+  if (made === 'none' && src) {
+    return [
+      false,
+      "Hub Christmas card: hub-sections.html has no Christmas card but one is expected (Make hub files couldn't open the giving form or use its link). Run Service Portal > Make hub files again; if this stays, check the giving form.",
+    ];
+  }
   return [
     false,
     'Hub Christmas card: the giving form, the Christmas dates or whether the card shows changed after Make hub files made hub-sections.html. Run Service Portal > Make hub files and give the hub owner the new hub-sections.html part.',

@@ -3,7 +3,7 @@
 // minute of skew, used once) and gives a Leaders-tab address an ordinary leader link.
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { loadPortal, setSetting, SIGNIN_SECRET, SIGNIN_URL } from './harness.mjs';
+import { loadPortal, setSetting, SIGNIN_SECRET, SIGNIN_URL, versionAtLeast } from './harness.mjs';
 
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const json = (out) => JSON.parse(out.getContent());
@@ -447,7 +447,7 @@ describe('signin and signinInfo on the web', () => {
 describe('Settings signin_url, the secret, Check health and the upgrade', () => {
   it('GP_VERSION is phase-2.8 or later and an older install gets the signin_url row (with its note) from the upgrade', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION >= 'phase-2.8').toBe(true); // bumped again by later phases (2.9)
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.8')).toBe(true); // bumped again by later phases (2.9)
     const t = gp.table_(gp.fakes.spreadsheet.getSheetByName('Settings'));
     t.removeMany(t.rows().filter((r) => r.Key === 'signin_url'));
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.7');

@@ -1,6 +1,6 @@
 // 2.5.3 (decision 27): notes on every Settings key and every row-1 header, from FIELD_NOTES.
 import { describe, it, expect } from 'vitest';
-import { loadPortal, setSetting } from './harness.mjs';
+import { loadPortal, setSetting, versionAtLeast } from './harness.mjs';
 
 const sys = (gp) => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'));
 const text = (lines) => [].concat(lines).join('\n');
@@ -109,7 +109,7 @@ describe('Set up writes the notes', () => {
     leaders.notes.clear();
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.5.2');
     gp.ensureUpgraded_();
-    expect(gp.GP_VERSION >= 'phase-2.5.3').toBe(true); // later phases bump it again
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.5.3')).toBe(true); // later phases bump it again
     expect(leaders.getRange(1, 2).getNote()).toBe(text(gp.FIELD_NOTES.tabs.Leaders.Email));
   });
 

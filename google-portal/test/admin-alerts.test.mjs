@@ -1,7 +1,7 @@
 // 2.5.2 (decision 26): "needs attention" emails go to Settings admin_alerts_to, else the
 // Executive Secretary, else the bishop; never to nobody. Approval and request notices unchanged.
 import { describe, it, expect } from 'vitest';
-import { loadPortal, setSetting, seedPost } from './harness.mjs';
+import { loadPortal, setSetting, seedPost, versionAtLeast } from './harness.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const tokenFrom = (text, page) => new RegExp(page + '[^\\s"]*#t=([0-9a-f]{64})').exec(text)[1];
@@ -21,7 +21,7 @@ describe('admin alerts (decision 26)', () => {
     const row = gp.fakes.spreadsheet.rowsOf('Settings').find((r) => r.Key === 'admin_alerts_to');
     expect(row).toBeTruthy();
     expect(row.Value).toBe('');
-    expect(gp.GP_VERSION >= 'phase-2.5.2').toBe(true); // bumped again by later phases
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.5.2')).toBe(true); // bumped again by later phases
   });
 
   it('blank: only the Executive Secretary, not the bishop', () => {

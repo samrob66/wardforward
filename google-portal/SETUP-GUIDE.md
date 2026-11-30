@@ -61,7 +61,8 @@ How a volunteer is known (no Google account needed):
 >    Links and Interviews together, and one centred card out of season; on a phone the cards
 >    stack. **Show QR Code** on the Christmas card opens the giving form's code.
 > 7. **Check health**: no line about the Christmas dates. After Make hub files there is an
->    **OK Hub Christmas card** line.
+>    **OK Hub Christmas card** line (when the hub part has a Christmas card; otherwise there
+>    is no line).
 
 > **If you already run 2.8.1** (up to 5 devices), 2.8.2 makes the leader page remember the
 > leader on each device: a bare visit to `leader.html` opens their page, the link leaves the
@@ -783,7 +784,8 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | The web app is an older version | The script was saved but the web app still runs an earlier version: **Deploy > Manage deployments**, select it, click the **pencil**, **Version: New version**, **Deploy**. (The nightly health email says this too.) |
 | Hub serve.html not reachable | The hub owner hasn't uploaded the pages yet, or hub_url is wrong (it must be the folder that holds `index.html`). Or use the no-hub way in step 6. |
 | Settings christmas_card_from / christmas_card_to … is not a month-day, or … is empty but … is not | Type both as month-day, e.g. `11-15` and `12-25` (or `12-01` and `01-06`), or empty both for no Christmas card. Then run **Make hub files** and give the hub owner the new `hub-sections.html` (section 6, step 7). Until then the default is used. |
-| Hub Christmas card: … changed after Make hub files made hub-sections.html | The giving form was remade, the Christmas dates changed, or the christmas-giving row was archived since the hub part was made. Run **Make hub files** and give the hub owner the new `hub-sections.html` part (section 6, steps 1–3). The OK line says the hub part is current; there is no line before the first Make hub files of 2.9. |
+| Hub Christmas card: … changed after Make hub files made hub-sections.html | The giving form was remade, the Christmas dates changed, or the christmas-giving row was archived since the hub part was made. Run **Make hub files** and give the hub owner the new `hub-sections.html` part (section 6, steps 1–3). The OK line says the hub part is current (when the hub part has a Christmas card; otherwise there is no line); there is no line before the first Make hub files of 2.9. |
+| Hub Christmas card: hub-sections.html has no Christmas card but one is expected | Make hub files couldn't open the giving form or use its link, so it left the card out. Run **Make hub files** again and read the end of its message; if this line stays, open the giving form (Drive > Service Portal) and check it still exists and is published. |
 | Triggers | Run **Install triggers** (signed in as the shared account). |
 | Triggers belong to … (this account) | Always OK: it names the account whose triggers are listed and each one's kind (CLOCK for the timed jobs, FORMS for the request forms). Google only lists the triggers of the account running Check health, so a trigger someone made while signed in as themselves never shows here and looks missing: run **Install triggers** in a window signed in only to the shared account. |
 | gpTenMinute / gpHourly / gpDaily last ran … more than … minutes ago, or has not run | That job has stopped (every 10 minutes, every hour, once a night). Open **Extensions > Apps Script > Executions** and look at its recent runs and errors. Then run **Install triggers** again in a window signed in only to the shared account. Right after installing, *has not run yet* is normal. |
