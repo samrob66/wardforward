@@ -5,8 +5,19 @@
  * to leaders who may edit the post, and to approvers on Waiting for approval.
  */
 
+/** A dead leader link. With Google sign-in set up (2.8) it also carries signinUrl and chooserUrl. */
 function relink_() {
-  return { ok: false, error: TEXT.leaderRelink, relink: true };
+  var out = { ok: false, error: TEXT.leaderRelink, relink: true };
+  var links = {};
+  try {
+    links = signinLinks_(settings_());
+  } catch (e) {
+    links = {};
+  }
+  Object.keys(links).forEach(function (k) {
+    out[k] = links[k];
+  });
+  return out;
 }
 
 /** {leader, email, access, s, categories} or null when the link is not valid now. */

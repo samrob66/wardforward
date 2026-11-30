@@ -20,7 +20,7 @@ const ENTRY = ['doGet', 'doPost', 'gpApi'];
 /** Must do nothing when a web visitor calls them. */
 const GUARDED = [
   'gpOnRequestSubmit', 'onOpen', 'gpMenuSetUp', 'gpMenuSyncSharing', 'gpMenuInstallTriggers', 'gpMenuMakeHubFiles',
-  'gpMenuSendLeaderLinks', 'gpMenuCheckHealth', 'gpTenMinute', 'gpHourly', 'gpDaily',
+  'gpMenuSendLeaderLinks', 'gpMenuCheckHealth', 'gpMenuShowSigninSecret', 'gpTenMinute', 'gpHourly', 'gpDaily',
 ];
 
 describe('functions a web visitor can call', () => {

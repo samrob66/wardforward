@@ -499,10 +499,12 @@ function tplLeaderLink_(s, leader, url) {
     'Here is your leader link for the ' + (s.ward_name || 'ward') + ' Service Portal. It works for ' + LEADER_LINK_DAYS + ' days.',
     'Keep it to yourself: anyone who has this link can act as you on the leader page.',
   ];
+  // 2.8: with Google sign-in set up, one more line (the emailed link stays the backup).
+  var signin = signinUrlOf_(s);
   return {
     subject: 'Your leader link: ' + (s.ward_name || 'ward') + ' Service Portal',
-    html: paras_(lines.map(esc)) + button_(url, 'Open my leader page'),
-    text: lines.join('\n\n') + '\n\n' + url,
+    html: paras_(lines.map(esc)) + button_(url, 'Open my leader page') + (signin ? textLink_('Or sign in with Google any time:', signin, signin) : ''),
+    text: lines.join('\n\n') + '\n\n' + url + (signin ? '\n\nOr sign in with Google any time: ' + signin : ''),
   };
 }
 

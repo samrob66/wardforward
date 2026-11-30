@@ -6,6 +6,8 @@
  *   POST (text/plain body holding JSON {action, ...})   every action that changes or reads private data
  *   gpApi(req)   the fallback pages' google.script.run channel
  * There is no Request Help page since 2.7 (decision 29): ?page=help and ?api=help are not found.
+ * Google sign-in (2.8, decision 30): signin {pass} and signinInfo are POST actions like the rest,
+ * so a pass never travels in a query string.
  */
 
 var PAGE_TITLES = {
@@ -48,6 +50,8 @@ var POST_ACTIONS = [
   'setProgress',
   'setShowOnServe',
   'listForms',
+  'signin',
+  'signinInfo',
 ];
 
 function jsonOut_(obj) {
@@ -195,6 +199,12 @@ function dispatch_(action, data) {
     },
     listForms: function () {
       return apiListForms_(data);
+    },
+    signin: function () {
+      return apiSignin_(data);
+    },
+    signinInfo: function () {
+      return apiSigninInfo_();
     },
   };
   if (!handlers.hasOwnProperty(action)) return { ok: false, error: TEXT.notFound };

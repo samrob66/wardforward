@@ -1,11 +1,14 @@
 // Builds the paste-ready Apps Script files for the Google-only portal.
 //
-//   node google-portal/build.mjs          write dist/Code.gs and dist/appsscript.json
+//   node google-portal/build.mjs          write dist/Code.gs, dist/appsscript.json and the sign-in
+//                                         project's dist/signin/Code.gs + dist/signin/appsscript.json
 //   node google-portal/build.mjs --check  exit 1 (naming the stale file) when dist/ is out of date
 //
 // Code.gs = every apps-script/NN-*.js file in numeric order, then each page in pages/ with
 // gp.css and gp.js inlined, as `var GP_PAGES = {...}` (JSON strings), then the hub sections
 // snippet as `var GP_HUB_SECTIONS = "..."`. Everything is normalized to LF line endings.
+// signin/Code.gs (2.8, decision 30) = every signin-script/NN-*.js file in numeric order: the separate
+// sign-in project, which only asks Google who the visitor is (userinfo.email).
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
@@ -15,8 +18,13 @@ export const GP_DIR = dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = join(GP_DIR, 'apps-script');
 const PAGES_DIR = join(GP_DIR, 'pages');
 const DIST_DIR = join(GP_DIR, 'dist');
+const SIGNIN_SRC_DIR = join(GP_DIR, 'signin-script');
 
 export const SOURCE_ORDER = readdirSync(SRC_DIR)
+  .filter((f) => /^\d\d-[a-z0-9-]+\.js$/.test(f))
+  .sort();
+
+export const SIGNIN_SOURCE_ORDER = readdirSync(SIGNIN_SRC_DIR)
   .filter((f) => /^\d\d-[a-z0-9-]+\.js$/.test(f))
   .sort();
 
@@ -68,9 +76,35 @@ export function buildManifest() {
   return read(join(SRC_DIR, 'appsscript.json'));
 }
 
+const SIGNIN_HEADER = `// GENERATED FILE: do not edit. Built by google-portal/build.mjs from google-portal/signin-script/
+// in the WardForward repository. This is the SIGN-IN project (a second Apps Script project, not the
+// Service Sheet's script): it only asks Google which account the visitor is signed in with.
+// To update: change those source files, run \`npm run gp:build\`, then in the sign-in project's
+// editor select everything in Code.gs, paste this whole file over it, Save, and make a new version
+// of its web app deployment (Deploy > Manage deployments > pencil > Version: New version > Deploy).
+`;
+
+/** The sign-in project's Code.gs (2.8): its sources in numeric order, nothing else. */
+export function buildSigninCode() {
+  const parts = [SIGNIN_HEADER];
+  for (const file of SIGNIN_SOURCE_ORDER) {
+    parts.push(`\n// ===== ${file} =====\n\n${read(join(SIGNIN_SRC_DIR, file))}`);
+  }
+  return parts.join('');
+}
+
+export function buildSigninManifest() {
+  return read(join(SIGNIN_SRC_DIR, 'appsscript.json'));
+}
+
 function main() {
   const check = process.argv.includes('--check');
-  const outputs = { 'Code.gs': buildCode(), 'appsscript.json': buildManifest() };
+  const outputs = {
+    'Code.gs': buildCode(),
+    'appsscript.json': buildManifest(),
+    'signin/Code.gs': buildSigninCode(),
+    'signin/appsscript.json': buildSigninManifest(),
+  };
   if (check) {
     let stale = false;
     for (const [file, text] of Object.entries(outputs)) {
@@ -89,9 +123,12 @@ function main() {
     console.log('google-portal/dist is up to date.');
     return;
   }
-  mkdirSync(DIST_DIR, { recursive: true });
+  mkdirSync(join(DIST_DIR, 'signin'), { recursive: true });
   for (const [file, text] of Object.entries(outputs)) writeFileSync(join(DIST_DIR, file), text);
-  console.log(`Wrote google-portal/dist/Code.gs (${outputs['Code.gs'].length} chars) and appsscript.json.`);
+  console.log(
+    `Wrote google-portal/dist/Code.gs (${outputs['Code.gs'].length} chars), appsscript.json, ` +
+      `signin/Code.gs (${outputs['signin/Code.gs'].length} chars) and signin/appsscript.json.`
+  );
 }
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) main();

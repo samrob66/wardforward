@@ -228,7 +228,7 @@ describe('Set up', () => {
     const gp = loadPortal({ seed: true });
     gp.onOpen();
     expect(gp.fakes.menus[0].name).toBe('Service Portal');
-    expect(gp.fakes.menus[0].items.map((i) => i[0])).toEqual(['Set up', 'Sync sharing', 'Install triggers', 'Make hub files', 'Send leader links now', 'Check health']);
+    expect(gp.fakes.menus[0].items.map((i) => i[0])).toEqual(['Set up', 'Sync sharing', 'Install triggers', 'Make hub files', 'Send leader links now', 'Check health', 'Show sign-in secret']);
   });
 });
 

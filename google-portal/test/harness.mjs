@@ -2,13 +2,61 @@
 // in-memory Google fakes from fakes.mjs. Every top-level function and var is a property of the
 // returned context; `ctx.fakes` holds the fake services and test controls.
 import vm from 'node:vm';
-import { buildCode } from '../build.mjs';
+import { buildCode, buildSigninCode } from '../build.mjs';
 import { createFakes } from './fakes.mjs';
 
 let script = null;
 function compiled() {
   if (!script) script = new vm.Script(buildCode(), { filename: 'Code.gs' });
   return script;
+}
+
+/** Makes `new Date()` / Date.now() inside a context read __gpNowMs(). */
+const FAKE_CLOCK = `(function () {
+  var RealDate = Date;
+  function GPDate() {
+    var a = Array.prototype.slice.call(arguments);
+    if (!(this instanceof GPDate)) return new RealDate(__gpNowMs()).toString();
+    if (a.length === 0) return new RealDate(__gpNowMs());
+    return new (Function.prototype.bind.apply(RealDate, [null].concat(a)))();
+  }
+  GPDate.prototype = RealDate.prototype;
+  GPDate.now = function () { return __gpNowMs(); };
+  GPDate.UTC = RealDate.UTC;
+  GPDate.parse = RealDate.parse;
+  Date = GPDate;
+})();`;
+
+/** The 64-hex secret the sign-in tests share between the two projects (invented). */
+export const SIGNIN_SECRET = 'a3f1c2d4e5b6978812ab34cd56ef7890a3f1c2d4e5b6978812ab34cd56ef7890';
+export const SIGNIN_URL = 'https://script.google.com/macros/s/EXAMPLESIGNIN/exec';
+
+let signinScript = null;
+/**
+ * Loads the sign-in project's generated Code.gs (dist/signin/Code.gs) in a context that has ONLY
+ * what that project may use: Session (the visitor's email), read-only Script Properties, Utilities
+ * and HtmlService. Touching any other Google service throws (ReferenceError), and the properties
+ * object has no setter. opts: {email, props, nowMs}. Returns the context; ctx.setNow(ms) moves its clock.
+ */
+export function loadSignin(opts = {}) {
+  if (!signinScript) signinScript = new vm.Script(buildSigninCode(), { filename: 'signin/Code.gs' });
+  const { globals } = createFakes();
+  const props = { ...(opts.props || {}) };
+  let nowMs = opts.nowMs || Date.UTC(2026, 11, 1, 17, 0, 0);
+  const ctx = vm.createContext({
+    Session: { getActiveUser: () => ({ getEmail: () => (opts.email === undefined ? 'bishop.example@example.test' : opts.email) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null) }) },
+    Utilities: globals.Utilities,
+    HtmlService: globals.HtmlService,
+    __gpNowMs: () => nowMs,
+  });
+  vm.runInContext(FAKE_CLOCK, ctx);
+  signinScript.runInContext(ctx);
+  ctx.setNow = (ms) => {
+    nowMs = ms;
+  };
+  ctx.props = props;
+  return ctx;
 }
 
 export const WARD = {
@@ -40,23 +88,7 @@ export function loadPortal(opts = {}) {
   const { globals, fakes } = createFakes(opts);
   const ctx = vm.createContext({ ...globals, console, __gpNowMs: () => fakes.nowMs() });
   // Make `new Date()` / Date.now() inside the script read the fake clock.
-  vm.runInContext(
-    `(function () {
-      var RealDate = Date;
-      function GPDate() {
-        var a = Array.prototype.slice.call(arguments);
-        if (!(this instanceof GPDate)) return new RealDate(__gpNowMs()).toString();
-        if (a.length === 0) return new RealDate(__gpNowMs());
-        return new (Function.prototype.bind.apply(RealDate, [null].concat(a)))();
-      }
-      GPDate.prototype = RealDate.prototype;
-      GPDate.now = function () { return __gpNowMs(); };
-      GPDate.UTC = RealDate.UTC;
-      GPDate.parse = RealDate.parse;
-      Date = GPDate;
-    })();`,
-    ctx
-  );
+  vm.runInContext(FAKE_CLOCK, ctx);
   compiled().runInContext(ctx);
   ctx.fakes = fakes;
   // By default the deployed web app is this very build: its ping answers with GP_BUILD.

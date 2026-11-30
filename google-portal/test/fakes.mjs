@@ -10,7 +10,7 @@
 // - Drive permissions are a map per file id: {email: {id, role, type, emailAddress}}; the owner is
 //   OWNER_EMAIL with role 'owner'. Addresses listed in failPermissionFor throw on create (as an
 //   address with no Google account does).
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 
 export const OWNER_EMAIL = 'ward.account@example.test';
 
@@ -932,9 +932,26 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
     ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' },
   };
 
+  // Apps Script byte arrays are signed (-128..127). Strings are taken as UTF-8.
+  const toSigned = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));
+  const toBuf = (data) => (Array.isArray(data) ? Buffer.from(data.map((b) => (b + 256) % 256)) : Buffer.from(String(data), 'utf8'));
   const Utilities = {
     getUuid: () => randomUUID(),
     computeDigest: (_alg, s) => [...createHash('sha256').update(String(s), 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
+    /** computeHmacSha256Signature(value, key[, charset]): signed bytes. */
+    computeHmacSha256Signature: (value, key) => toSigned(createHmac('sha256', toBuf(key)).update(toBuf(value)).digest()),
+    /** Web-safe base64 with '=' padding, like Apps Script. */
+    base64EncodeWebSafe: (data) => toBuf(data).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+    /** Strict, like a careful reading of Apps Script: web-safe letters and full padding only. */
+    base64DecodeWebSafe: (s) => {
+      const str = String(s);
+      if (!/^[A-Za-z0-9_-]*={0,2}$/.test(str) || str.length % 4 !== 0) throw new Error('Could not decode string.');
+      return toSigned(Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
+    },
+    newBlob: (data) => ({
+      getBytes: () => toSigned(toBuf(data)),
+      getDataAsString: () => toBuf(data).toString('utf8'),
+    }),
     DigestAlgorithm: { SHA_256: 'SHA_256' },
     Charset: { UTF_8: 'UTF_8' },
     formatDate: (d, zone, fmt) => formatInTz(d, zone, fmt),

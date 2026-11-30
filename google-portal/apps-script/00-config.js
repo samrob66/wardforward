@@ -7,7 +7,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.7';
+var GP_VERSION = 'phase-2.8';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -72,7 +72,18 @@ var TEXT = {
   signOutDone: 'We emailed you a new leader link. The old one no longer works.',
   progressUnknown: 'That checklist step was not found.',
   progressAuto: 'Shown on portal ticks itself when the opportunity is shown on the Service Opportunities page.',
+  // Google sign-in (2.8, decision 30): one plain message per way a pass can fail.
+  signinNotSetUp: "Google sign-in isn't set up yet; use your emailed leader link.",
+  signinBad: "This sign-in didn't work. Please sign in with Google again.",
+  signinExpired: 'This sign-in has expired. Please sign in with Google again.',
+  signinUsed: 'This sign-in was already used. Please sign in with Google again.',
+  signinTooMany: 'Too many sign-ins right now. Please try again in a few minutes.',
 };
+
+/** "This Google account (<email>) isn't on the leaders list. …" (2.8). */
+function signinNotLeaderText_(email) {
+  return 'This Google account (' + email + ") isn't on the leaders list. Use a different account, or ask the Executive Secretary to add you.";
+}
 
 /** Limits (spec section 7.3). The total of confirm emails a day is Settings confirm_limit_per_day. */
 var LIMITS = {
@@ -81,6 +92,9 @@ var LIMITS = {
   leaderLinksPerAddressPerDay: 3,
   confirmEmailsPerAddressPerDay: 3,
   meLinksPerAddressPerDay: 3,
+  // Google sign-in (2.8): tries a minute for the whole ward, and sign-ins a day per address.
+  signinsPerMinute: 30,
+  signinsPerAddressPerDay: 20,
 };
 
 /** Hours before a role starts that a sign-up still waiting for approval nudges the approvers. */
@@ -201,6 +215,7 @@ var SETTINGS_ROWS = [
   ['contact_email', '', 'The address members may write to. Shown on every page and email.'],
   ['hub_url', '', "The ward hub address (folder holding serve.html), e.g. https://example.github.io/rb1links/. Leave blank if there is no hub."],
   ['web_app_url', '', 'The web app address from Deploy (ends in /exec).'],
+  ['signin_url', '', "Optional: the sign-in project's web app address (ends in /exec). Set: leaders can sign in with Google. Blank: leaders use emailed links only."],
   ['preview_image_url', '', 'Optional picture shown when a page link is shared.'],
   ['serve_short_link', '', 'zippa.run short link to the Service Opportunities page.'],
   ['reminder_hour', 18, 'Hour of the day (0-23) reminders go out for the next day.'],
@@ -236,6 +251,7 @@ var FIELD_NOTES = {
     contact_email: ['The address members may write to. Shown on every page and email.', 'Required. Blank hides the Contact line.', 'Example: help@riverbend.example.test'],
     hub_url: ['The hub folder address (where index.html and serve.html live), https.', 'Blank: no hub; links open the web app pages.', 'Example: https://rb1.example.test/links/'],
     web_app_url: ['The Web app URL from Deploy, ending in /exec (not a form link).', 'Required once deployed (setup section 4).', 'Example: https://script.google.com/macros/s/EXAMPLE/exec'],
+    signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 13), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
     preview_image_url: ['Optional picture shown when a page link is shared (https).', 'Blank: no preview picture.', 'Example: https://rb1.example.test/preview.png'],
     serve_short_link: ['The zippa.run short link to the Service Opportunities page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Serve'],
     reminder_hour: ['Hour of the day (0-23) the reminders for the next day go out.', 'Default 18.', 'Example: 18'],
@@ -370,9 +386,9 @@ var FIELD_NOTES = {
   },
   system: {
     Tokens: {
-      Hash: ['A fingerprint of an emailed link (never the link itself). Script only.', 'Example: 3f9a… (64 letters and digits)'],
-      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader.', 'Example: cancel'],
-      Subject: ['What it acts on: a sign-up id or an address.', 'Example: u1a2b3'],
+      Hash: ['A fingerprint of an emailed link or a used Google sign-in pass (never the link or pass itself). Script only.', 'Example: 3f9a… (64 letters and digits)'],
+      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader. signin: a Google sign-in pass already used, kept a few minutes so it works only once.', 'Example: cancel'],
+      Subject: ['What it acts on: a sign-up id or an address.', 'Blank for signin rows.', 'Example: u1a2b3'],
       Expires: ['When the link stops working (ward time).', 'Example: 2026-12-04 23:59'],
       Created: ['When it was made.', 'Example: 2026-12-01 10:00'],
     },
@@ -558,6 +574,9 @@ var SERVE_CACHE_SECONDS = 60;
 /** How long a request form's public link is cached (Set up clears it). */
 var FORM_URL_CACHE_SECONDS = 21600;
 var LEADER_LINK_DAYS = 90;
+/** Google sign-in (2.8): a pass lasts this long; clocks may differ by SIGNIN_SKEW_SECONDS. */
+var SIGNIN_PASS_SECONDS = 300;
+var SIGNIN_SKEW_SECONDS = 60;
 var CONFIRM_LINK_HOURS = 48;
 var LOG_KEEP_DAYS = 90;
 var FAILED_MAIL_KEEP_DAYS = 7;

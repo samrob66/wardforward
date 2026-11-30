@@ -118,10 +118,18 @@ function pageUrl_(s, page, hash) {
   return base + (h ? '#' + h : '');
 }
 
-function sendLeaderLink_(leader) {
+/**
+ * A new leader link for this Leaders row (LEADER_LINK_DAYS), replacing the leader's older one.
+ * The emailed link and Google sign-in (2.8) both get theirs here.
+ */
+function issueLeaderToken_(leader) {
   var now = nowLocal_();
   var expires = addDays(now.slice(0, 10), LEADER_LINK_DAYS) + now.slice(10);
-  var raw = issueToken_('leader', normEmail(leader.Email), expires);
+  return issueToken_('leader', normEmail(leader.Email), expires);
+}
+
+function sendLeaderLink_(leader) {
+  var raw = issueLeaderToken_(leader);
   var s = settings_();
   var t = tplLeaderLink_(s, leader, pageUrl_(s, 'leader', { k: raw }));
   return sendOrQueue_({ to: leader.Email, subject: t.subject, html: t.html, text: t.text, priority: 'normal' });

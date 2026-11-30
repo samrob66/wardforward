@@ -17,6 +17,7 @@ function onOpen() {
     .addItem('Make hub files', 'gpMenuMakeHubFiles')
     .addItem('Send leader links now', 'gpMenuSendLeaderLinks')
     .addItem('Check health', 'gpMenuCheckHealth')
+    .addItem('Show sign-in secret', 'gpMenuShowSigninSecret')
     .addToUi();
 }
 
@@ -96,6 +97,7 @@ function gpMenuSetUp() {
   var folder = ensurePortalFolder_(ss);
   ensureSystemSheet_(s, folder);
   props_().setProperty('SCHEMA_VERSION', GP_VERSION);
+  ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
   var refreshed = [];
   var problems = [];
   var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), refreshed, problems);
@@ -109,6 +111,7 @@ function gpMenuSetUp() {
   var tz = tzMismatchLine_(s);
   if (tz) lines.push('Time zone: ' + tz);
   lines.push('Next: deploy the web app, paste its address into Settings web_app_url, then run Install triggers and Sync sharing.');
+  lines.push('Google sign-in (optional): Service Portal > Show sign-in secret gives the secret to paste into the sign-in project (setup section 13).');
   ui_().alert(lines.join('\n\n'));
 }
 
@@ -557,6 +560,10 @@ function healthLines_(opts) {
   });
   var tpl = formTemplateId_(s.form_template_url);
   if (tpl && tpl.error) add(false, tpl.error);
+  // Google sign-in (2.8): optional; a bad address or a missing secret is a problem.
+  signinHealthLines_(s).forEach(function (l) {
+    add(l[0], l[1]);
+  });
 
   var quota = mailQuota_();
   add(quota > s.email_reserve, 'Email left today: ' + quota + ' (reserve ' + s.email_reserve + ').');
