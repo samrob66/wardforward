@@ -393,23 +393,38 @@ function isQrSafeShortLink_(bare) {
 }
 
 /**
- * The hub section snippet with the ward's short link (2.5.1). A card whose short link is blank
- * (or not a plain host/path) loses its Show QR Code button and short-link label, so no button
- * opens an empty code; its link to serve.html stays. (2.7: the Service Requests card is gone.)
+ * An https link safe both as an href and inside the QR button's onclick string: host, path and
+ * a plain query only (no quotes, spaces, backslashes or angle brackets).
  */
-function renderHubSections_(s) {
+function isSafeHubLink_(u) {
+  return /^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~\/-]*)?(\?[A-Za-z0-9._~=&%-]*)?$/.test(String(u == null ? '' : u));
+}
+
+/**
+ * The hub section snippet (2.9, decision 31), in the hub page's own card markup. The Ways to
+ * serve card: a blank or unsafe short link loses its Show QR Code button and short-link line (the
+ * 2.5.1 rule); its link to serve.html stays. The Christmas card (giving: hubGiving_(s).card, or
+ * null) is left out entirely when there is none; otherwise it is written hidden, with the giving
+ * form's link and the two dates for its inline script to decide by the visitor's own date.
+ */
+function renderHubSections_(s, giving) {
+  if (giving === undefined) giving = hubGiving_(s).card;
   var html = GP_HUB_SECTIONS;
-  var links = { SERVE_SHORT_LINK: bareShortLink_(s.serve_short_link) };
-  Object.keys(links).forEach(function (name) {
-    var bare = links[name];
-    var ph = '\\{\\{' + name + '\\}\\}';
-    if (!isQrSafeShortLink_(bare)) {
-      html = html.replace(new RegExp('[ \\t]*<button class="gp-hub-qr"[^>]*' + ph + '[\\s\\S]*?</button>\\n?'), '');
-    }
-    if (!bare) html = html.replace(new RegExp('[ \\t]*<div class="gp-hub-link">' + ph + '</div>\\n?'), '');
-  });
+  var serve = bareShortLink_(s.serve_short_link);
+  if (!serve || !isQrSafeShortLink_(serve)) {
+    serve = '';
+    html = html
+      .replace(/[ \t]*<button class="qr-btn"[^>]*\{\{SERVE_SHORT_LINK\}\}[\s\S]*?<\/button>\n?/, '')
+      .replace(/[ \t]*<div class="tiny-url">\{\{SERVE_SHORT_LINK\}\}<\/div>\n?/, '');
+  }
+  if (!giving) html = html.replace(/[ \t]*<!-- BEGIN Christmas card[\s\S]*?<!-- END Christmas card -->\n?/, '');
+  if (!s.ward_name) html = html.replace('Ways to serve in {{WARD_NAME}}', 'Ways to serve');
   return fillTemplate_(html, {
     WARD_NAME: s.ward_name || '',
-    SERVE_SHORT_LINK: links.SERVE_SHORT_LINK,
+    SERVE_SHORT_LINK: serve,
+    GIVING_LINK: giving ? giving.link : '',
+    GIVING_LINK_BARE: giving ? bareShortLink_(giving.link) : '',
+    XMAS_FROM: giving ? giving.from : '',
+    XMAS_TO: giving ? giving.to : '',
   });
 }

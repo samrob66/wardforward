@@ -311,6 +311,109 @@ function gpMenuInstallTriggers() {
 
 // ---------- hub files ----------
 
+/** Days in each month (February 29 allowed), for month-day Settings. */
+var MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** 'MM-DD' from '11-15', '1-6', '12/25' or a Date cell Sheets made of it; '' when not a month-day. */
+function monthDay_(v) {
+  if (isDateObj_(v)) return normDate(v).slice(5);
+  var m = /^(\d{1,2})[-\/](\d{1,2})$/.exec(String(v == null ? '' : v).trim());
+  if (!m) return '';
+  var mo = Number(m[1]);
+  var d = Number(m[2]);
+  if (mo < 1 || mo > 12 || d < 1 || d > MONTH_DAYS[mo - 1]) return '';
+  return pad2_(mo) + '-' + pad2_(d);
+}
+
+/**
+ * When the hub's Christmas card may show (2.9, decision 31): Settings christmas_card_from and
+ * christmas_card_to, month-day, inclusive (to before from runs past New Year). Both empty: off.
+ * A bad or lone empty value uses that key's default and adds a Check health line.
+ * Returns {on, from, to, problems}.
+ */
+function christmasWindow_(s) {
+  var blank = function (v) {
+    return v === undefined || v === null || String(v).trim() === '';
+  };
+  var keys = ['christmas_card_from', 'christmas_card_to'];
+  if (blank(s.christmas_card_from) && blank(s.christmas_card_to)) return { on: false, from: '', to: '', problems: [] };
+  var problems = [];
+  var dates = keys.map(function (key, i) {
+    var def = settingDefault_(key);
+    if (blank(s[key])) {
+      problems.push('Settings ' + key + ' is empty but ' + keys[1 - i] + ' is not, so ' + def + ' is used. Fill in both, or empty both for no Christmas card on the hub.');
+      return def;
+    }
+    var md = monthDay_(s[key]);
+    if (md) return md;
+    problems.push('Settings ' + key + ': "' + clip(String(s[key]), 40) + '" is not a month-day like 11-15, so ' + def + ' is used. Fix it, or empty both Christmas dates for no card.');
+    return def;
+  });
+  return { on: true, from: dates[0], to: dates[1], problems: problems };
+}
+
+/**
+ * The hub's Christmas card, without opening the form: the christmas-giving row (a request kind,
+ * not Archived; On Serve page plays no part) with a form, and the dates. Returns
+ * {source: {formId, from, to} or null, why: '' or the reason there is none}.
+ */
+function hubGivingSource_(s) {
+  var w = christmasWindow_(s);
+  if (!w.on) return { source: null, why: 'Settings christmas_card_from and christmas_card_to are empty.' };
+  var c = serviceTab_(TAB.categories).find('Id', GIVING_ID);
+  if (!c || c.Kind !== CATEGORY_KIND.request) return { source: null, why: 'there is no christmas-giving request row in Categories.' };
+  if (isTicked(c.Archived)) return { source: null, why: 'the christmas-giving row is Archived.' };
+  var f = null;
+  try {
+    f = systemTab_(SYS_TAB.requestFiles).find('Category id', GIVING_ID);
+  } catch (e) {
+    f = null;
+  }
+  if (!f || !f['Form id']) return { source: null, why: 'the christmas-giving form is not made yet (run Set up).' };
+  return { source: { formId: String(f['Form id']), from: w.from, to: w.to }, why: '' };
+}
+
+/**
+ * hubGivingSource_ plus the giving form's link (the short forms.gle link when Google gives one,
+ * as on the Forms tab). Returns {card: {link, formId, from, to} or null, why}.
+ */
+function hubGiving_(s) {
+  var g = hubGivingSource_(s);
+  if (!g.source) return { card: null, why: g.why };
+  var link = '';
+  try {
+    link = formPublicUrl_(g.source.formId);
+  } catch (e) {
+    return { card: null, why: 'its form could not be opened (' + clip(e && e.message ? e.message : e, 120) + ').' };
+  }
+  if (!isSafeHubLink_(link)) return { card: null, why: 'its form link is not a plain https address.' };
+  return { card: merge_({ link: link }, g.source), why: '' };
+}
+
+/** Script property: what the last Make hub files wrote for the Christmas card (formId|from|to, or none). */
+var HUB_XMAS_PROP = 'HUB_XMAS';
+
+function hubXmasStamp_(card) {
+  return card ? [card.formId, card.from, card.to].join('|') : 'none';
+}
+
+/**
+ * Check health's line on the hub file's Christmas card: null until Make hub files has run (2.9+)
+ * or when there is no card made and none expected; else [ok, text]. Compares the form id and the
+ * dates (not the link, which Google may shorten differently), so a remade giving form shows.
+ */
+function hubXmasLine_(s) {
+  var made = props_().getProperty(HUB_XMAS_PROP);
+  if (!made) return null;
+  var src = hubGivingSource_(s).source;
+  var now = hubXmasStamp_(src);
+  if (now === made) return made === 'none' ? null : [true, 'Hub Christmas card: hub-sections.html has the current giving form and dates.'];
+  return [
+    false,
+    'Hub Christmas card: the giving form, the Christmas dates or whether the card shows changed after Make hub files made hub-sections.html. Run Service Portal > Make hub files and give the hub owner the new hub-sections.html part.',
+  ];
+}
+
 /** Service Portal > Make hub files: every page and the sections snippet, ready to copy. */
 function gpMenuMakeHubFiles() {
   if (!menuStart_()) return;
@@ -326,7 +429,10 @@ function gpMenuMakeHubFiles() {
   Object.keys(PAGE_TITLES).forEach(function (name) {
     files[name + '.html'] = renderPage_(name, s, false);
   });
-  files['hub-sections.html'] = renderHubSections_(s);
+  // 2.9 (decision 31): the Christmas card's form and dates, remembered so Check health can say
+  // when a remade giving form (or new dates) needs Make hub files again.
+  var giving = hubGiving_(s);
+  files['hub-sections.html'] = renderHubSections_(s, giving.card);
   Object.keys(files).forEach(function (name) {
     var old = folder.getFilesByName(name);
     while (old.hasNext()) old.next().setTrashed(true);
@@ -338,10 +444,16 @@ function gpMenuMakeHubFiles() {
     var stale = folder.getFilesByName(name);
     while (stale.hasNext()) stale.next().setTrashed(true);
   });
+  props_().setProperty(HUB_XMAS_PROP, hubXmasStamp_(giving.card));
+  var xmas = giving.card
+    ? 'hub-sections.html has the Christmas card (Offer to give at Christmas): it shows from ' + giving.card.from + ' to ' + giving.card.to +
+      " (month-day, by each visitor's own date). After the giving form is remade or the dates change, run Make hub files again."
+    : 'hub-sections.html has no Christmas card: ' + giving.why;
   ui_().alert(
     'Hub files are ready in the folder "' + HUB_FOLDER_NAME + '": ' + folder.getUrl() + '\n\n' +
     'Download each file and give them to the hub owner to put next to the hub page (index.html). ' +
-    'hub-sections.html says where its section goes. There is no help.html any more: if the hub still has one from an older version, delete it there.'
+    'hub-sections.html says where its section goes. There is no help.html any more: if the hub still has one from an older version, delete it there.\n\n' +
+    xmas
   );
 }
 
@@ -437,6 +549,17 @@ function healthLines_(opts) {
     add(hub.code === 200, hub.code === 200 ? 'Hub serve.html reachable.' : 'Hub serve.html not reachable (' + hub.code + '): ' + hubUrl);
   } else {
     add(true, 'Hub: none set; members use the fallback pages (' + (s.web_app_url || 'web app') + '?page=serve).');
+  }
+  // The hub's Christmas card (2.9): bad dates, and a hub file made before the giving form or the
+  // dates changed.
+  christmasWindow_(s).problems.forEach(function (line) {
+    add(false, line);
+  });
+  try {
+    var xmasLine = hubXmasLine_(s);
+    if (xmasLine) add(xmasLine[0], xmasLine[1]);
+  } catch (e) {
+    add(false, 'Hub Christmas card: could not check (' + clip(e && e.message ? e.message : e, 120) + ').');
   }
 
   var have = {};

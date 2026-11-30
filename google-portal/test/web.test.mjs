@@ -139,8 +139,8 @@ describe('renderPage_', () => {
     setSetting(gp, 'serve_short_link', 'https://short.example.test/rbServe');
     const html = gp.renderHubSections_(gp.settings_());
     expect(html).toContain(`openQR('Service Opportunities','https://short.example.test/rbServe')`);
-    expect(html).toContain('<div class="gp-hub-link">short.example.test/rbServe</div>');
-    expect(html.match(/class="gp-hub-qr"/g)).toHaveLength(1);
+    expect(html).toContain('<div class="tiny-url">short.example.test/rbServe</div>');
+    expect(html.match(/class="qr-btn"/g)).toHaveLength(1); // no giving form yet: no Christmas card
     const snippet = html.slice(html.indexOf('-->')); // the top comment says help.html is gone
     expect(snippet).not.toContain('Service Requests');
     expect(snippet).not.toContain('help.html');
@@ -151,10 +151,10 @@ describe('renderPage_', () => {
     const gp = setup();
     setSetting(gp, 'serve_short_link', '');
     const html = gp.renderHubSections_(gp.settings_());
-    expect(html).not.toMatch(/class="gp-hub-qr"/);
+    expect(html).not.toMatch(/class="qr-btn"/);
     expect(html).not.toContain('onclick="openQR(');
     expect(html).toContain('href="serve.html"');
-    expect(html).not.toMatch(/<div class="gp-hub-link"><\/div>/);
+    expect(html).not.toMatch(/<div class="tiny-url"><\/div>/);
     expect(html).not.toContain("'https://'");
     expect(html).not.toContain('{{');
   });

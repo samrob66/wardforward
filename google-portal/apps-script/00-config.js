@@ -7,7 +7,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.8';
+var GP_VERSION = 'phase-2.9';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -225,6 +225,8 @@ var SETTINGS_ROWS = [
   ['signin_url', '', "Optional: the sign-in project's web app address (ends in /exec). Set: leaders can sign in with Google. Blank: leaders use emailed links only."],
   ['preview_image_url', '', 'Optional picture shown when a page link is shared.'],
   ['serve_short_link', '', 'zippa.run short link to the Service Opportunities page.'],
+  ['christmas_card_from', '11-15', 'First day (month-day, e.g. 11-15) the hub home page shows the "Offer to give at Christmas" card. Empty both Christmas dates: no card. Run Make hub files after a change.'],
+  ['christmas_card_to', '12-25', 'Last day (month-day, e.g. 12-25) the hub shows the card, inclusive. It may be in January (e.g. 01-06). Run Make hub files after a change.'],
   ['reminder_hour', 18, 'Hour of the day (0-23) reminders go out for the next day.'],
   ['default_cancel_cutoff_hours', 24, 'Hours before a role starts after which a cancellation tells leaders they are short.'],
   ['email_reserve', 30, 'Emails kept back each day for reminders and leader notices.'],
@@ -241,6 +243,8 @@ var SETTINGS_ROWS = [
   ['test_mail_only', '', 'TEST MODE. Blank: email goes to everyone as normal. Addresses here, separated by commas: only they get email, and every other email goes to the first address with [TEST for <address>] in front of its subject. Empty it before going live.'],
   ['form_template_url', '', 'Optional: the edit link of a branded Google Form (from the form editor\'s address bar). New request forms are made as copies of it, so they keep its look.'],
 ];
+/** Month-day Settings (2.9): written as plain text; empty means off, not the default. */
+var MONTH_DAY_SETTINGS = ['christmas_card_from', 'christmas_card_to'];
 var NUMBER_SETTINGS = ['reminder_hour', 'default_cancel_cutoff_hours', 'email_reserve', 'signup_limit_per_day', 'confirm_limit_per_day'];
 
 /**
@@ -261,6 +265,8 @@ var FIELD_NOTES = {
     signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 12), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
     preview_image_url: ['Optional picture shown when a page link is shared (https).', 'Blank: no preview picture.', 'Example: https://rb1.example.test/preview.png'],
     serve_short_link: ['The zippa.run short link to the Service Opportunities page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Serve'],
+    christmas_card_from: ["First day the hub home page shows the \"Offer to give at Christmas\" card beside Ways to serve, as month-day (MM-DD), by each visitor's own date. Run Make hub files after a change.", 'Default 11-15. Empty both Christmas dates: no card on the hub. A bad value: Check health says so and 11-15 is used.', 'Example: 12-01'],
+    christmas_card_to: ['Last day the hub shows the card, as month-day (MM-DD), inclusive. Earlier than the first day runs past New Year. Run Make hub files after a change.', 'Default 12-25. Empty both Christmas dates: no card on the hub. A bad value: Check health says so and 12-25 is used.', 'Example: 01-06'],
     reminder_hour: ['Hour of the day (0-23) the reminders for the next day go out.', 'Default 18.', 'Example: 18'],
     default_cancel_cutoff_hours: ['Hours before a role starts after which a cancel tells leaders they are short.', 'Default 24. A post can set its own.', 'Example: 24'],
     email_reserve: ['Emails kept back each day for reminders and leader notices.', 'Default 30.', 'Example: 30'],

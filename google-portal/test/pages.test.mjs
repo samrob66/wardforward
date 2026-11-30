@@ -132,7 +132,8 @@ describe('page files', () => {
     expect(html).not.toMatch(/<img/i);
     // The hub's own Show QR Code pattern: a button calling its QR pop-up with the short link.
     expect(html).toContain(`onclick="openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')"`);
-    expect(html.match(/<button class="gp-hub-qr" type="button"/g)).toHaveLength(1);
+    // 2.9: one Show QR Code per card (Ways to serve, and the Christmas card when made).
+    expect(html.match(/<button class="qr-btn" type="button"/g)).toHaveLength(2);
     expect(html).toMatch(/Show<br\s*\/?>QR Code/);
     // The top comment explains the QR pop-up instead of PNG files.
     const comment = html.slice(0, html.indexOf('-->'));
@@ -140,15 +141,13 @@ describe('page files', () => {
     expect(comment).toMatch(/leave (the|each) button out/i);
   });
 
-  it('the hub sections snippet keeps titles navy and only the short link grey', () => {
+  it('the hub sections snippet leaves the cards to the hub page\'s own styles (2.9)', () => {
     const html = read('hub-sections.html');
     const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-    // No rule greys every span in a card (it used to grey the title too).
-    expect(css).not.toMatch(/\.gp-hub-card span\s*\{/);
-    expect(css).toMatch(/\.gp-hub-title\s*\{[^}]*color:\s*#1d3557/);
-    expect(css).toMatch(/\.gp-hub-link\s*\{[^}]*color:\s*#5b6776/);
-    expect(html.match(/class="gp-hub-title"/g)).toHaveLength(1);
-    expect(html.match(/class="gp-hub-link"/g)).toHaveLength(1);
+    // No rule restyles the hub's plain card, title or short link; only the festive card is its own.
+    expect(css).not.toMatch(/\.gp-svc \.(card|link-label|tiny-url|main-link|qr-btn)\s*[{,]/);
+    expect(html.match(/class="link-label"/g)).toHaveLength(2);
+    expect(html.match(/class="tiny-url"/g)).toHaveLength(2);
   });
 });
 

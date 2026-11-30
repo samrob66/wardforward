@@ -445,9 +445,9 @@ describe('signin and signinInfo on the web', () => {
 });
 
 describe('Settings signin_url, the secret, Check health and the upgrade', () => {
-  it('GP_VERSION is phase-2.8 and an older install gets the signin_url row (with its note) from the upgrade', () => {
+  it('GP_VERSION is phase-2.8 or later and an older install gets the signin_url row (with its note) from the upgrade', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.8');
+    expect(gp.GP_VERSION >= 'phase-2.8').toBe(true); // bumped again by later phases (2.9)
     const t = gp.table_(gp.fakes.spreadsheet.getSheetByName('Settings'));
     t.removeMany(t.rows().filter((r) => r.Key === 'signin_url'));
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.7');
@@ -457,7 +457,7 @@ describe('Settings signin_url, the secret, Check health and the upgrade', () => 
     const row = rows.find((r) => r.Key === 'signin_url');
     expect(row).toBeTruthy();
     expect(row.Value).toBe('');
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.8');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const i = rows.findIndex((r) => r.Key === 'signin_url');
     expect(sh.getRange(i + 2, 1).getNote()).toBe(gp.FIELD_NOTES.settings.signin_url.join('\n'));

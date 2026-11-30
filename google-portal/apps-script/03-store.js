@@ -356,7 +356,15 @@ function ensureSettingsRows_(ss) {
   }).map(function (row) {
     return { Key: row[0], Value: row[1], Help: row[2] };
   });
-  t.appendMany(add);
+  var added = t.appendMany(add);
+  // Month-day values (2.9) as plain text, so Sheets never turns 12-01 into a date (or, in some
+  // locales, 01-06 into 1 June).
+  var valueCol = t.headers.indexOf('Value') + 1;
+  added.forEach(function (o) {
+    if (valueCol && MONTH_DAY_SETTINGS.indexOf(o.Key) >= 0) {
+      ss.getSheetByName(TAB.settings).getRange(o._row, valueCol).setNumberFormat('@').setValue(String(o.Value));
+    }
+  });
   writeSettingsNotes_(ss);
 }
 
@@ -496,7 +504,7 @@ function readMeLines_(s) {
     'Categories: kinds of opportunities and requests, their owners and coordinators. The bishopric can open every request folder. Other request kinds (e.g. Moving) also go to their owning organizations\' leaders and Coordinators. Confidential kinds: Christmas and Other requests go only to the bishopric and that kind\'s Coordinators (people listed there need no Leaders row).',
     'Notify (Categories): who gets the "new request" email. Blank: everyone who can open that kind\'s folder, which includes the whole bishopric. Otherwise names separated by commas: Bishop (the Leaders row whose Calling is Bishop), Owners (the owning organizations\' leaders with Org editor or Ward council ticked), Coordinators (the people in that row\'s Coordinators) or email addresses. Only people who can open the folder are emailed.',
     'Request forms: there is no public Request Help page (since 2.7). Members go to their ministering brothers or sisters or an organization leader; after talking it through, a leader sends the form from the leader page\'s Forms tab (copy the link or show its QR code). On Help page (Categories) is not used; leave it blank.',
-    'On Serve page (Categories): only for the christmas-giving row (ignored on every other row). Ticked: the Service Opportunities page shows an "Offer to give at Christmas" card linking to its form. Unticked: leaders share its link from the Forms tab. Either way only the bishopric and its Coordinators see the answers.',
+    'On Serve page (Categories): only for the christmas-giving row (ignored on every other row). Ticked: the Service Opportunities page shows an "Offer to give at Christmas" card linking to its form. Unticked: leaders share its link from the Forms tab. Either way only the bishopric and its Coordinators see the answers. The hub home page has its own Christmas card (2.9), which this box does not change: it shows from Settings christmas_card_from to christmas_card_to while the row has a form and is not Archived; run Make hub files after remaking the form or changing the dates.',
     'Posts, Slots, Sign-ups: written only by the script from the leader page and the public pages. Do not type in them.',
     'Volunteers: everyone who has signed up, with Pending / Approved / Declined / Revoked, who decided and when. Written only by the script (approve and decline on the leader page).',
     'Needs help soon: open roles still short in the next 14 days, refreshed every 10 minutes.',
@@ -549,11 +557,20 @@ function settingsFrom_(ss) {
       s[key] = splitList(blank ? row[1] : v);
     } else if (key === 'discord') {
       s[key] = blank ? false : isTicked(v);
+    } else if (MONTH_DAY_SETTINGS.indexOf(key) >= 0) {
+      // 2.9: empty means no Christmas card, so no default here; a date cell reads as month-day.
+      s[key] = blank ? '' : isDateObj_(v) ? normDate(v).slice(5) : String(v).trim();
     } else {
       s[key] = blank ? String(row[1]) : String(v).trim();
     }
   });
   return s;
+}
+
+/** A Settings key's default (SETTINGS_ROWS), as text. */
+function settingDefault_(key) {
+  for (var i = 0; i < SETTINGS_ROWS.length; i++) if (SETTINGS_ROWS[i][0] === key) return String(SETTINGS_ROWS[i][1]);
+  return '';
 }
 
 /** Settings as typed values with defaults. Memoized per execution (gpBegin_ clears it). */
