@@ -247,6 +247,7 @@ a.gp-htile:hover, a.gp-htile:focus { background: rgba(29, 53, 87, 0.03); }
 .gp-appbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 0.5rem; min-height: 60px; padding: 0.5rem 0.5rem 0.5rem 1rem; background: rgba(252, 252, 250, 0.97); border-bottom: 1px solid var(--gp-heading); }
 .gp-appbar-t { flex: 1; min-width: 0; }
 .gp-appbar-t .gp-ward { margin: 0; font-size: 0.78rem; }
+.gp-appbar-t .gp-who { margin: 0; font-size: 0.75rem; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-appbar h1 { font-size: 1.25rem; font-weight: normal; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-icbtn { width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 4px; border: 0; background: transparent; color: var(--gp-heading); display: inline-grid; place-items: center; flex: none; }
 .gp-icbtn:hover { background: var(--gp-soft); }

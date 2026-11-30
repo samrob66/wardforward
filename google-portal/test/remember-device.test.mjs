@@ -508,6 +508,9 @@ describe('remember this device (2.8.2): the token never goes in a query string o
     const retry = page.all().find((n) => n.tagName === 'a' && /\?page=leader/.test(n.attrs.href || ''));
     expect(retry.attrs.href).toBe(HUB + '?page=leader#k=' + OLD);
     expect(retry.attrs.href.split('#')[0]).not.toContain(OLD);
+    // The address is only in the href: the words on screen are a label.
+    expect(retry.textContent).toBe("Open the portal's own leader page");
+    expect(page.text()).not.toContain(OLD);
   });
 
   it('the page source never builds a URL with k= after ?', () => {
@@ -516,27 +519,166 @@ describe('remember this device (2.8.2): the token never goes in a query string o
   });
 });
 
-describe('remember this device (2.8.2): end to end with the real script', () => {
-  it('a new link on a remembered device frees the old slot, and Sign out on this device frees the new one', async () => {
-    const gp = loadPortal({ seed: true });
-    gp.fakes.props.delete('SYSTEM_ID');
-    gp.gpMenuSetUp();
-    const leader = gp.leaderByEmail_('bishop.example@example.test');
-    const first = gp.issueLeaderToken_(leader);
-    const second = gp.issueLeaderToken_(leader);
-    const real = (action, data) => JSON.parse(JSON.stringify(gp.dispatch_(action, JSON.parse(JSON.stringify(data)))));
-    const sys = () => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'));
-    const live = () => sys().rowsOf('Tokens').filter((t) => t.Kind === 'leader').length;
-    const store = storage();
-    const answers = new Proxy({}, { get: (t, action) => (data) => real(action, data) });
-    await open(answers, { hash: '#k=' + first, store });
-    expect(live()).toBe(2);
-    const page = await open(answers, { hash: '#k=' + second, store });
-    expect(live()).toBe(1); // the device's old link was revoked: one device, one slot
-    expect(gp.leaderFromLink_(first)).toBe(null);
-    expect([...store.map.values()]).toEqual([second]);
+/** The real script behind the fake page: every action goes through dispatch_. */
+function realPortal() {
+  const gp = loadPortal({ seed: true });
+  gp.fakes.props.delete('SYSTEM_ID');
+  gp.gpMenuSetUp();
+  gp.fakes.setNow('2026-12-01 10:00');
+  const real = (action, data) => JSON.parse(JSON.stringify(gp.dispatch_(action, JSON.parse(JSON.stringify(data)))));
+  const sys = () => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'));
+  return {
+    gp,
+    answers: new Proxy({}, { get: (t, action) => (data) => real(action, data) }),
+    live: () => sys().rowsOf('Tokens').filter((t) => t.Kind === 'leader').length,
+    works: (k) => !!gp.leaderFromLink_(k),
+    emailed: () => gp.issueLeaderToken_(gp.leaderByEmail_('bishop.example@example.test')),
+  };
+}
+
+describe('remember this device (2.8.2, b1): each device gets its own link, even from one email', () => {
+  it('an emailed link is swapped for this device\'s own (deviceLink) after the old one is revoked; the page then uses its own', async () => {
+    const store = await storeWith(OLD);
+    const DEV = 'd'.repeat(64);
+    const page = await open({ whoami: whoamiFor([OLD, NEW, DEV]), listPosts: LIST, signOutDevice: { ok: true }, deviceLink: { ok: true, k: DEV } }, { hash: '#k=' + NEW, store });
+    expect([...store.map.values()]).toEqual([DEV]);
+    const order = page.calls().map((c) => c[0] + ':' + c[1].k);
+    expect(order.indexOf('signOutDevice:' + OLD)).toBeGreaterThan(order.indexOf('whoami:' + NEW));
+    expect(order.indexOf('deviceLink:' + NEW)).toBeGreaterThan(order.indexOf('signOutDevice:' + OLD));
+    expect(page.calls().filter((c) => c[0] === 'signOutDevice')).toEqual([['signOutDevice', { k: OLD }]]); // the emailed link stays live
+    expect(page.location.hash).toBe('');
+    // From then on the page acts with its own link.
     await page.menu('Sign out on this device');
-    expect(live()).toBe(0);
+    expect(page.calls().filter((c) => c[0] === 'signOutDevice').map((c) => c[1].k)).toEqual([OLD, DEV]);
+  });
+
+  for (const [name, answer] of [
+    ["can't be reached", 'reject'],
+    ['says no (an older web app, or the daily limit)', { ok: false, error: 'Not found.' }],
+    ['answers without a link', { ok: true }],
+    ['answers something that is not a link', { ok: true, k: 'nope' }],
+  ]) {
+    it(`deviceLink ${name}: this device keeps the emailed link, as before`, async () => {
+      const store = storage();
+      const page = await open({ whoami: WHOAMI, listPosts: LIST, deviceLink: answer }, { hash: '#k=' + NEW, store });
+      expect([...store.map.values()]).toEqual([NEW]);
+      expect(page.location.hash).toBe('');
+      expect(page.calls().some((c) => c[0] === 'signOutDevice')).toBe(false);
+    });
+  }
+
+  it('never asks for a device link when storage is blocked, or for a Google sign-in (already its own)', async () => {
+    const blocked = await open({ whoami: WHOAMI, listPosts: LIST, deviceLink: { ok: true, k: 'd'.repeat(64) } }, { hash: '#k=' + NEW, store: 'blocked' });
+    expect(blocked.calls().some((c) => c[0] === 'deviceLink')).toBe(false);
+    const noPersist = await open({ whoami: WHOAMI, listPosts: LIST, deviceLink: { ok: true, k: 'd'.repeat(64) } }, { hash: '#k=' + NEW, store: storage({}, 'noPersist') });
+    expect(noPersist.calls().some((c) => c[0] === 'deviceLink')).toBe(false);
+    const store = storage();
+    const pass = await open({ signin: { ok: true, k: NEW }, whoami: WHOAMI, listPosts: LIST, deviceLink: { ok: true, k: 'd'.repeat(64) } }, { hash: '#pass=' + PASS, store });
+    expect(pass.calls().some((c) => c[0] === 'deviceLink')).toBe(false);
+    expect([...store.map.values()]).toEqual([NEW]);
+  });
+
+  it('a device link that arrives after Sign out on this device is ended at once, never kept', async () => {
+    const store = storage();
+    const DEV = 'd'.repeat(64);
+    let release;
+    const late = new Promise((r) => (release = r));
+    const page = await open({ whoami: WHOAMI, listPosts: LIST, signOutDevice: { ok: true }, deviceLink: () => late }, { hash: '#k=' + NEW, store });
+    await page.menu('Sign out on this device');
+    release({ ok: true, k: DEV });
+    await settle();
     expect(store.map.size).toBe(0);
+    expect(page.calls().filter((c) => c[0] === 'signOutDevice').map((c) => c[1].k)).toEqual([NEW, DEV]);
+  });
+
+  it('end to end: the same email opened on two devices gives two different links; Sign out on this device on one leaves the other working', async () => {
+    const p = realPortal();
+    const emailed = p.emailed();
+    const phone = storage();
+    const laptop = storage();
+    await open(p.answers, { hash: '#k=' + emailed, store: phone });
+    const laptopPage = await open(p.answers, { hash: '#k=' + emailed, store: laptop });
+    const [phoneK] = phone.map.values();
+    const [laptopK] = laptop.map.values();
+    expect(phoneK).not.toBe(emailed);
+    expect(laptopK).not.toBe(emailed);
+    expect(phoneK).not.toBe(laptopK);
+    expect(p.live()).toBe(3); // the email's link plus one per device
+    expect(p.works(emailed)).toBe(true); // a third device could still open the email
+    await laptopPage.menu('Sign out on this device');
+    expect(p.works(laptopK)).toBe(false);
+    expect(p.works(phoneK)).toBe(true);
+    // The phone, opened bare, is still signed in.
+    const again = await open(p.answers, { store: phone });
+    expect(again.text()).toContain('Opportunities');
+    expect(again.text()).toContain('Signed in as Bishop Example');
+  });
+
+  it('end to end: one device, one slot still holds (a new email on the same device replaces its own link)', async () => {
+    const p = realPortal();
+    const store = storage();
+    const first = p.emailed();
+    await open(p.answers, { hash: '#k=' + first, store });
+    const [dev1] = store.map.values();
+    p.gp.fakes.setNow('2026-12-01 10:05');
+    const second = p.emailed();
+    const page = await open(p.answers, { hash: '#k=' + second, store });
+    const [dev2] = store.map.values();
+    expect(p.works(dev1)).toBe(false); // this device's previous link was ended
+    expect(p.works(dev2)).toBe(true);
+    expect(p.live()).toBe(3); // the two emails' links (until the cap or 90 days) and this device's one
+    await page.menu('Sign out on this device');
+    expect(p.works(dev2)).toBe(false);
+    expect(store.map.size).toBe(0);
+  });
+
+  it('end to end: the 5-cap still holds when many devices open one email', async () => {
+    const p = realPortal();
+    const emailed = p.emailed();
+    const stores = [];
+    for (let i = 0; i < 6; i++) {
+      p.gp.fakes.setNow('2026-12-01 10:0' + (i + 1));
+      const store = storage();
+      stores.push(store);
+      await open(p.answers, { hash: '#k=' + emailed, store });
+    }
+    expect(p.live()).toBe(5);
+    expect(p.works(emailed)).toBe(false); // the oldest, so the first to go
+  });
+});
+
+describe('remember this device (2.8.2): whose page is this', () => {
+  it('the main tabs show Signed in as <name> under the title, not only inside •••', async () => {
+    const store = await storeWith(OLD);
+    const page = await open({ whoami: WHOAMI, listPosts: LIST }, { store });
+    const who = page.all().find((n) => n.id === 'gp-who');
+    expect(who.textContent).toBe('Signed in as Bishop Example');
+    expect(who.className).toBe('gp-who');
+    const bar = page.all().find((n) => n.tagName === 'header' && n.className === 'gp-appbar');
+    expect(bar.all()).toContain(who);
+  });
+
+  it('a dead new link that falls back to the remembered one says so, and whose page opened', async () => {
+    const store = await storeWith(OLD);
+    const page = await open({ whoami: whoamiFor([OLD]), listPosts: LIST }, { hash: '#k=' + NEW, store });
+    expect(page.text()).toContain('That link no longer works. You are signed in on this device as Bishop Example.');
+    const box = page.all().find((n) => n.className === 'gp-alert' && /That link no longer works/.test(n.textContent));
+    expect(box).toBeTruthy();
+  });
+
+  it('a link that works shows no such message', async () => {
+    const page = await open({ whoami: WHOAMI, listPosts: LIST }, { hash: '#k=' + NEW, store: storage() });
+    expect(page.text()).not.toContain('That link no longer works');
+  });
+});
+
+describe('remember this device (2.8.2): Sign out everywhere and another tab', () => {
+  it('Sign out everywhere also ends a different link another tab kept on this device', async () => {
+    const store = await storeWith(OLD);
+    const page = await open({ whoami: WHOAMI, listPosts: LIST, signOutEverywhere: { ok: true, message: 'You are signed out on every device. We emailed you a new leader link.' } }, { store });
+    store.map.set(keysOf(store)[0], NEW); // another tab kept a newer link
+    await page.menu('Sign out everywhere');
+    expect(store.map.size).toBe(0);
+    expect(page.calls().filter((c) => c[0] === 'signOutDevice')).toEqual([['signOutDevice', { k: NEW }]]);
   });
 });

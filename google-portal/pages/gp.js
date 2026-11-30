@@ -243,9 +243,10 @@ var GP = (function () {
   function unreachable(page, h) {
     var tail = h ? hashString(h) : '';
     var url = cfg.webAppUrl + '?page=' + page + (tail ? '#' + tail : window.location && window.location.hash ? window.location.hash : '');
+    // The address can hold a link after # (2.8.2), so the text is a label, never the address.
     return el('div', { class: 'gp-alert', role: 'alert' }, [
       "Can't load right now. Try this link instead: ",
-      el('a', { href: url }, url),
+      el('a', { href: url }, page === 'leader' ? "Open the portal's own leader page" : "Open the portal's own page"),
     ]);
   }
 

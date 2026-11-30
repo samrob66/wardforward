@@ -71,6 +71,7 @@ var TEXT = {
   councilOnly: 'Needs help soon is for the ward council and the bishopric.',
   signOutDone: 'You are signed out on every device. We emailed you a new leader link.',
   signOutDeviceDone: 'You are signed out on this device.',
+  deviceLinkCap: 'This device keeps your emailed link for today.',
   progressUnknown: 'That checklist step was not found.',
   progressAuto: 'Shown on portal ticks itself when the opportunity is shown on the Service Opportunities page.',
   // Google sign-in (2.8, decision 30): one plain message per way a pass can fail.
@@ -99,6 +100,8 @@ var LIMITS = {
   // Google sign-in (2.8): tries a minute for the whole ward, and sign-ins a day per address.
   signinsPerMinute: 30,
   signinsPerAddressPerDay: 20,
+  // A device's own leader link made from an emailed one (2.8.2, deviceLink), per leader per day.
+  deviceLinksPerLeaderPerDay: 20,
 };
 
 /** Hours before a role starts that a sign-up still waiting for approval nudges the approvers. */

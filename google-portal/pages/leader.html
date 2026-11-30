@@ -121,8 +121,31 @@ GP.footer();
     var old = storedToken();
     if (!GP.storeSet(KEY, k)) return false;
     if (fromAddress) GP.setHash('');
-    if (old && old !== k) GP.call('signOutDevice', { k: old }).then(function () {}, function () {});
+    var revoked = old && old !== k ? GP.call('signOutDevice', { k: old }).then(noop, noop) : Promise.resolve();
+    // An emailed link may be opened on other devices too: swap it for this device's own (b1).
+    if (fromAddress) revoked.then(function () { return ownDeviceLink(k); }).then(noop, noop);
     return true;
+  }
+
+  function noop() {}
+
+  /**
+   * One emailed link can be opened on several devices, so this device swaps it for a leader link
+   * of its own (deviceLink, 2.8.2 option b1) and keeps that: Sign out on this device, or a new
+   * sign-in, on one device then never signs out another. The emailed link stays live for the
+   * others. If the swap fails, this device keeps the emailed link. A new link that arrives after
+   * this page was signed out, or after another tab kept a different link, is ended at once.
+   */
+  function ownDeviceLink(emailed) {
+    return GP.call('deviceLink', { k: emailed }).then(function (res) {
+      var mine = res && res.ok && typeof res.k === 'string' && /^[0-9a-f]{64}$/.test(res.k) ? res.k : '';
+      if (!mine) return;
+      if (me && K === emailed && storedToken() === emailed && GP.storeSet(KEY, mine)) {
+        K = mine;
+        return;
+      }
+      GP.call('signOutDevice', { k: mine }).then(noop, noop);
+    });
   }
 
   /** Forgets a dead link, unless this device already keeps a different (newer) one. */
@@ -278,10 +301,14 @@ GP.footer();
 
   // ---------- the frame: app bar, tabs, bottom sheet ----------
 
-  function appbar(title, back, more) {
+  function appbar(title, back, more, who) {
     return el('header', { class: 'gp-appbar' }, [
       back ? el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'Back', onclick: back }, [GP.icon('chevL')]) : null,
-      el('div', { class: 'gp-appbar-t' }, [el('p', { class: 'gp-ward' }, GP.config().wardName), el('h1', {}, title)]),
+      el('div', { class: 'gp-appbar-t' }, [
+        el('p', { class: 'gp-ward' }, GP.config().wardName),
+        el('h1', {}, title),
+        who ? el('p', { class: 'gp-who', id: 'gp-who' }, who) : null,
+      ]),
       more ? el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'More actions', 'aria-haspopup': 'dialog', onclick: more }, [GP.icon('more')]) : null,
     ]);
   }
@@ -461,8 +488,14 @@ GP.footer();
         run: function () {
           if (!window.confirm('Sign out everywhere? You will be signed out on every device, and we will email you a new leader link.')) return;
           call('signOutEverywhere').then(function (res) {
-            // Every link of this leader has ended, this device's too: forget it here as well.
-            if (res.ok) leavePage(true);
+            // Every link of this leader has ended, this device's too: forget it here as well. A
+            // different link another tab kept here is forgotten too, so end it as well.
+            if (res.ok) {
+              var other = storedToken();
+              var k = K;
+              leavePage(true);
+              if (other && other !== k) GP.call('signOutDevice', { k: other }).then(noop, noop);
+            }
             GP.show(main, el('div', { class: 'gp-signin' }, [GP.message(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res))]));
           }, failed);
         },
@@ -490,7 +523,8 @@ GP.footer();
       return;
     }
     var body = el('div', { class: 'gp-pad' });
-    var bar = state.tab === 'post' ? null : appbar(TITLES[state.tab] || TITLES.opps, null, accountMenu);
+    // Who is signed in shows on the main tabs, so a shared, remembered device says whose page it is.
+    var bar = state.tab === 'post' ? null : appbar(TITLES[state.tab] || TITLES.opps, null, accountMenu, 'Signed in as ' + me.leader.name);
     var postBar = el('div');
     parts.push(bar || postBar, note ? el('div', { class: 'gp-pad', style: 'padding-bottom:0' }, [note]) : null, body, tabsBar(), sheetHost);
     GP.show(main, parts);
@@ -2244,7 +2278,8 @@ GP.footer();
   /**
    * Opens the page with link k. opts.fresh: it came from #k (kept on this device once whoami says
    * it works); opts.stored: this device's remembered link; opts.fallbackK: the remembered link to
-   * try once when a fresh one is dead; opts.error: why that fresh one failed.
+   * try once when a fresh one is dead; opts.error: why that fresh one failed; opts.deadLink: this
+   * is that fallback (the page then says the link didn't work and whose page it opened).
    */
   function start(k, opts) {
     opts = opts || {};
@@ -2258,7 +2293,7 @@ GP.footer();
         // A dead new link never strands this device: its remembered link is tried, once.
         if (opts.fallbackK && !triedStored) {
           if (opts.fresh) GP.setHash('');
-          return start(opts.fallbackK, { stored: true, error: res.error });
+          return start(opts.fallbackK, { stored: true, error: res.error, deadLink: true });
         }
         // A dead remembered link: the normal no-link screen, never an error page and never again.
         if (opts.stored) return showRequest(opts.error || '');
@@ -2266,6 +2301,8 @@ GP.footer();
       }
       if (!res.ok) return GP.show(main, GP.message('alert', GP.errorText(res)));
       if (opts.fresh) remember(K, true);
+      // The remembered link may be someone else's (a shared device): say whose page this is.
+      if (opts.deadLink) flash('alert', 'That link no longer works. You are signed in on this device as ' + res.leader.name + '.');
       me = res;
       lastLinkCheck = new Date().getTime();
       render();

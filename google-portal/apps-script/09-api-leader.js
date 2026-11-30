@@ -667,6 +667,28 @@ function apiSignOutEverywhere_(data) {
 }
 
 /**
+ * A device's own leader link (2.8.2, option b1): the leader page calls this with a working emailed
+ * link before it remembers it, so each device keeps a token of its own and Sign out on this device
+ * (or a new sign-in) on one never signs out another. The emailed link stays live, so another
+ * device can open the same email; it is the oldest, so the 5-cap ends it first. Under the lock, at
+ * most LIMITS.deviceLinksPerLeaderPerDay a day per leader (counted by a salted tag, never the
+ * email or a token); over that the page keeps the emailed link.
+ */
+function apiDeviceLink_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  var k = withLock_(function () {
+    var dc = dayCounters_();
+    var key = 'DL:' + addrTag_(lc.email);
+    if (dc.get(key) >= LIMITS.deviceLinksPerLeaderPerDay) return '';
+    dc.bump(key);
+    return issueLeaderToken_(lc.leader);
+  });
+  if (!k) return { ok: false, error: TEXT.deviceLinkCap };
+  return { ok: true, k: k };
+}
+
+/**
  * Sign out on this device (2.8.2): the leader page forgets its remembered link and this ends that
  * one link, so the device's slot is free. The leader's other devices stay signed in.
  */

@@ -36,6 +36,7 @@ var POST_ACTIONS = [
   'removeSignup',
   'signOutEverywhere',
   'signOutDevice',
+  'deviceLink',
   'cancelPost',
   'cancelDate',
   'waiting',
@@ -158,6 +159,9 @@ function dispatch_(action, data) {
     },
     signOutDevice: function () {
       return apiSignOutDevice_(data);
+    },
+    deviceLink: function () {
+      return apiDeviceLink_(data);
     },
     cancelPost: function () {
       return apiCancelPost_(data);
