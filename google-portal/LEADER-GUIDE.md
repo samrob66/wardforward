@@ -248,6 +248,14 @@ Requests are removed 30 days after they are Done or Declined.
   and to their coordinators. The email for a new Moving request goes to those leaders and
   coordinators, not to the whole bishopric.
 
+**Answers to questions you added** (2.9.1). The Executive Secretary may add questions to a
+request form (for example the Christmas coordinators' own questions on the giving form). Each
+answer to such a question is kept in a column of its own at the end of the request sheet,
+named after the question, or **Form: <question>** when that name is already taken. Hover over
+the header to see which question it holds. You may rename the column; answers keep coming to it
+while its note stays. These columns are as private as the rest of the row: never shown on a page
+or in an email, never copied by **Make opportunity**, and removed with the row.
+
 **Turning a request into an opportunity** (for example, the Relief Society president with a
 *Lend a hand* request). The request itself never leaves its sheet; only a blank draft is made.
 1. Read the request in its sheet (your **Requests** folder in Drive).

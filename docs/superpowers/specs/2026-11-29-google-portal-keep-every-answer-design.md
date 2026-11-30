@@ -30,17 +30,33 @@ to a portal form by hand is silently lost. That's wrong for every request kind, 
   in a notice email; notices stay as today (no details).
 - **Month rotation:** a new month's sheet starts with the standard columns; extra columns are
   added again as answers arrive. (Optional if simple: carry the previous month's extra headers
-  over so the columns line up.)
+  over so the columns line up.) Built: the rotation already carried every old header and the
+  open rows; 2.9.1 also carries each added column's note (which question it holds) and plain-text
+  format, so the columns line up and answers keep their column.
 - **Same privacy and clean-up** as the rest of the row: the same readers, the 30-day purge after
   closing, Make opportunity copies nothing from extra columns (decision 19 stands, meals keep
   decision 28's own fields).
 
 ## 3. Renaming a request kind
 
-- A form's title comes from the Categories **Name** (Set up re-applies it, `refreshRequestForm_`),
-  so the way to rename the giving form is to change the `christmas-giving` row's **Name** to
-  "Holiday Giving & Service" (Id unchanged). The SETUP-GUIDE says so, and says a hand-edited form
-  title is overwritten by Set up.
+Replaced during the build (coordinator's scope addition, plan task 2; Sam had already renamed
+forms by hand, removing the ward name, and wants the giving form called "Christmas Giving &
+Service"):
+
+- **A form's title and description belong to the ward.** Set up no longer changes a form that
+  exists, not even its title or description (`refreshRequestForm_` is gone). They are set only
+  when the portal makes the form; after that the ward edits them in Google Forms, like the
+  header picture.
+- **New forms are titled with the Categories Name only**, with no " — <ward name>" suffix.
+- **To rename a kind,** rename the form in Google Forms and change its Categories **Name** to
+  the same words (Id unchanged). The Name is what the portal shows: the leader page's Forms tab,
+  the notice emails, the **Kind** of new request rows, Set up's list of links and the next
+  month's sheet name. The **Requests – …** folder keeps the name it was made with (the portal
+  finds it by id, so renaming it by hand in Drive is safe); this month's sheet keeps its name
+  until the 1st, and older rows keep the old Kind. The SETUP-GUIDE says so.
+- Anything that used to reach older forms through the refresh (newer description wording, a
+  change of readers, Settings **contact_email**) now needs a hand edit of the description; the
+  guide's older upgrade boxes say so.
 
 ## 4. Docs
 

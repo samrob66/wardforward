@@ -45,6 +45,11 @@ own even from one email, so one device holds one of the 5; Sign out on this devi
 Christmas" card on the hub in season, Settings `christmas_card_from` / `christmas_card_to`;
 spec `docs/superpowers/specs/2026-11-29-google-portal-hub-card-christmas-design.md`, decision
 31): `docs/superpowers/plans/2026-11-29-google-portal-2.9-hub-card-christmas.md`.
+2.9.1 plan (every answer on a request form is kept, a question the ward adds by hand in a column
+of its own; Set up no longer changes a form's title or description, and new forms are titled
+with the Categories Name only; spec
+`docs/superpowers/specs/2026-11-29-google-portal-keep-every-answer-design.md`, decision 32):
+`docs/superpowers/plans/2026-11-29-google-portal-2.9.1-keep-every-answer.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -120,5 +125,9 @@ spec `docs/superpowers/specs/2026-11-29-google-portal-hub-card-christmas-design.
   its inline script, by the visitor's own date; every link in it passes `isSafeHubLink_` /
   `isQrSafeShortLink_` before it goes into an `onclick`.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
-  text neutralized, dates kept as text). Every email goes through `sendOrQueue_()` in
+  text neutralized, dates kept as text).
+- Every answer on a request form is kept (2.9.1): a question the ward added by hand gets a
+  column of its own at the end of the request sheet, found again by its header note
+  (`Form question: <title>`), never one of the portal's own columns. Set up never changes a form
+  that exists, not even its title or description. Every email goes through `sendOrQueue_()` in
   `06-mail.js` (one recipient, footer, daily reserve).

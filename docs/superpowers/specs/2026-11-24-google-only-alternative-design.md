@@ -1030,6 +1030,37 @@ help soon", quota reserve and health email.
     false alarm. GP_VERSION phase-2.9 adds the two Settings rows (written as plain text, so
     Sheets never turns 12-01 into a date) with their field notes.
 
+32. **Every answer on a request form is kept; form titles belong to the ward** (Sam,
+    2026-11-29, in 2.9.1: the Christmas coordinators' own form has fields he doesn't want to
+    lose, and "I just renamed many of the forms because I didn't know Setup resets a form's
+    title"). The full design is `2026-11-29-google-portal-keep-every-answer-design.md`.
+    `gpOnRequestSubmit` used to keep only answers whose question title the portal reads
+    (`REQ_MAP`, the meals map) and drop the rest. Now an answer to any other question (added
+    by hand or with Google Forms' **Import questions**) goes into the request sheet in a column
+    named after the title (one line, at most 100 characters), added at the end the first time;
+    when that name is a request or meals column, a column read as a date, time or box, a
+    column already in the sheet (a hand column included, any case) or starts like a formula, it
+    is `Form: <title>`, then `Form: <title> 2`, 3… (still at most 100). The header's note starts
+    `Form question: <title>` (plus `(question N with this title)` for a second question with the
+    same title, counted in form order), and answers find their column by that note, so the same
+    question always lands in the same column, even after a leader renames the header; the
+    monthly rotation carries the headers, notes and plain-text format. The portal's own
+    questions (the first of each title) still fill their columns exactly as before. Values are
+    text (checkboxes joined with ", ", grids as `Row: answers; …`, a file upload as Drive links),
+    clipped at 1,000 characters, written through `sanitizeCell` like every request value; empty
+    titles and empty answers are skipped. The row is written before the response is deleted, as
+    before. Same readers and 30-day purge; notices unchanged; Make opportunity copies nothing
+    from an added column (decision 19; meals keep decision 28's own columns, which an added
+    question can never take). **Titles:** Set up no longer changes a form that exists, not even
+    its title or description (`refreshRequestForm_` is gone); they are set once when the portal
+    makes the form, and new forms are titled with the Categories **Name** only (no
+    " — <ward name>"). To rename a kind, rename the form in Google Forms and change its
+    Categories Name to match (the Name is what the Forms tab, notices, the sheet's Kind and the
+    next month's sheet show; the folder keeps its first name, found by id). A ward that wants
+    newer description wording, or whose readers or contact change, edits the description by hand.
+    `ensureTab_` now widens a sheet past its last column and writes headers as plain text. No
+    sheet change: GP_VERSION stays phase-2.9.
+
 ## 13. Settled with Sam, and open questions
 
 Settled (2026-11-24, from Draft 1's questions and review):

@@ -37,6 +37,30 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.9**, 2.9.1 keeps every answer on a request form, also answers to
+> questions you add to a form yourself, and Set up no longer changes a form's title or
+> description (they are yours to edit in Google Forms, like the header picture). Do this once,
+> signed in to the shared account in a private window. Nothing in the sheets changes, and the
+> sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.) From then on an answer to a question the portal doesn't
+>    read lands in a column of its own at the end of the request sheet (section 10, *Your own
+>    questions on a request form*).
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**. (Check health says *The web app is an
+>    older version* until you do.)
+> 3. Nothing else is needed: no Set up, no Make hub files. Running Set up stays safe: it never
+>    touches a form's title, description, questions or picture.
+> 4. Your forms keep the titles they have now (forms made before 2.9.1 were titled
+>    *<Name> — <ward name>* unless you changed them). New forms get the Categories **Name** only.
+>    To rename one, rename it in Google Forms **and** change its Categories **Name** to match
+>    (section 10, *Renaming a request form*).
+> 5. Optional: bring the Christmas coordinators' own questions into the portal's giving form and
+>    rename it (section 10, *Moving a separate form's questions into a portal form*).
+> 6. Send the leaders the new LEADER-GUIDE (*Answers to questions you added*).
+>
+> Coming from before 2.9: do the 2.9 box (below) first; its steps 1–2 cover steps 1–2 here.
+
 > **If you already run 2.8.2** (or any earlier 2.x), 2.9 restyles the hub's Service
 > Opportunities part in the hub page's own card style and adds an **Offer to give at Christmas**
 > card beside it in the Christmas season. Do this once, signed in to the shared account in a
@@ -271,9 +295,11 @@ How a volunteer is known (no Google account needed):
 >    **Version** to **New version**, click **Deploy** (skip if you haven't deployed yet).
 > 3. Run **Service Portal > Set up**. It sets the **moving** row's **Notify** to
 >    `Owners, Coordinators` (only if that cell was blank), so Moving emails keep going to the
->    Elders Quorum and Relief Society leaders and the coordinators, not the whole bishopric. It
->    also updates the request forms' wording (*Only the bishopric, the Elders Quorum and Relief
->    Society leaders and the people they name see this request.*).
+>    Elders Quorum and Relief Society leaders and the coordinators, not the whole bishopric.
+>    Since 2.9.1 Set up no longer changes a form's wording: if you want the new sentence on the
+>    Moving form, type it into that form's description in Google Forms yourself (*Only the
+>    bishopric, the Elders Quorum and Relief Society leaders and the people they name see this
+>    request.*).
 > 4. Run **Service Portal > Sync sharing**. The whole bishopric now gets the Moving folder.
 >
 > If your ward is also before 1.1 or still on phase 1, do the box below or section 11 first;
@@ -295,8 +321,11 @@ How a volunteer is known (no Google account needed):
 >    missing (this is also section 3, step 7). It adds three Categories columns: **Notify** (the
 >    **other** row gets `Bishop`), **On Help page** (not used since 2.7; left blank) and **On
 >    Serve page** (unticked). It adds a new row, **Christmas giving offers**, and makes its
->    form, folder and sheet. It also updates the wording of request forms it made before
->    (*Updated the wording of: …*), and ends by listing the giving form's link.
+>    form, folder and sheet, and ends by listing the giving form's link. Since 2.9.1 it no
+>    longer updates the wording of forms it made before: if you want the new sentence, type it
+>    into the Christmas help and Other help forms' descriptions in Google Forms yourself
+>    (*Only the bishopric and the Christmas gift coordinators see this request.* on Christmas
+>    help, *Only the bishopric and the people they name see this request.* on Other help).
 > 5. In the **Categories** tab, type the Christmas gift coordinators' emails in
 >    **Coordinators** on both the **christmas** and **christmas-giving** rows, and decide whether
 >    to tick **On Serve page** on the christmas-giving row (section 3, step 6).
@@ -730,9 +759,9 @@ pages. The hub belongs to the ward; its owner adds the files.
    - Run **Make hub files** and give the hub owner the new page files; the script's own pages
      (`…/exec?page=…`) show the look at once.
 9. **Header pictures and themes, by hand, after Set up.** Once Set up has made a form, nothing
-   the script does ever changes it again but its title and description: no new copy, no theme
-   change, no deleting its questions (a new form would get a new address, breaking the links
-   and QR codes leaders have shared, and need new triggers). So add each form's header picture
+   the script does ever changes it again (since 2.9.1 not even its title or description): no
+   new copy, no theme change, no deleting its questions (a new form would get a new address,
+   breaking the links and QR codes leaders have shared, and need new triggers). So add each form's header picture
    by hand, once, after Set up makes the form; it stays. For each form in Drive > **Service
    Portal** (Moving help, Christmas help, Other help, Christmas giving offers, Meals for New
    Moms & Dads, Meals for Members in Hardship, and any you added):
@@ -1045,6 +1074,78 @@ carries over everything still open or recently closed, and permanently deletes t
 so old requests leave version history too. Opportunities, sign-ups and the Volunteers record are
 never rotated or deleted. Private details go only to approved volunteers (and leaders), only by
 email and My sign-ups, and only until the date is over. Remember the Gemini rule above.
+
+**Your own questions on a request form (2.9.1).** You may add questions to any request form in
+Google Forms, by hand or with **Import questions** (the icon in the toolbar beside the form, in
+the editor) to copy them from another form. Every answer is kept:
+- An answer to a question the portal doesn't read goes into the request sheet, in a column
+  named after the question (at most 100 characters), added at the end of the sheet the first
+  time someone answers it. When that name is already one of the portal's columns (e.g.
+  **Status** or **Address**) or a column you added by hand, the column is called
+  **Form: <question>** instead (then **Form: <question> 2**, …); so is a question whose title
+  starts with `=`, `+`, `-`, `@` or `'`. Hover over the column's header: its note names the
+  question. Answers keep going to that column even if you rename it, as long as the note stays;
+  the next month's sheet keeps the column and its note.
+- Answers are kept as text: ticked boxes joined with commas, a grid as *Row: answer; …*, at most
+  1,000 characters each. They have the same readers as the rest of the row, never appear on a
+  page or in an email, are never copied by **Make opportunity**, and go with their row 30 days
+  after it is **Done** or **Declined**.
+- Don't add a **File upload** question. Google keeps the files in the form owner's Drive, outside
+  the private Requests folder; the 30-day clean-up never removes them, the readers may not be able
+  to open them (the sheet only gets links), and everyone filling in the form must sign in to Google.
+- **Keep the questions the portal reads**, with their titles exactly as they are, their choices
+  and their length limits (the portal keeps at most the characters it allows, e.g. 80 for Name,
+  100 for Phone or email, 300 for the offer, 200 for Note). You may move them or change their help
+  text. A renamed one is kept as an added question, and the portal's own column stays empty.
+  - Every kind: **Name**, **Phone or email**, **Note**.
+  - Moving help: also **Moving in or out** and **Date** (the moving date a draft opportunity uses).
+  - Christmas help: also **For**.
+  - Christmas giving (`christmas-giving`): also **What would you like to give?** (the **Offer**
+    column).
+  - Meals for New Moms & Dads and Meals for Members in Hardship: every question the portal put
+    on the form (the meal draft is built from them; keep the choices of *Who should the sisters
+    coordinate with?* and *Drop-off*).
+- Don't give an added question one of those titles (a second **Date** or **Note**, say): the
+  first question with that title on the form fills the portal's column, and the other goes into
+  **Form: <title>**. On any form, a question titled **Date**, **For** or **Moving in or out**
+  fills the portal's **Moving date**, **For** or **Moving** column.
+
+**Renaming a request form.** Since 2.9.1 Set up never changes a form's title or description:
+they are yours, like its header picture. A new form gets the Categories **Name** as its title.
+To rename one:
+1. Open the form in Google Forms (signed in to the shared account) and change the title at the
+   top. Its link and every QR code stay the same.
+2. In **Categories**, change that row's **Name** to the same words. Never change its **Id**.
+   The Name is what the portal shows: the leader page's **Forms** tab, the new-request emails
+   (*New … request*), the **Kind** of new rows, Set up's list of form links, and the name of
+   next month's request sheet.
+3. Optional: rename its **Requests – …** folder in Drive to match. The portal finds the folder
+   by its id, so this is safe. This month's sheet keeps its name until the 1st, and rows already
+   in it keep the old **Kind**.
+
+The form's description stays as you leave it too. If you change who reads a kind (its **Owning
+organizations**, **Confidential** or **Coordinators**) or Settings **contact_email**, change the
+sentence about who sees the request, or the *Contact:* line, in the form's description yourself.
+
+**Moving a separate form's questions into a portal form** (e.g. the Christmas coordinators'
+own giving form). The portal's form keeps its link, triggers and private folder; the other form
+is retired.
+1. Signed in to the shared account, open the portal's giving form in Google Forms (Drive >
+   **Service Portal**; the leader page's **Forms** tab lists it as **Christmas giving offers**).
+2. Click **Import questions**, choose the coordinators' form, tick the questions you want and
+   click **Import questions**. Skip the ones the portal's form already asks (**Name**, **Phone or
+   email**, **What would you like to give?**, **Note**); keep the portal's own.
+3. Change the form's title to the new name, e.g. **Christmas Giving & Service**. Change the
+   description if you like, but keep who sees it and the independence notice at the end.
+4. In **Categories**, change the **christmas-giving** row's **Name** to the same words. Its Id
+   stays `christmas-giving`.
+5. Test it: send the form to yourself from the **Forms** tab, answer every question, and check
+   the row in **Requests – Christmas giving offers**: the portal's columns as before, and one
+   column per imported question at the end. Set the test row's **Status** to **Done** (it goes
+   in 30 days).
+6. Retire the separate form: if it has any answers, copy them into the request sheet by hand,
+   then in that form turn off **Responses > Accepting responses** (or move it to the Trash).
+   Don't share its link again.
 
 **Handing off to the next Executive Secretary.** Everything lives on the shared account, so
 nothing moves. Hand over the account (password and 2-step recovery), update Leaders and run
