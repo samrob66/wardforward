@@ -980,6 +980,20 @@ help soon", quota reserve and health email.
     Every storage access is in try/catch; blocked storage, or a frame that keeps nothing (the
     script's own `/exec` page may be one), keeps the 2.8.1 behaviour (`#k` stays in the
     address bar). No sheet change, GP_VERSION unchanged, the sign-in project unchanged.
+    **Every device gets its own link (option b1, review round 1).** One emailed link opened on
+    a phone and a laptop would otherwise be the same token on both, so signing out (or signing
+    in again) on one would sign out the other. New leader action **`deviceLink {k}`**: after
+    the usual link checks, under the lock, it issues a fresh leader token for the same leader
+    (`issueLeaderToken_`, the 5-cap applies), leaving `k` live, at most
+    `LIMITS.deviceLinksPerLeaderPerDay` (20) a day per leader. Before keeping a token from an
+    emailed `#k`, the page stores it, ends the device's previous link, then swaps it for its
+    own and keeps that; if `deviceLink` fails it keeps the emailed one. A `signin` token is
+    already the device's own; with storage blocked `deviceLink` is never called. The emailed
+    token stays live so another device can open the same email; it holds a slot but is the
+    oldest, so the cap ends it first. The main tabs show **Signed in as** the leader, and a dead
+    new link that falls back to the remembered one says *That link no longer works. You are
+    signed in on this device as …*. The stored link can be read by any page on the hub's
+    origin: keep it for the hub only, with no third-party scripts (SETUP-GUIDE section 6).
 
 ## 13. Settled with Sam, and open questions
 

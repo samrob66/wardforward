@@ -92,8 +92,9 @@ covers that with a "Use a different account" link (§4).
   signed in on up to 5 devices (emailed links and Google sign-ins alike); a 6th ends the oldest;
   Sign out everywhere ends them all. See decision 30's 2.8.1 note in
   `2026-11-24-google-only-alternative-design.md`.
-- **2.8.2 (later the same day):** the leader page remembers its link on each device, so one
-  device holds one of the 5; the ••• menu gets Sign out on this device (`signOutDevice`). See
+- **2.8.2 (later the same day):** the leader page remembers its link on each device, and each
+  device gets a link of its own even from one emailed link (`deviceLink`), so one device holds
+  one of the 5; the ••• menu gets Sign out on this device (`signOutDevice`). See
   decision 30's 2.8.2 note.
 
 ## 6. Not changing

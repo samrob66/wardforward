@@ -39,8 +39,9 @@ How a volunteer is known (no Google account needed):
 
 > **If you already run 2.8.1** (up to 5 devices), 2.8.2 makes the leader page remember the
 > leader on each device: a bare visit to `leader.html` opens their page, the link leaves the
-> address bar, each device takes one of the 5 slots, and the ••• menu gets **Sign out on this
-> device** (for a shared computer). Do this once, signed in to the shared account in a private
+> address bar, each device takes one of the 5 slots with a sign-in of its own (even one emailed
+> link opened on two devices), the main tabs say **Signed in as** the leader, and the ••• menu
+> gets **Sign out on this device** (for a shared computer). Do this once, signed in to the shared account in a private
 > window. Nothing in the sheets changes, every leader link keeps working, and the sign-in
 > project (`dist/signin/`) is unchanged:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
@@ -49,7 +50,9 @@ How a volunteer is known (no Google account needed):
 >    **Version** to **New version**, click **Deploy**.
 > 3. Run **Make hub files** and give the hub owner the new `leader.html` (section 6, steps
 >    1–3). Remembering works best there; the script's own page (`…/exec?page=leader`) may not
->    remember anyone.
+>    remember anyone. The remembered sign-in can be read by any page on the hub's web address,
+>    so keep the hub's GitHub account for the hub only (or give the hub its own domain) and add
+>    no third-party scripts (analytics, widgets) to any page there (section 6).
 > 4. Run section 12's **Remembered**, **One device, one slot** and **Sign out on this device**
 >    tests, then send the leaders the new LEADER-GUIDE (*This device remembers you*, *On a
 >    shared computer*).
@@ -622,6 +625,12 @@ pages. The hub belongs to the ward; its owner adds the files.
    2. opens `index.html`, clicks the **pencil** (Edit), pastes the part of `hub-sections.html`
       between `BEGIN` and `END` where the comment at its top says (above the ward's own
       sections), and clicks **Commit changes**.
+
+   **Keep the hub's web address for the hub only.** From 2.8.2 the leader page remembers each
+   leader's sign-in in the browser, and any page on the same web address can read it. On
+   GitHub Pages every repository of one account shares the address `<account>.github.io`, so
+   keep that GitHub account for the hub only (or give the hub its own domain), and add no
+   third-party scripts (analytics, chat or other widgets) to any page there.
 4. Make one short link on **app.zippa.run** (as for the hub's other links):
    `<prefix>Serve` → `<hub_url>serve.html`
    (Riverbend: `zippa.run/rb1Serve` → `https://example.github.io/rb1links/serve.html`).
@@ -1143,23 +1152,28 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   there: the same.
 - [ ] **One device, one slot** (2.8.2). Optional, for whoever maintains the portal. In the
   System Sheet's **Tokens** tab, count the rows with **Kind** `leader` and your address in
-  **Subject** (fewer than 5). Ask for a new emailed link (type your email under **Email me a
+  **Subject** (3 or fewer). Ask for a new emailed link (type your email under **Email me a
   leader link** in a private window): the count goes up by one. Open that email's link on the
-  phone (already remembered): your page opens, and the count is back to what it was (the
-  phone's old sign-in was replaced, not added to).
+  phone (already remembered): your page opens, and the count is still just one more than at
+  the start, not two (the phone swapped its old sign-in for a new one of its own; the extra
+  row is the email's link, which another device could still open). Then open the same email's
+  link on the computer: the count goes up by one (the computer gets a sign-in of its own).
 - [ ] **Sign out on this device** (2.8.2). On the computer tap **•••** > **Sign out on this
   device**: *You are signed out on this device.* above **Sign in with Google** and **Email me
   a leader link**. Reload `leader.html`: the same sign-in screen (it forgot you). On the phone
-  tap **New**: the form opens (the phone is still signed in). Sign in on the computer again.
+  tap **New**: the form opens (the phone is still signed in, even though both opened the same
+  email). Sign in on the computer again. Opportunities says **Signed in as** your name under
+  its title.
 - [ ] **Sign out everywhere.** On the phone tap **•••** > **Sign out everywhere** (and OK). On
   the computer tap **New** again: a box says the link expired and offers **Sign in with
   Google**. Reload `leader.html` on the computer: the sign-in screen, with no error (it forgot
   the old link). Sign in there again; the computer opens Opportunities.
 - [ ] **The script's own page** (2.8.2). Open `<web_app_url>?page=leader` (the address ending
-  in `/exec`) and sign in or open your emailed link there. Close the tab and open
-  `<web_app_url>?page=leader` again. Write down whether it opened your page or showed the
-  sign-in screen: Google's frame may not let the page remember you; both are fine, the hub's
-  `leader.html` is the one leaders use.
+  in `/exec`) and sign in or open your emailed link there. Read the address bar: write down
+  whether `#k=…` left it (it should, once the page remembers you; if it stays, the page could
+  not remember you there). Close the tab and open `<web_app_url>?page=leader` again. Write down
+  whether it opened your page or showed the sign-in screen: Google's frame may not let the page
+  remember you; both are fine, the hub's `leader.html` is the one leaders use.
 
 **Updating the sign-in project later** (only when a release says `dist/signin/` changed): paste
 the new `dist/signin/Code.gs` over its `Code.gs`, Save, then **Deploy > Manage deployments >

@@ -18,23 +18,30 @@ act as you on the leader page.
 **This device remembers you** (2.8.2). Once you are in, the leader page remembers you on that
 device and browser: next time, just open the leader page from the hub (bookmark it, or add it
 to your phone's home screen) and you are in, with no link and no sign-in. Your link no longer
-shows in the address bar. If your browser blocks this (some private windows do), the page keeps
+shows in the address bar. The top of Opportunities says **Signed in as** your name, so on a
+shared device you can see whose page it is. If your browser blocks this (some private windows do), the page keeps
 your link in the address bar instead, as before; bookmark the page while it is open.
 Remembering works best on the leader page on the ward's hub; the script's own page (an address
 ending in `/exec?page=leader`) may not remember you.
 
-**Up to 5 devices** (2.8.1). You stay signed in on up to 5 devices (a phone, a computer, a
-tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
-sign you out on the others. Each device takes one of the 5: signing in again, or opening a new
-emailed link, on a device that already remembers you replaces that device's sign-in instead of
-taking another. A new emailed link takes one from the moment it is sent, until a device opens
-it. A 6th signs you out on the one made longest ago; a page still open there then says the link
-expired, so sign in there again. **Sign out everywhere** (below) signs
-you out on all of them.
+**Up to 5 devices** (2.8.1, 2.8.2). You stay signed in on up to 5 devices (a phone, a computer,
+a tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
+sign you out on the others. Each device is signed in on its own, even when you open the same
+emailed link on two of them: each gets a sign-in of its own, so signing out on one leaves the
+other signed in. Signing in again, or opening a new emailed link, on a device that already
+remembers you replaces that device's sign-in instead of taking another. The emailed link itself
+also takes one of the 5 (so you can still open it on another device) until 90 days pass or it
+is the oldest when a 6th comes. A 6th signs you out on the one made longest ago; a page still
+open there then says the link expired, so sign in there again. **Sign out everywhere** (below)
+signs you out on all of them.
 
 **On a shared computer** (a ward clerk's office, a library), tap **•••** at the top of
 Opportunities, then **Sign out on this device** when you are done. That device forgets you and
-its sign-in ends; your phone and other devices stay signed in. If the page can't reach the
+its sign-in ends; your phone and other devices stay signed in (even if you opened the same
+emailed link on them). Before you start on a shared computer, check the **Signed in as** line
+at the top: if it isn't you, sign that person out on this device first. If you open an old link
+that no longer works on a device that remembers someone, the page says *That link no longer
+works. You are signed in on this device as …*. If the page can't reach the
 portal at that moment, it still forgets you and says so; then use **Sign out everywhere** when
 you can if others use that computer.
 
