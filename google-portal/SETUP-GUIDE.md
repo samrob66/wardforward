@@ -37,6 +37,32 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.8.2** (or any earlier 2.x), 2.9 restyles the hub's Service
+> Opportunities part in the hub page's own card style and adds an **Offer to give at Christmas**
+> card beside it in the Christmas season. Do this once, signed in to the shared account in a
+> private window. Nothing you typed changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Open the Service Sheet. The first job or page visit adds two Settings rows,
+>    **christmas_card_from** (`11-15`) and **christmas_card_to** (`12-25`) (or run **Service
+>    Portal > Set up** to add them now). They are the first and last day, as month-day, that
+>    the hub shows the Christmas card. Change them if you like (the last day may be in January,
+>    e.g. `01-06`), or empty both for no Christmas card on the hub.
+> 4. Run **Make hub files**. Its message says whether `hub-sections.html` has the Christmas
+>    card and its dates (it has one when the **christmas-giving** row has a form and is not
+>    Archived; **On Serve page** does not matter for the hub).
+> 5. Give the hub owner the new `hub-sections.html`. They replace the old Service Portal part
+>    of `index.html`, everything from `BEGIN` to `END`, with the new one (section 6, step 3).
+>    No page file changed.
+> 6. Check: on a computer, the hub's home page shows SERVICE OPPORTUNITIES over two cards in
+>    season (*Ways to serve in …* and the red *Offer to give at Christmas*), as wide as Ward
+>    Links and Interviews together, and one centred card out of season; on a phone the cards
+>    stack. **Show QR Code** on the Christmas card opens the giving form's code.
+> 7. **Check health**: no line about the Christmas dates. After Make hub files there is an
+>    **OK Hub Christmas card** line.
+
 > **If you already run 2.8.1** (up to 5 devices), 2.8.2 makes the leader page remember the
 > leader on each device: a bare visit to `leader.html` opens their page, the link leaves the
 > address bar, each device takes one of the 5 slots with a sign-in of its own (even one emailed
@@ -398,6 +424,8 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | signin_url | Optional: leave blank. Only for Google sign-in (section 12): the **sign-in project's** Web app URL, ending in `/exec` | (blank) |
    | preview_image_url | Optional picture for link previews | (blank) |
    | serve_short_link | Leave blank for now (step 6) | |
+   | christmas_card_from | First day the hub shows the *Offer to give at Christmas* card, as month-day (section 6, step 7). Empty both Christmas dates for no card | `11-15` (the default) |
+   | christmas_card_to | Last day the hub shows it, month-day, inclusive; it may be in January | `12-25` (the default) |
    | reminder_hour | Hour reminders go out the day before (0–23) | `18` |
    | default_cancel_cutoff_hours | Hours before a role when a cancel makes you "short" | `24` |
    | email_reserve | Emails kept back each day for reminders and leader notices | `30` |
@@ -450,9 +478,10 @@ private window, use a separate Chrome profile signed in only to the shared accou
      - **Ticked**: the Service Opportunities page shows a small *🎁 Offer to give at Christmas*
        card at the top, linking to the form. Once the hub has the current `serve.html` (from
        **Make hub files**, section 6), it appears (or goes) within a minute; no Set up needed.
-     - **Unticked** (the default): it is on no public page; leaders share its link or QR code
-       from the Forms tab (section 6, step 7).
-     On Serve page means nothing on any other row.
+     - **Unticked** (the default): it is not on the Service Opportunities page; leaders share
+       its link or QR code from the Forms tab (section 6, step 7).
+     On Serve page means nothing on any other row. The hub's home page has its own *Offer to
+     give at Christmas* card in the Christmas season (section 6, step 7), whatever this box says.
    - **Christmas gift coordinators.** If a couple outside the bishopric is called to match
      Christmas requests with givers, type both their emails in **Coordinators** on **both** the
      **christmas** and the **christmas-giving** rows, for example
@@ -628,7 +657,9 @@ pages. The hub belongs to the ward; its owner adds the files.
       `hub-sections.html`), and clicks **Commit changes**; they sit next to `index.html`;
    2. opens `index.html`, clicks the **pencil** (Edit), pastes the part of `hub-sections.html`
       between `BEGIN` and `END` where the comment at its top says (above the ward's own
-      sections), and clicks **Commit changes**.
+      sections; in place of an older Service Portal part, from its `BEGIN` to its `END`), and
+      clicks **Commit changes**. The part uses the hub page's own card style (from 2.9), so it
+      looks like the hub's other links; it changes nothing else on the page.
 
    **Keep the hub's web address for the hub only.** From 2.8.2 the leader page remembers each
    leader's sign-in in the browser, and any page on the same web address can read it. On
@@ -642,7 +673,8 @@ pages. The hub belongs to the ward; its owner adds the files.
    owner the new `hub-sections.html` part.
 6. QR codes: nothing to make or upload. The Service Opportunities card has a **Show QR Code**
    button that opens the hub's own QR pop-up with its short link, like the hub's other cards.
-   It shows the button only once the short link is in Settings (step 5). If the hub has no QR
+   It shows the button only once the short link is in Settings (step 5). The Christmas card
+   (step 7) has its own button with the giving form's link. If the hub has no QR
    pop-up, the hub owner leaves the button out (the comment at the top of `hub-sections.html`
    says how). Request forms have their own QR codes on the leader page's **Forms** tab, drawn
    in the page (nothing is sent to an outside QR service).
@@ -652,8 +684,24 @@ pages. The hub belongs to the ward; its owner adds the files.
    Opportunities page shows an *Offer to give at Christmas* card; the card links straight to
    the form itself. Optional: make a `<prefix>Give` short link on **app.zippa.run** pointing at
    the link the Forms tab copies (Riverbend: `zippa.run/rb1Give`); nothing goes into Settings
-   for it. Share it only in a ward email with addresses in **Bcc**, or in the bulletin. Don't
-   put it on the hub.
+   for it. Share it only in a ward email with addresses in **Bcc**, or in the bulletin.
+
+   **On the hub, in the Christmas season (2.9).** When the **christmas-giving** row has a form
+   and is not Archived, `hub-sections.html` also holds an *Offer to give at Christmas* card
+   (warm red and green, with a small holly sprig) beside *Ways to serve*: side by side on a
+   computer, stacked on a phone. It links straight to the giving form (the short `forms.gle`
+   link, as the Forms tab copies) and has its own **Show QR Code**. It shows only from Settings
+   **christmas_card_from** to **christmas_card_to** (month-day, both days included, by each
+   visitor's own date; e.g. `12-01` to `01-06` runs past New Year), and the rest of the year
+   the hub shows the one *Ways to serve* card. Empty both dates for no Christmas card at all.
+   A date the script can't read (e.g. `13-40`) is replaced by its default (`11-15` or
+   `12-25`) and Check health says so. **On Serve page** decides only the card on the Service
+   Opportunities page, not this one.
+   - The form's link and the two dates are written into `hub-sections.html`. **After the
+     giving form is remade** (a new form means a new link) **or the dates change, run Make
+     hub files again** and give the hub owner the new part. Check health reminds you: its
+     **Hub Christmas card** line says PROBLEM until you do.
+   - Without the hub's page script (very rare) the card simply stays hidden.
 
 8. **The ward's look.** The portal's pages can wear the same background, colour and font as the
    hub, and new request forms can copy the look of the ward's branded Google Form. Each of these
@@ -734,6 +782,8 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | Web app does not answer | Step 4: Execute as **Me**, access **Anyone**; web_app_url must be the **Web app URL** from the Deploy box, ending in `/exec` — not a form link (docs.google.com/forms/…). |
 | The web app is an older version | The script was saved but the web app still runs an earlier version: **Deploy > Manage deployments**, select it, click the **pencil**, **Version: New version**, **Deploy**. (The nightly health email says this too.) |
 | Hub serve.html not reachable | The hub owner hasn't uploaded the pages yet, or hub_url is wrong (it must be the folder that holds `index.html`). Or use the no-hub way in step 6. |
+| Settings christmas_card_from / christmas_card_to … is not a month-day, or … is empty but … is not | Type both as month-day, e.g. `11-15` and `12-25` (or `12-01` and `01-06`), or empty both for no Christmas card. Then run **Make hub files** and give the hub owner the new `hub-sections.html` (section 6, step 7). Until then the default is used. |
+| Hub Christmas card: … changed after Make hub files made hub-sections.html | The giving form was remade, the Christmas dates changed, or the christmas-giving row was archived since the hub part was made. Run **Make hub files** and give the hub owner the new `hub-sections.html` part (section 6, steps 1–3). The OK line says the hub part is current; there is no line before the first Make hub files of 2.9. |
 | Triggers | Run **Install triggers** (signed in as the shared account). |
 | Triggers belong to … (this account) | Always OK: it names the account whose triggers are listed and each one's kind (CLOCK for the timed jobs, FORMS for the request forms). Google only lists the triggers of the account running Check health, so a trigger someone made while signed in as themselves never shows here and looks missing: run **Install triggers** in a window signed in only to the shared account. |
 | gpTenMinute / gpHourly / gpDaily last ran … more than … minutes ago, or has not run | That job has stopped (every 10 minutes, every hour, once a night). Open **Extensions > Apps Script > Executions** and look at its recent runs and errors. Then run **Install triggers** again in a window signed in only to the shared account. Right after installing, *has not run yet* is normal. |
@@ -952,6 +1002,10 @@ Do this before the ward starts using the portal.
       lands in the **Requests – Christmas giving offers** sheet with **Offer** filled; only the
       Christmas gift coordinators get the email (or the bishopric, if no coordinators are typed
       yet).
+- [ ] Run **Make hub files**. Its message ends *hub-sections.html has the Christmas card (Offer
+      to give at Christmas): it shows from 11-15 to 12-25* (or your dates). Then **Check
+      health** has *OK Hub Christmas card*. (How the card looks is checked on the hub itself,
+      after the hub owner pastes the new part.)
 - [ ] Each request appears in its folder's sheet (Drive > Service Portal > Requests – …). Open
       the form itself (Drive > Service Portal > the form > **Responses** tab): it shows **0**.
       If a form says it is not accepting responses, open it and click **Publish**.

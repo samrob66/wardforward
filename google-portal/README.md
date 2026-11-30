@@ -41,6 +41,10 @@ older ones, a 6th ends the oldest, Sign out everywhere ends all; decision 30's 2
 own even from one email, so one device holds one of the 5; Sign out on this device; decision
 30's 2.8.2 note):
 `docs/superpowers/plans/2026-11-29-google-portal-2.8.2-remember-device.md`.
+2.9 plan (the hub section in the hub page's own card style, and an "Offer to give at
+Christmas" card on the hub in season, Settings `christmas_card_from` / `christmas_card_to`;
+spec `docs/superpowers/specs/2026-11-29-google-portal-hub-card-christmas-design.md`, decision
+31): `docs/superpowers/plans/2026-11-29-google-portal-2.9-hub-card-christmas.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -54,7 +58,7 @@ own even from one email, so one device holds one of the 5; Sign out on this devi
 | `apps-script/appsscript.json` | The manifest (V8, Drive v3 advanced service, web app as the owner for anyone) |
 | `pages/*.html`, `gp.css`, `gp.js` | The serve, post, confirm (confirm / withdraw / cancel links), leader and me (My sign-ups) pages and their shared look and code |
 | `pages/qr.js` | The vendored QR encoder (MIT, an ES5 port of uqr) for the leader page's Forms tab; the build inlines it into `leader.html` only (`<!-- GP:JS+QR -->`) |
-| `pages/hub-sections.html` | The Service Opportunities section the ward pastes into its hub page |
+| `pages/hub-sections.html` | The Service Opportunities section the ward pastes into its hub page (2.9: the hub's own card style, plus the in-season Christmas giving card) |
 | `signin-script/NN-*.js`, `signin-script/appsscript.json` | The **sign-in project** (2.8): a second, separate Apps Script project, deployed *User accessing* / *Anyone with Google account*, whose only scope is `userinfo.email`. It shows *Signed in as …* and hands the leader page a signed pass after `#`. It uses no Sheet, Drive, Gmail, Forms, cache or lock and writes nothing |
 | `build.mjs` | Builds `dist/` from the sources |
 | `dist/Code.gs`, `dist/appsscript.json` | **Generated and committed.** What gets pasted into the Apps Script editor. Never edit by hand |
@@ -110,6 +114,11 @@ own even from one email, so one device holds one of the 5; Sign out on this devi
   **Signed in as** the leader. Any page on the hub's origin can read the stored link: keep that
   origin for the hub only, with no third-party scripts. Blocked storage keeps the 2.8.1 behaviour (`#k`
   stays). A link goes only after `#` or in a POST body, never in a query string or a log.
+- The hub section (`pages/hub-sections.html`, 2.9) wears the hub page's own classes; every
+  style rule of its own starts with `.gp-svc` (a test fails on any other selector), so pasting
+  it never restyles the rest of the hub. Its Christmas card is written hidden and shown only by
+  its inline script, by the visitor's own date; every link in it passes `isSafeHubLink_` /
+  `isQrSafeShortLink_` before it goes into an `onclick`.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
   text neutralized, dates kept as text). Every email goes through `sendOrQueue_()` in
   `06-mail.js` (one recipient, footer, daily reserve).

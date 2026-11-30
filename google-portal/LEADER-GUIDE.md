@@ -318,8 +318,9 @@ On the leader page (2.6):
 
 **Matching Christmas offers (for the Christmas gift coordinators).** Families offer gifts on the
 Christmas giving form, from a link a leader sends from the **Forms** tab (or puts in the
-bulletin as a QR code) or, if the ward turned it on, from the
-*Offer to give at Christmas* card on the Service Opportunities page. Only you and the bishopric
+bulletin as a QR code), from the *Offer to give at Christmas* card on the hub's home page
+during the Christmas season or, if the ward turned it on, from the same card on the Service
+Opportunities page. Only you and the bishopric
 see the offers. Each offer is a row in your **Requests – Christmas giving offers** folder, and
 each family's request is a row in **Requests – Christmas help**. An offer can be as general as
 "I want to give to another family this Christmas"; contact them when you have a family to

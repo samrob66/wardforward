@@ -1001,6 +1001,35 @@ help soon", quota reserve and health email.
     signed in on this device as …*. The stored link can be read by any page on the hub's
     origin: keep it for the hub only, with no third-party scripts (SETUP-GUIDE section 6).
 
+31. **The hub card in the hub's style, and a Christmas giving card** (Sam, 2026-11-29, in 2.9:
+    "A, and the sprout is fine"; Christmas card: "Yes"). The full design is
+    `2026-11-29-google-portal-hub-card-christmas-design.md`. `pages/hub-sections.html` (what
+    **Make hub files** writes for the hub owner to paste between the BEGIN and END markers)
+    drops the Hymnal rows for the hub page's own card markup (`.columns` / `.column` /
+    `.column-heading` / `.card` / `.main-link` / `.qr-btn` / `.tiny-url`): one SERVICE
+    OPPORTUNITIES heading over one centred **Ways to serve in <ward>** card with an outline
+    hand-holding-a-heart icon, its short link and Show QR Code. The heading and its gold rule are
+    as wide as one of the hub's columns (460px), and in season as wide as both (so it lines up
+    with Ward Links and Interviews below; the mockup's wider heading is fixed). The snippet's own
+    rules all start with `.gp-svc`, so nothing else on the hub page changes. When the
+    `christmas-giving` row has a form and is not Archived, the snippet also holds a hidden
+    **Offer to give at Christmas** card (cream-to-blush card, deep red title, evergreen
+    "Christmas season" line, red gift with a green ribbon, a holly sprig on its top edge; no
+    Santa, no crosses) linking to the giving form (the short forms.gle link when Google gives
+    one, as on the Forms tab) with its own Show QR Code. A small inline script shows it beside
+    Ways to serve (stacked on a phone) only between Settings **christmas_card_from** and
+    **christmas_card_to** (new; month-day, inclusive, defaults 11-15 and 12-25, by each
+    visitor's own date; to before from runs past New Year). Without script the card stays
+    hidden. Both dates empty: no card markup at all. A bad or lone empty date uses its default
+    and Check health says so. The row's **On Serve page** box still decides only the Service
+    Opportunities page's card (decision 17); the hub card ignores it. **Stale link check:**
+    Make hub files keeps the card's form id and dates (or "none") in Script Properties
+    (`HUB_XMAS`), and Check health says PROBLEM when they no longer match (a remade giving form,
+    new dates, an archived row), so the hub owner gets a fresh `hub-sections.html`. The form id
+    is compared rather than the link, so a short link Google words differently never raises a
+    false alarm. GP_VERSION phase-2.9 adds the two Settings rows (written as plain text, so
+    Sheets never turns 12-01 into a date) with their field notes.
+
 ## 13. Settled with Sam, and open questions
 
 Settled (2026-11-24, from Draft 1's questions and review):
