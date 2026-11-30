@@ -964,6 +964,23 @@ help soon", quota reserve and health email.
     work again. My sign-ups links still keep one per address. No
     sheet change: same Tokens rows, GP_VERSION unchanged.
 
+    **2.8.2: the leader page remembers this device** (Sam, 2026-11-29: "Yes, remember it", to
+    whether the leader page should remember the sign-in on each device so that "5 devices"
+    really means devices). `leader.html` keeps a working leader link in `localStorage` under
+    one key per web app (`gp_leader_k_` + a short hash of the web app address), from an emailed
+    `#k` link once `whoami` says it works or from a `signin` answer; once kept, `#k` leaves the
+    address bar, and a bare visit uses the kept link (tried at most once per page load). A new
+    link on a device that kept a different one replaces it and ends the old one
+    (`signOutDevice`), only after the new one is confirmed working; a dead new link leaves the
+    kept one alone. A dead kept link is forgotten and the normal no-link screen shows, never an
+    error page or a loop. New leader action **`signOutDevice {k}`** ends exactly that link,
+    under the lock, after the usual link checks (relink otherwise); the ••• menu's **Sign out
+    on this device** calls it and forgets the link even when the portal can't be reached.
+    **Sign out everywhere** keeps its server behaviour and also forgets this device's link.
+    Every storage access is in try/catch; blocked storage, or a frame that keeps nothing (the
+    script's own `/exec` page may be one), keeps the 2.8.1 behaviour (`#k` stays in the
+    address bar). No sheet change, GP_VERSION unchanged, the sign-in project unchanged.
+
 ## 13. Settled with Sam, and open questions
 
 Settled (2026-11-24, from Draft 1's questions and review):

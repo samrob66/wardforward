@@ -37,6 +37,25 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.8.1** (up to 5 devices), 2.8.2 makes the leader page remember the
+> leader on each device: a bare visit to `leader.html` opens their page, the link leaves the
+> address bar, each device takes one of the 5 slots, and the ••• menu gets **Sign out on this
+> device** (for a shared computer). Do this once, signed in to the shared account in a private
+> window. Nothing in the sheets changes, every leader link keeps working, and the sign-in
+> project (`dist/signin/`) is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.) It adds the **Sign out on this device** action.
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Make hub files** and give the hub owner the new `leader.html` (section 6, steps
+>    1–3). Remembering works best there; the script's own page (`…/exec?page=leader`) may not
+>    remember anyone.
+> 4. Run section 12's **Remembered**, **One device, one slot** and **Sign out on this device**
+>    tests, then send the leaders the new LEADER-GUIDE (*This device remembers you*, *On a
+>    shared computer*).
+> Coming from 2.8: this box covers 2.8.1 too (the steps are the same); also run section 12's
+> **Up to 5 devices** test.
+
 > **If you already run 2.8** (Google sign-in), 2.8.1 keeps a leader signed in on up to 5
 > devices instead of one. Do this once, signed in to the shared account in a private window.
 > Nothing in the sheets changes, every leader link keeps working, and the sign-in project
@@ -1037,7 +1056,8 @@ public pages keep using the old one until step 4.
 With this, a leader opens the leader page, clicks **Sign in with Google**, and lands on their
 own leader page: no emailed link needed. The emailed link stays as the backup (section 7), and
 **Send leader links** and **Sign out everywhere** work as before. A leader stays signed in on
-up to 5 devices at once (2.8.1), however each one got in. The leader's Google address
+up to 5 devices at once (2.8.1), however each one got in, and the leader page remembers them on
+each device (2.8.2): one device, one slot. The leader's Google address
 must be the one on the Leaders tab.
 
 It uses a **second, small Apps Script project, the sign-in project**. It is separate from the
@@ -1099,7 +1119,8 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   on the Leaders tab), open `leader.html` with no link. You see **Sign in with Google** above
   *Email me a leader link*. Click it: Google's two screens the first time, then *Signed in as
   <you>.* Click **Open my leader page**: your leader page opens, and the address ends in
-  `#k=…` (never `#pass=…`).
+  `leader.html` with nothing after it (2.8.2: the page remembers you instead). It never shows
+  `#pass=…`. (A private window that blocks storage shows `#k=…` instead; that is fine.)
 - [ ] **Used once.** On the sign-in page, right-click **Open my leader page** and copy the link
   address, then click the button. Paste the copied address into a new tab: *This sign-in was
   already used. Please sign in with Google again.*
@@ -1116,9 +1137,29 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   open your leader page there. Then on the computer tap **New**: the form opens as usual (the
   computer is still signed in). A leader stays signed in on up to 5 devices; a 6th sign-in or
   new emailed link signs out the one made longest ago.
+- [ ] **Remembered** (2.8.2). On the phone, close the leader page's tab, then open
+  `leader.html` again from the hub (no link, no sign-in): your Opportunities open at once and
+  the address has nothing after `leader.html`. Add it to the home screen and open it from
+  there: the same.
+- [ ] **One device, one slot** (2.8.2). Optional, for whoever maintains the portal. In the
+  System Sheet's **Tokens** tab, count the rows with **Kind** `leader` and your address in
+  **Subject** (fewer than 5). Ask for a new emailed link (type your email under **Email me a
+  leader link** in a private window): the count goes up by one. Open that email's link on the
+  phone (already remembered): your page opens, and the count is back to what it was (the
+  phone's old sign-in was replaced, not added to).
+- [ ] **Sign out on this device** (2.8.2). On the computer tap **•••** > **Sign out on this
+  device**: *You are signed out on this device.* above **Sign in with Google** and **Email me
+  a leader link**. Reload `leader.html`: the same sign-in screen (it forgot you). On the phone
+  tap **New**: the form opens (the phone is still signed in). Sign in on the computer again.
 - [ ] **Sign out everywhere.** On the phone tap **•••** > **Sign out everywhere** (and OK). On
   the computer tap **New** again: a box says the link expired and offers **Sign in with
-  Google**. Sign in there again; the computer opens Opportunities.
+  Google**. Reload `leader.html` on the computer: the sign-in screen, with no error (it forgot
+  the old link). Sign in there again; the computer opens Opportunities.
+- [ ] **The script's own page** (2.8.2). Open `<web_app_url>?page=leader` (the address ending
+  in `/exec`) and sign in or open your emailed link there. Close the tab and open
+  `<web_app_url>?page=leader` again. Write down whether it opened your page or showed the
+  sign-in screen: Google's frame may not let the page remember you; both are fine, the hub's
+  `leader.html` is the one leaders use.
 
 **Updating the sign-in project later** (only when a release says `dist/signin/` changed): paste
 the new `dist/signin/Code.gs` over its `Code.gs`, Save, then **Deploy > Manage deployments >

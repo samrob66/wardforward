@@ -15,18 +15,36 @@ emailed to you. If you don't have one (or it expired after 90 days), open the le
 your email and click **Email me a leader link**. Keep the link to yourself: whoever has it can
 act as you on the leader page.
 
+**This device remembers you** (2.8.2). Once you are in, the leader page remembers you on that
+device and browser: next time, just open the leader page from the hub (bookmark it, or add it
+to your phone's home screen) and you are in, with no link and no sign-in. Your link no longer
+shows in the address bar. If your browser blocks this (some private windows do), the page keeps
+your link in the address bar instead, as before; bookmark the page while it is open.
+Remembering works best on the leader page on the ward's hub; the script's own page (an address
+ending in `/exec?page=leader`) may not remember you.
+
 **Up to 5 devices** (2.8.1). You stay signed in on up to 5 devices (a phone, a computer, a
 tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
-sign you out on the others. Each sign-in and each new emailed link counts as one, from the moment
-it is made. A 6th signs you out on the one made longest ago; a page still open there then says
-the link expired, so sign in there again. **Sign out everywhere** (below) signs you out on all of them.
+sign you out on the others. Each device takes one of the 5: signing in again, or opening a new
+emailed link, on a device that already remembers you replaces that device's sign-in instead of
+taking another. A new emailed link takes one from the moment it is sent, until a device opens
+it. A 6th signs you out on the one made longest ago; a page still open there then says the link
+expired, so sign in there again. **Sign out everywhere** (below) signs
+you out on all of them.
+
+**On a shared computer** (a ward clerk's office, a library), tap **•••** at the top of
+Opportunities, then **Sign out on this device** when you are done. That device forgets you and
+its sign-in ends; your phone and other devices stay signed in. If the page can't reach the
+portal at that moment, it still forgets you and says so; then use **Sign out everywhere** when
+you can if others use that computer.
 
 **Finding your way** (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
 open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
 **Short soon** (ward council and bishopric), **Volunteers** and **Forms** (the request forms
 you send, 2.7). When people are waiting, a
 banner at the top of Opportunities says how many; tap it to go to Waiting. The **•••** at the
-top right holds what isn't used every day: on the main tabs, **Sign out everywhere**; on a post,
+top right holds what isn't used every day: on the main tabs, **Sign out on this device** and
+**Sign out everywhere**; on a post,
 **Edit**, **Copy the link**, **Copy this post**, **Close** and **Cancel this opportunity**.
 
 **Create an opportunity.** Tap **New**. The form fills the screen, in four parts: **What**,
@@ -167,11 +185,13 @@ from it.
 
 **Sign out everywhere.** If your link may have been forwarded, tap **•••** at the top of
 Opportunities, then **Sign out everywhere**.
-You are signed out on every device (every link you had stops working) and a new link is emailed
-to you. Open the newest link on every device you use (phone, computer), or **Sign in with
+You are signed out on every device (every link you had stops working, and this device forgets
+you) and a new link is emailed to you. Open the newest link on every device you use (phone, computer), or **Sign in with
 Google** again on each. If a page is still open with an old link, it shows *This leader link
 has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
-open a form. Nothing you type there can be saved: copy it, then open the newest link.
+open a form. Nothing you type there can be saved: copy it, then open the newest link. A device
+that remembered you forgets the old link by itself; next time it shows **Sign in with Google**
+and **Email me a leader link**.
 
 **The buttons on a person's line** are, in order: **Approve** and **Decline** (someone waiting
 for approval, if you may decide for them), **Remove**, and on the last line of each date

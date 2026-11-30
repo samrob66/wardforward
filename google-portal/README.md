@@ -37,6 +37,9 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
 2.8.1 plan (a leader stays signed in on up to 5 devices: a new leader link no longer ends the
 older ones, a 6th ends the oldest, Sign out everywhere ends all; decision 30's 2.8.1 note):
 `docs/superpowers/plans/2026-11-29-google-portal-2.8.1-five-devices.md`.
+2.8.2 plan (the leader page remembers its link on each device, so one device holds one of the
+5; Sign out on this device; decision 30's 2.8.2 note):
+`docs/superpowers/plans/2026-11-29-google-portal-2.8.2-remember-device.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -92,6 +95,12 @@ older ones, a 6th ends the oldest, Sign out everywhere ends all; decision 30's 2
   or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`). Every leader
   link, emailed or from a sign-in, follows one rule (2.8.1): up to `LIMITS.leaderTokensPerLeader`
   (5) stay live per leader, a 6th ends the oldest, Sign out everywhere ends them all.
+  `leader.html` remembers its link (2.8.2) in `localStorage` under `gp_leader_k_` + a short
+  hash of the web app address (one key per portal), every access in try/catch; once kept, `#k`
+  leaves the address bar. A new link on a device that kept another ends the old one
+  (`signOutDevice`, after the new one works), and **Sign out on this device** ends exactly that
+  link (`signOutDevice {k}`, under the lock). Blocked storage keeps the 2.8.1 behaviour (`#k`
+  stays). A link goes only after `#` or in a POST body, never in a query string or a log.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
   text neutralized, dates kept as text). Every email goes through `sendOrQueue_()` in
   `06-mail.js` (one recipient, footer, daily reserve).
