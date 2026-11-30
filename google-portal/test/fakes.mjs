@@ -323,8 +323,14 @@ export class FakeSheet {
   getMaxRows() {
     return Math.max(this.maxRows, this.data.length);
   }
+  /** A new Google sheet has 26 columns; insertColumnsAfter adds more (2.9.1: recorded). */
   getMaxColumns() {
-    return 26;
+    return Math.max(this.maxColumns || 26, ...this.data.map((row) => row.length));
+  }
+  insertColumnsAfter(after, n) {
+    this.columnInserts = (this.columnInserts || []).concat([[after, n]]);
+    this.maxColumns = this.getMaxColumns() + n;
+    return this;
   }
   getRange(r, c, nr, nc) {
     return new FakeRange(this, r, c, nr, nc);
@@ -489,6 +495,22 @@ class FakeItem {
     this.includesYear = b;
     return this;
   }
+  // 2.9.1: grid questions (rows) a ward adds by hand in Google Forms.
+  setRows(rows) {
+    this.rows = rows.slice();
+    return this;
+  }
+  getRows() {
+    return (this.rows || []).slice();
+  }
+  asGridItem() {
+    if (this.type !== 'GRID') throw new Error('Item is not a grid item');
+    return this;
+  }
+  asCheckboxGridItem() {
+    if (this.type !== 'CHECKBOX_GRID') throw new Error('Item is not a checkbox grid item');
+    return this;
+  }
   // 2.6: sections and branching (PageBreakItem, choice navigation) and prefilled links.
   createChoice(value, navigation) {
     return { value, navigation: navigation || null };
@@ -642,6 +664,16 @@ export class FakeForm {
     this.items.push(i);
     return i;
   }
+  /**
+   * 2.9.1: a question of any type a ward adds by hand in Google Forms (e.g. 'GRID',
+   * 'CHECKBOX_GRID', 'FILE_UPLOAD', 'SECTION_HEADER'; FormApp itself can't make a file upload).
+   */
+  addItemOfType(type, title = '') {
+    const i = new FakeItem(this, type);
+    i.title = title;
+    this.items.push(i);
+    return i;
+  }
   createResponse() {
     return new FakeFormResponse(this);
   }
@@ -708,6 +740,20 @@ export function formSubmitEvent(form, answers, responseId = 'resp-1') {
     getItem: () => ({ getTitle: () => title }),
     getResponse: () => answer,
   }));
+  return {
+    source: form,
+    response: { getId: () => responseId, getItemResponses: () => itemResponses },
+  };
+}
+
+/**
+ * 2.9.1: a form-submit event built from the form's own items, as Google sends it: pairs =
+ * [[item, answer], ...] in the order answered (unanswered questions are simply left out).
+ * Answers are what ItemResponse.getResponse() returns: a string, a string[] (checkboxes, file
+ * upload ids, a multiple choice grid's row answers) or a string[][] (a checkbox grid).
+ */
+export function respondTo(form, pairs, responseId = 'resp-1') {
+  const itemResponses = pairs.map(([item, answer]) => ({ getItem: () => item, getResponse: () => answer }));
   return {
     source: form,
     response: { getId: () => responseId, getItemResponses: () => itemResponses },

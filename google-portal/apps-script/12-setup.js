@@ -98,13 +98,12 @@ function gpMenuSetUp() {
   ensureSystemSheet_(s, folder);
   props_().setProperty('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
-  var refreshed = [];
   var problems = [];
-  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), refreshed, problems);
+  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
   var lines = ['Set up is done.'];
   if (migrated) lines.push('Volunteers from before phase 2 marked Approved: ' + migrated + '.');
+  // 2.9.1: a form that exists is never changed (its title and description are the ward's).
   lines.push(made.length ? 'New request forms: ' + made.join(', ') + '.' : 'Request forms: already made.');
-  if (refreshed.length) lines.push('Updated the wording of: ' + refreshed.join(', ') + '.');
   var formLines = formLinkLines_();
   if (formLines.length) lines.push(formLines.join('\n'));
   if (problems.length) lines.push('Problems: ' + problems.join(' '));

@@ -142,7 +142,7 @@ describe('task 2: two plain meals forms (2.7)', () => {
   it('New Moms & Dads: the congratulations opening, the baby questions, no branching or prefill, the P.S.', () => {
     const gp = mealsWard();
     const f = mealForm(gp, BABY);
-    expect(f.title).toBe('Meals for New Moms & Dads — Riverbend 1st Ward (example)');
+    expect(f.title).toBe('Meals for New Moms & Dads'); // 2.9.1: the Categories Name only
     expect(f.description).toMatch(/^Congratulations on your new baby!/);
     expect(f.description).toContain('at least 3 days after baby arrives');
     expect(f.description).toContain('Best guesses are fine');
@@ -171,7 +171,7 @@ describe('task 2: two plain meals forms (2.7)', () => {
   it("Members in Hardship: the sorry opening, you and an optional second adult, nothing about a baby, no P.S.", () => {
     const gp = mealsWard();
     const f = mealForm(gp, HARDSHIP);
-    expect(f.title).toBe('Meals for Members in Hardship — Riverbend 1st Ward (example)');
+    expect(f.title).toBe('Meals for Members in Hardship');
     expect(f.description).toMatch(/^We're so sorry you're going through a hard time\. Fill this in and the Relief Society will be in touch\.\n/);
     expect(f.description).not.toMatch(/baby|Congratulations/i);
     expect(f.confirmation).toBe('Thank you. A meal coordinator will contact you soon.');
@@ -185,17 +185,17 @@ describe('task 2: two plain meals forms (2.7)', () => {
     expect(f.items.find((i) => i.title === "Second adult's name").required).toBe(false);
   });
 
-  it('Set up again refreshes the wording and never makes a second meals form', () => {
+  it('Set up again keeps the wording the ward typed (2.9.1) and never makes a second meals form', () => {
     const gp = mealsWard();
     const f = mealForm(gp, BABY);
     const h = mealForm(gp, HARDSHIP);
-    f.setDescription('old words');
-    h.setDescription('old words');
+    f.setDescription('our words');
+    h.setDescription('our words');
     const before = gp.fakes.forms.size;
     gp.gpMenuSetUp();
     expect(gp.fakes.forms.size).toBe(before);
-    expect(f.description).toMatch(/^Congratulations on your new baby!/);
-    expect(h.description).toMatch(/^We're so sorry/);
+    expect(f.description).toBe('our words');
+    expect(h.description).toBe('our words');
   });
 });
 
@@ -273,11 +273,16 @@ describe('task 3: the meals request sheets (each kind only its own columns)', ()
     expect(gp.table_(mealSheet(gp, HARDSHIP)).headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]);
   });
 
-  it('a stray baby answer sent to the hardship form never adds baby columns to its sheet', () => {
+  it('a stray baby answer sent to the hardship form never adds baby columns to its sheet; it is kept apart (2.9.1)', () => {
     const gp = mealsWard();
     gp.gpOnRequestSubmit(formSubmitEvent(mealForm(gp, HARDSHIP), { ...HARDSHIP_ANSWERS, "Mom's name": 'Stray', 'What are the meals for?': 'A new baby' }));
-    expect(gp.table_(mealSheet(gp, HARDSHIP)).headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS]);
-    expect(mealRows(gp, HARDSHIP)[0].Name).toBe('Carla Example');
+    // Decision 32 keeps every answer, each in a column of its own; never the baby columns themselves.
+    expect(gp.table_(mealSheet(gp, HARDSHIP)).headers).toEqual([...gp.REQUEST_HEADERS, ...gp.MEAL_HARDSHIP_HEADERS, "Form: Mom's name", 'What are the meals for?']);
+    const row = mealRows(gp, HARDSHIP)[0];
+    expect(row.Name).toBe('Carla Example');
+    expect(row).not.toHaveProperty("Mom's name");
+    expect(row).not.toHaveProperty('Meals for');
+    expect([row["Form: Mom's name"], row['What are the meals for?']]).toEqual(['Stray', 'A new baby']);
   });
 
   it('readers are unchanged (bishopric, Relief Society leaders, coordinators); notices go to the coordinators', () => {

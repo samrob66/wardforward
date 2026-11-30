@@ -225,6 +225,13 @@ function systemTab_(name) {
 
 // ---------- layout ----------
 
+/** Widens a sheet to at least n columns (2.9.1); a range past its last column can't be written. */
+function ensureColumns_(sh, n) {
+  if (typeof sh.getMaxColumns !== 'function' || typeof sh.insertColumnsAfter !== 'function') return;
+  var max = sh.getMaxColumns();
+  if (n > max) sh.insertColumnsAfter(max, n - max);
+}
+
 /** Creates the tab if missing and appends any missing header at the end (never reorders). */
 function ensureTab_(ss, name, headers) {
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
@@ -239,7 +246,11 @@ function ensureTab_(ss, name, headers) {
     return have.indexOf(h) < 0;
   });
   if (missing.length) {
-    sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]);
+    // 2.9.1: a header past the sheet's last column (a new sheet has 26) widens it first, and a
+    // header is plain text, so one that looks like a date or number (a form question's title)
+    // reads back exactly as written.
+    ensureColumns_(sh, have.length + missing.length);
+    sh.getRange(1, have.length + 1, 1, missing.length).setNumberFormat('@').setValues([missing]);
     sh.getRange(1, 1, 1, have.length + missing.length).setFontWeight('bold');
   }
   if (sh.getFrozenRows() !== 1) sh.setFrozenRows(1);

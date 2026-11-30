@@ -145,7 +145,7 @@ describe('buildRequestForms_', () => {
   it('asks only the minimal questions and says who sees the answers', () => {
     const { gp } = setupForms();
     const [moving, christmas, other] = filesOf(gp).map((f) => gp.fakes.forms.get(f['Form id']));
-    expect(moving.title).toBe('Moving help — Riverbend 1st Ward (example)');
+    expect(moving.title).toBe('Moving help'); // 2.9.1: the Categories Name only, no ward name
     expect(moving.collectEmail).toBe(false);
     expect(moving.items.map((i) => i.title)).toEqual(['Name', 'Phone or email', 'Moving in or out', 'Date', 'Note']);
     expect(christmas.items.map((i) => i.title)).toEqual(['Name', 'Phone or email', 'For', 'Note']);
@@ -164,13 +164,13 @@ describe('buildRequestForms_', () => {
   });
 });
 
-describe('Set up refreshes request forms', () => {
-  it('run twice on forms with the old wording: new descriptions and titles, no form duplicated', () => {
+describe('Set up leaves existing request forms alone (2.9.1, decision 32)', () => {
+  it('run twice on forms with older or hand-edited wording: titles and descriptions kept, no form duplicated', () => {
     const gp = loadPortal({ seed: true });
     gp.fakes.props.delete('SYSTEM_ID');
     gp.gpMenuSetUp();
     const forms = () => filesOf(gp).map((f) => gp.fakes.forms.get(f['Form id']));
-    // As the phase 1 code left them.
+    // As the phase 1 code left them, or as the ward edited them in Google Forms.
     const old = ['Only the bishop and the people he names see this request.', 'Nothing is emailed back to you; a leader will contact you.'].join('\n');
     forms()[1].setDescription(old);
     forms()[2].setDescription(old);
@@ -180,11 +180,11 @@ describe('Set up refreshes request forms', () => {
     expect(gp.fakes.forms.size).toBe(6);
     expect(filesOf(gp)).toHaveLength(6);
     const [moving, christmas, other] = forms();
-    expect(christmas.description).toContain('Only the bishopric and the Christmas gift coordinators see this request.');
-    expect(other.description).toContain('Only the bishopric and the people they name see this request.');
-    for (const f of [christmas, other]) expect(f.description).not.toContain('he names');
+    expect(christmas.description).toBe(old);
+    expect(other.description).toBe(old);
+    expect(moving.title).toBe('Moving help — Old Ward Name');
     expect(moving.description).toContain('Only the bishopric, the Elders Quorum and Relief Society leaders and the people they name see this request.');
-    expect(moving.title).toBe('Moving help — Riverbend 1st Ward (example)');
+    expect(gp.fakes.alerts.at(-1)).not.toContain('Updated the wording');
   });
 });
 
@@ -485,7 +485,7 @@ describe('Christmas giving offers (decision 16)', () => {
   it('the giving form gets its four questions, its own wording, and its title', () => {
     const gp = wardWithCouple();
     const form = gp.fakes.forms.get(fileFor(gp, 'christmas-giving')['Form id']);
-    expect(form.title).toBe('Christmas giving offers — Riverbend 1st Ward (example)');
+    expect(form.title).toBe('Christmas giving offers'); // 2.9.1: the Categories Name only
     expect(form.items.map((i) => [i.title, i.type, i.required])).toEqual([
       ['Name', 'TEXT', true],
       ['Phone or email', 'TEXT', true],

@@ -1244,6 +1244,13 @@ function systemTab_(name) {
 
 // ---------- layout ----------
 
+/** Widens a sheet to at least n columns (2.9.1); a range past its last column can't be written. */
+function ensureColumns_(sh, n) {
+  if (typeof sh.getMaxColumns !== 'function' || typeof sh.insertColumnsAfter !== 'function') return;
+  var max = sh.getMaxColumns();
+  if (n > max) sh.insertColumnsAfter(max, n - max);
+}
+
 /** Creates the tab if missing and appends any missing header at the end (never reorders). */
 function ensureTab_(ss, name, headers) {
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
@@ -1258,7 +1265,11 @@ function ensureTab_(ss, name, headers) {
     return have.indexOf(h) < 0;
   });
   if (missing.length) {
-    sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]);
+    // 2.9.1: a header past the sheet's last column (a new sheet has 26) widens it first, and a
+    // header is plain text, so one that looks like a date or number (a form question's title)
+    // reads back exactly as written.
+    ensureColumns_(sh, have.length + missing.length);
+    sh.getRange(1, have.length + 1, 1, missing.length).setNumberFormat('@').setValues([missing]);
     sh.getRange(1, 1, 1, have.length + missing.length).setFontWeight('bold');
   }
   if (sh.getFrozenRows() !== 1) sh.setFrozenRows(1);
@@ -6019,8 +6030,9 @@ function renderHubSections_(s, giving) {
 
 /**
  * Requests: one Google Form per request category, a private folder per category shared only
- * with its readers, and a month sheet in that folder. A form-submit trigger copies each answer
- * into the sheet, deletes it from the form and sends notices that say nothing about the
+ * with its readers, and a month sheet in that folder. A form-submit trigger copies every answer
+ * into the sheet (2.9.1: questions the ward added by hand into columns of their own), only then
+ * deletes it from the form, and sends notices that say nothing about the
  * request. The daily job stamps Closed on, removes rows 30 days after closing and, on the 1st,
  * moves to a new month sheet and permanently deletes the old file (version history included).
  */
@@ -6288,16 +6300,248 @@ function requestFormConfirmation_(c) {
 
 /**
  * The request tab of a request sheet, with any header this version needs added at the end (a
- * sheet made before a header existed, e.g. Offer, keeps working).
+ * sheet made before a header existed, e.g. Offer, keeps working). extras (2.9.1, decision 32):
+ * the answers to questions the portal doesn't know ({title, nth, text}, from extraAnswers_);
+ * each is put into row under its own column (extraColumns_), added at the end the first time.
  */
-function requestTable_(ss, row, categoryId) {
+function requestTable_(ss, row, categoryId, extras) {
   var t = tabOf_(ss, REQUEST_TAB);
+  var added = extras && extras.length ? extraColumns_(t, row, extras) : [];
   var missing = Object.keys(row || {}).filter(function (k) {
     return t.headers.indexOf(k) < 0;
   });
   if (!missing.length) return t;
   ensureTab_(ss, REQUEST_TAB, uniq_(t.headers.filter(String).concat(requestHeadersFor_(categoryId)).concat(Object.keys(row))));
+  if (added.length) markExtraColumns_(ss.getSheetByName(REQUEST_TAB), added);
   return tabOf_(ss, REQUEST_TAB);
+}
+
+// ---------- every answer is kept (2.9.1, decision 32) ----------
+
+/** The most kept of an answer the portal doesn't know, and of its column's name. */
+var EXTRA_VALUE_MAX = 1000;
+var EXTRA_NAME_MAX = 100;
+var EXTRA_NAME_PREFIX = 'Form: ';
+/**
+ * The first line of an added column's header note names its form question: it is how an answer
+ * finds its column again (the header may be clipped, numbered or renamed by a leader), and it is
+ * carried to the next month's sheet.
+ */
+var EXTRA_NOTE_KEY = 'Form question: ';
+
+/** A question title as one line of text ('' for a section header, an image or an untitled question). */
+function extraTitle_(title) {
+  return String(title == null ? '' : title)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extraNoteKey_(title, nth) {
+  return EXTRA_NOTE_KEY + title + (nth > 1 ? ' (question ' + nth + ' with this title)' : '');
+}
+
+function extraNote_(title, nth) {
+  return [
+    extraNoteKey_(title, nth),
+    'An answer to a question added to this form by hand, kept as text (up to ' + EXTRA_VALUE_MAX + ' characters).',
+    'Never shown publicly, never emailed and never copied by Make opportunity; removed with its row 30 days after it closes.',
+    'You may rename this column: answers keep coming here while this note stays.',
+  ].join('\n');
+}
+
+/** Whether a request sheet column name is the portal's (any request or meals column, or one read as a date, time or box). */
+function isReservedRequestColumn_(name) {
+  var low = String(name).toLowerCase();
+  var lists = [REQUEST_HEADERS, MEAL_REQUEST_HEADERS, MEAL_BABY_HEADERS, MEAL_HARDSHIP_HEADERS, CHECKBOX_COLS, DATE_COLS, TIME_COLS, LOCAL_DT_COLS, MONTH_COLS];
+  return lists.some(function (list) {
+    return list.some(function (h) {
+      return h.toLowerCase() === low;
+    });
+  });
+}
+
+/** clip, never cutting a character in two, without spaces at the ends. */
+function clipName_(s, n) {
+  var out = clip(s, n);
+  if (/[\uD800-\uDBFF]$/.test(out)) out = out.slice(0, -1);
+  return out.trim();
+}
+
+/**
+ * A new column's name for a question title: the title (at most 100 characters), or, when that
+ * is the portal's own column, already used (any case) or could be read as a formula, "Form:
+ * <title>", then "Form: <title> 2", 3… (all at most 100 characters). taken: lower-cased names in use.
+ */
+function extraColumnName_(title, taken) {
+  var base = clipName_(title, EXTRA_NAME_MAX);
+  if (base && !isReservedRequestColumn_(base) && !/^[=+\-@']/.test(base) && !taken[base.toLowerCase()]) return base;
+  for (var n = 1; ; n++) {
+    var suffix = n > 1 ? ' ' + n : '';
+    var name = EXTRA_NAME_PREFIX + clipName_(title, EXTRA_NAME_MAX - EXTRA_NAME_PREFIX.length - suffix.length) + suffix;
+    if (!taken[name.toLowerCase()]) return name;
+  }
+}
+
+/**
+ * An answer as text: lists (checkboxes) joined with ", ", a grid as "<row>: <answers>; …", a file
+ * upload as links to its files. Nothing is interpreted. item may lack getType (then by shape).
+ */
+function answerText_(item, v) {
+  var type = '';
+  try {
+    type = String(item.getType());
+  } catch (e) {
+    type = '';
+  }
+  var s = function (x) {
+    return String(x == null ? '' : x).trim();
+  };
+  if (!Array.isArray(v)) return s(v);
+  if (type === 'FILE_UPLOAD') {
+    return v
+      .map(s)
+      .filter(String)
+      .map(function (id) {
+        return 'https://drive.google.com/open?id=' + encodeURIComponent(id);
+      })
+      .join(', ');
+  }
+  var grid = type === 'GRID' || type === 'CHECKBOX_GRID' || v.some(Array.isArray);
+  if (!grid) return v.map(s).filter(String).join(', ');
+  var rows = [];
+  try {
+    if (type === 'GRID') rows = item.asGridItem().getRows();
+    if (type === 'CHECKBOX_GRID') rows = item.asCheckboxGridItem().getRows();
+  } catch (e) {
+    rows = [];
+  }
+  return v
+    .map(function (cell, i) {
+      var text = (Array.isArray(cell) ? cell : [cell]).map(s).filter(String).join(', ');
+      return text ? (rows[i] ? s(rows[i]) + ': ' : '') + text : '';
+    })
+    .filter(String)
+    .join('; ');
+}
+
+/**
+ * For each answer in list ({item, title}), which question with that title it is (1, 2…): its place
+ * among the form's questions with the same title, so a second "Comments" keeps its column even
+ * when the first is left blank. Without the form's questions, the order answered.
+ */
+function questionOrdinals_(form, list) {
+  try {
+    var order = form.getItems().map(function (it) {
+      return { id: String(it.getId()), title: extraTitle_(it.getTitle()) };
+    });
+    return list.map(function (x) {
+      var id = String(x.item.getId());
+      var n = 0;
+      for (var i = 0; i < order.length; i++) {
+        if (order[i].title !== x.title) continue;
+        n++;
+        if (order[i].id === id) return n;
+      }
+      throw new Error('question not on the form');
+    });
+  } catch (e) {
+    var seen = {};
+    return list.map(function (x) {
+      seen[x.title] = (seen[x.title] || 0) + 1;
+      return seen[x.title];
+    });
+  }
+}
+
+/** Whether question title (exactly as on the form) is one the portal files into its own column for this kind. */
+function knownRequestTitle_(categoryId, title) {
+  var known = REQ_MAP.some(function (m) {
+    return m[0] === title;
+  });
+  if (known || !isMealRequestKind_(categoryId)) return known;
+  var cols = requestHeadersFor_(categoryId);
+  return MEAL_MAP.some(function (m) {
+    return m[0] === title && cols.indexOf(m[1]) >= 0;
+  });
+}
+
+/**
+ * Splits a response's answers (list of {raw, title, nth, item, v}) for a kind: known ({title:
+ * text}, the portal's own questions, first of each title) and extras ([{title, nth, text}],
+ * everything else with a title and an answer, text clipped at 1,000 characters).
+ */
+function splitAnswers_(categoryId, list) {
+  var known = {};
+  var extras = [];
+  list.forEach(function (x) {
+    if (x.nth === 1 && knownRequestTitle_(categoryId, x.raw) && !(x.raw in known)) {
+      known[x.raw] = Array.isArray(x.v) ? x.v.join(', ') : String(x.v == null ? '' : x.v);
+      return;
+    }
+    if (!x.title) return;
+    var text = clip(answerText_(x.item, x.v), EXTRA_VALUE_MAX).trim();
+    if (text) extras.push({ title: x.title, nth: x.nth, text: text });
+  });
+  return { known: known, extras: extras };
+}
+
+/**
+ * Puts each extra answer into row under its column: the column whose header note names that
+ * question, else a new name (extraColumnName_). Returns the new columns [{header, note}] for
+ * requestTable_ to add. A column a leader added by hand is never written to.
+ */
+function extraColumns_(t, row, extras) {
+  var n = t.headers.length;
+  var notes = n ? t.sheet.getRange(1, 1, 1, n).getNotes()[0] : [];
+  var byKey = {};
+  var taken = {};
+  t.headers.forEach(function (h, i) {
+    if (!h) return;
+    taken[h.toLowerCase()] = true;
+    var key = String(notes[i] == null ? '' : notes[i]).split('\n')[0];
+    if (key.indexOf(EXTRA_NOTE_KEY) === 0 && !(key in byKey)) byKey[key] = h;
+  });
+  Object.keys(row).forEach(function (k) {
+    taken[k.toLowerCase()] = true;
+  });
+  var added = [];
+  extras.forEach(function (x) {
+    var key = extraNoteKey_(x.title, x.nth);
+    var h = byKey[key];
+    if (!h) {
+      h = extraColumnName_(x.title, taken);
+      taken[h.toLowerCase()] = true;
+      byKey[key] = h;
+      added.push({ header: h, note: extraNote_(x.title, x.nth) });
+    }
+    row[h] = x.text;
+  });
+  return added;
+}
+
+/** An added column's header note and its plain-text format (answers stay as typed). */
+function markExtraColumns_(sh, added) {
+  var headers = table_(sh).headers;
+  var below = sh.getMaxRows() - 1;
+  added.forEach(function (a) {
+    var col = headers.indexOf(a.header) + 1;
+    if (!col) return;
+    sh.getRange(1, col).setNote(a.note);
+    if (below > 0) sh.getRange(2, col, below, 1).setNumberFormat('@');
+  });
+}
+
+/** The next month's sheet keeps the added columns' notes and text format (rotateRequestFile_). */
+function carryExtraColumns_(oldTable, sh) {
+  var n = oldTable.headers.length;
+  if (!n) return;
+  var notes = oldTable.sheet.getRange(1, 1, 1, n).getNotes()[0];
+  var added = [];
+  oldTable.headers.forEach(function (h, i) {
+    var note = String(notes[i] == null ? '' : notes[i]);
+    if (h && note.indexOf(EXTRA_NOTE_KEY) === 0) added.push({ header: h, note: note });
+  });
+  if (added.length) markExtraColumns_(sh, added);
 }
 
 /**
@@ -6793,40 +7037,25 @@ function newRequestForm_(s, c, portal, problems) {
   return FormApp.create(title);
 }
 
+/**
+ * A new form's title: the Categories Name only (2.9.1, decision 32; before, " — <ward name>" was
+ * added). It is set only when the portal makes the form.
+ */
 function requestFormTitle_(s, c) {
-  return c.Name + ' — ' + s.ward_name;
+  return String(c.Name == null ? '' : c.Name).trim();
 }
 
 /**
- * A form made earlier gets the current title and description (so a ward that set up on older
- * wording gets the new one by running Set up again). Returns true when something changed.
- * Nothing else is ever done to a form once it exists (2.7, decision 29: Sam adds header pictures
- * by hand in Google Forms): it is never copied from the template again, re-themed, emptied of its
- * questions or replaced. A later version that needs a new question must append it to the
- * existing form (test/leader-forms.test.mjs task 5 pins this).
+ * One form, folder and month sheet per request category that has no form yet. Re-runnable.
+ * Problems go into problems (optional).
+ *
+ * A form that exists is never changed (2.7, decision 29; 2.9.1, decision 32): not its title or
+ * description (the ward edits them in Google Forms, as it adds the header picture), not its
+ * questions, theme or settings; it is never copied from the template again, emptied or replaced.
+ * Set up only adds the request sheet columns this version needs. A later version that needs a
+ * new question must append it to the existing form (test/leader-forms.test.mjs task 5 pins this).
  */
-function refreshRequestForm_(s, c, formId) {
-  var form = FormApp.openById(formId);
-  var changed = false;
-  var title = requestFormTitle_(s, c);
-  if (form.getTitle() !== title) {
-    form.setTitle(title);
-    changed = true;
-  }
-  var description = requestFormDescription_(s, c);
-  if (form.getDescription() !== description) {
-    form.setDescription(description);
-    changed = true;
-  }
-  return changed;
-}
-
-/**
- * One form, folder and month sheet per request category that has no form yet; forms already
- * made get their title and description refreshed. Re-runnable. Names of refreshed forms go into
- * refreshed and problems into problems (both optional).
- */
-function buildRequestForms_(s, categories, refreshed, problems) {
+function buildRequestForms_(s, categories, problems) {
   var portal = portalFolder_();
   var filesT = systemTab_(SYS_TAB.requestFiles);
   var have = indexBy_(filesT.rows(), 'Category id');
@@ -6836,11 +7065,6 @@ function buildRequestForms_(s, categories, refreshed, problems) {
     if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !c.Id) return;
     var rec = have[c.Id];
     if (rec && rec['Form id']) {
-      try {
-        if (refreshRequestForm_(s, c, rec['Form id']) && refreshed) refreshed.push(c.Name);
-      } catch (e) {
-        if (problems) problems.push('Could not open the ' + c.Name + ' form to refresh its wording (' + clip(e && e.message ? e.message : e, 120) + ').');
-      }
       try {
         if (rec['Sheet id']) ensureRequestColumns_(SpreadsheetApp.openById(rec['Sheet id']), c.Id);
       } catch (e) {
@@ -6950,14 +7174,23 @@ var REQ_STEP_HELP = {
 function gpOnRequestSubmit(e) {
   if (!isFormEvent_(e)) return;
   gpBegin_();
-  var answers = {};
+  var answers = {}; // every answer's text, only to scrub it from error messages
   var catId = '?';
   var catName = 'request';
   var step = 'read';
   try {
-    e.response.getItemResponses().forEach(function (ir) {
+    var list = [];
+    e.response.getItemResponses().forEach(function (ir, i) {
+      var item = ir.getItem();
+      var raw = item.getTitle();
       var v = ir.getResponse();
-      answers[ir.getItem().getTitle()] = Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
+      list.push({ item: item, raw: String(raw == null ? '' : raw), title: extraTitle_(raw), v: v });
+      answers[i] = Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
+      answers['t' + i] = answerText_(item, v);
+    });
+    var nths = questionOrdinals_(e.source, list);
+    list.forEach(function (x, i) {
+      x.nth = nths[i];
     });
     var formId = e.source.getId();
     step = 'file';
@@ -6970,11 +7203,13 @@ function gpOnRequestSubmit(e) {
       if (!cat) throw new Error('category missing from the Categories tab');
       catName = cat.Name;
       var row = { 'Request id': newId_(cat.Id === GIVING_ID ? 'o' : 'r'), Received: nowLocal_(), Kind: cat.Name, Status: 'New' };
+      // 2.9.1 (decision 32): the portal's own questions into their columns, every other answer kept in its own.
+      var split = splitAnswers_(cat.Id, list);
       REQ_MAP.forEach(function (m) {
-        if (m[0] in answers) row[m[1]] = clip(answers[m[0]].trim(), m[2]);
+        if (m[0] in split.known) row[m[1]] = clip(split.known[m[0]].trim(), m[2]);
       });
-      if (isMealRequestKind_(cat.Id)) mealRequestRow_(answers, row, cat.Id);
-      requestTable_(SpreadsheetApp.openById(file['Sheet id']), row, cat.Id).append(row);
+      if (isMealRequestKind_(cat.Id)) mealRequestRow_(split.known, row, cat.Id);
+      requestTable_(SpreadsheetApp.openById(file['Sheet id']), row, cat.Id, split.extras).append(row);
       return { file: file, cat: cat };
     });
     step = 'unform';
@@ -7035,6 +7270,7 @@ function rotateRequestFile_(f, filesT, oldTable, cat, today, trashed) {
   var headers = uniq_(oldTable.headers.filter(String).concat(requestHeadersFor_(f['Category id'])));
   var folder = DriveApp.getFolderById(f['Folder id']);
   var fresh = newRequestSheet_(folder, name, month, headers);
+  carryExtraColumns_(oldTable, fresh.getSheetByName(REQUEST_TAB)); // 2.9.1: added columns keep their question
   var carry = oldTable.rows();
   table_(fresh.getSheetByName(REQUEST_TAB)).appendMany(carry);
   var oldId = f['Sheet id'];
@@ -7153,13 +7389,12 @@ function gpMenuSetUp() {
   ensureSystemSheet_(s, folder);
   props_().setProperty('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
-  var refreshed = [];
   var problems = [];
-  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), refreshed, problems);
+  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
   var lines = ['Set up is done.'];
   if (migrated) lines.push('Volunteers from before phase 2 marked Approved: ' + migrated + '.');
+  // 2.9.1: a form that exists is never changed (its title and description are the ward's).
   lines.push(made.length ? 'New request forms: ' + made.join(', ') + '.' : 'Request forms: already made.');
-  if (refreshed.length) lines.push('Updated the wording of: ' + refreshed.join(', ') + '.');
   var formLines = formLinkLines_();
   if (formLines.length) lines.push(formLines.join('\n'));
   if (problems.length) lines.push('Problems: ' + problems.join(' '));
@@ -8496,4 +8731,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "e40327989c82";
+var GP_BUILD = "6eb40c86065c";

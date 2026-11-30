@@ -35,7 +35,7 @@ describe('form_template_url', () => {
     const moving = gp.fakes.forms.get(files.find((f) => f['Category id'] === 'moving')['Form id']);
     expect(moving.theme).toBe('riverbend-green');
     expect(moving.items.map((i) => i.title)).toEqual(['Name', 'Phone or email', 'Moving in or out', 'Date', 'Note']);
-    expect(moving.title).toBe('Moving help — Riverbend 1st Ward (example)');
+    expect(moving.title).toBe('Moving help'); // 2.9.1: the Categories Name only, no ward name
     expect(moving.description).toContain('see this request.');
     expect(moving.collectEmail).toBe(false);
     expect(moving.confirmation).toBe('Thank you. A leader will contact you.');

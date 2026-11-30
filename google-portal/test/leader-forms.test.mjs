@@ -365,8 +365,12 @@ describe('task 4: the 2.6 meals kind becomes two plain forms', () => {
 
 // ---------- task 5: a form that exists is never rebuilt or re-themed ----------
 
-/** Form methods that may run on a form after it exists: reading, the title and description refresh, short links, deleting a filed answer. */
-const ALLOWED_ON_EXISTING = new Set(['getId', 'getTitle', 'setTitle', 'getDescription', 'setDescription', 'getItems', 'getPublishedUrl', 'getEditUrl', 'shortenFormUrl', 'deleteResponse', 'getResponses']);
+/**
+ * Form methods that may run on a form after it exists: reading, short links, deleting a filed
+ * answer. 2.9.1 (decision 32): not even the title or description is set again (they are the
+ * ward's to edit in Google Forms). No version appends a question to an existing form yet.
+ */
+const ALLOWED_ON_EXISTING = new Set(['getId', 'getTitle', 'getDescription', 'getItems', 'getPublishedUrl', 'getEditUrl', 'shortenFormUrl', 'deleteResponse', 'getResponses']);
 
 /** Wraps every method of every existing form so each call is recorded as [formId, method]. */
 function recordFormCalls(gp) {
@@ -386,14 +390,16 @@ function recordFormCalls(gp) {
 }
 
 describe('task 5: an existing form is never copied, re-themed, emptied or replaced', () => {
-  it('Set up again (new template, new ward name, renamed kind), the upgrade, the jobs and the Forms tab leave every form as it is but its title and description', () => {
+  it('Set up again (new template, new ward name, renamed kind), the upgrade, the jobs and the Forms tab leave every form exactly as it is, title and description included', () => {
     const gp = afterSetUp();
-    // Sam's hand work in Google Forms after Set up: a header picture and a theme on every form.
+    // Sam's hand work in Google Forms after Set up: a header picture, a theme, and (2.9.1) his own title and description.
     const snapshot = new Map();
     for (const f of gp.fakes.forms.values()) {
       f.headerImage = 'header-' + f.id + '.png';
       f.theme = 'sam-theme';
-      snapshot.set(f.id, { items: f.items.slice(), types: f.items.map((i) => [i.type, i.title, i.required, (i.choices || []).join('|')]), confirmation: f.confirmation, accepting: f.accepting, published: f.published, collectEmail: f.collectEmail });
+      f.title = 'Hand title ' + f.id;
+      f.description = 'Hand description ' + f.id;
+      snapshot.set(f.id, { items: f.items.slice(), types: f.items.map((i) => [i.type, i.title, i.required, (i.choices || []).join('|')]), confirmation: f.confirmation, accepting: f.accepting, published: f.published, collectEmail: f.collectEmail, title: f.title, description: f.description });
     }
     const filesBefore = sysOf(gp).rowsOf('Request files').map((r) => ({ ...r }));
     const template = gp.FormApp.create('Branded template');
@@ -431,15 +437,13 @@ describe('task 5: an existing form is never copied, re-themed, emptied or replac
       f.items.forEach((it, i) => expect(it).toBe(before.items[i])); // the very same questions, none deleted or re-added
       expect(f.items.map((i) => [i.type, i.title, i.required, (i.choices || []).join('|')])).toEqual(before.types);
       expect([f.confirmation, f.accepting, f.published, f.collectEmail]).toEqual([before.confirmation, before.accepting, before.published, before.collectEmail]);
+      expect([f.title, f.description]).toEqual([before.title, before.description]);
     }
-    // Only reading, the title/description refresh and short links ran on them.
+    // Only reading and short links ran on them: no setTitle or setDescription (2.9.1).
     const other = calls.filter(([, name]) => !ALLOWED_ON_EXISTING.has(name));
     expect(other).toEqual([]);
     expect(calls.some(([, n]) => n === 'deleteItem')).toBe(false);
-    expect(calls.some(([, n]) => n === 'setTitle')).toBe(true); // (the recorder saw the refresh)
-    // The refresh did run: new ward name and the renamed kind.
-    const moving = gp.fakes.forms.get(filesBefore.find((r) => r['Category id'] === 'moving')['Form id']);
-    expect(moving.title).toBe('Help with a move — Riverbend 2nd Ward (example)');
+    expect(calls.some(([, n]) => n === 'getPublishedUrl')).toBe(true); // (the recorder saw the forms being read)
   });
 
   it("a form Set up can't open is reported, never replaced by a new one", () => {
@@ -451,6 +455,7 @@ describe('task 5: an existing form is never copied, re-themed, emptied or replac
     gp.gpBegin_();
     expect(gp.fakes.forms.size).toBe(before);
     expect(fileOf(gp, 'christmas')['Form id']).toBe(f['Form id']);
-    expect(gp.fakes.alerts.at(-1)).toContain('Could not open the Christmas help form to refresh its wording');
+    // 2.9.1: Set up no longer opens a form to change it; its list of form links says it.
+    expect(gp.fakes.alerts.at(-1)).toContain('Christmas help: could not open its form');
   });
 });
