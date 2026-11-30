@@ -683,7 +683,7 @@ Google's notice *This application was created by a Google Apps Script user* at t
 
 Each leader gets an email with their personal link to the leader page. It lasts 90 days. A
 leader can get a new one any time by opening `leader.html` and typing their email. Removing a
-leader from the Leaders tab ends their link at once.
+leader from the Leaders tab stops all of their links at once.
 
 With Google sign-in set up (section 12), leaders don't need the email at all: on the leader
 page they click **Sign in with Google**. The leader-link email then adds one line, *Or sign in

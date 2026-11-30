@@ -959,8 +959,9 @@ help soon", quota reserve and health email.
     normalized email. A 6th ends the oldest live one (by Created, then row order), so 5 remain.
     Expired tokens don't count (and are cleared when a new one is issued); revoked ones are
     already gone. **Sign out everywhere** still ends all of them and emails one new link.
-    Removing or changing a Leaders row still ends every link at once (the link is checked
-    against the Leaders tab on every use). My sign-ups links still keep one per address. No
+    Removing a Leaders row, or changing its Email, stops every one of that leader's links (each
+    use is checked against the Leaders tab); putting the address back within 90 days lets them
+    work again. My sign-ups links still keep one per address. No
     sheet change: same Tokens rows, GP_VERSION unchanged.
 
 ## 13. Settled with Sam, and open questions
