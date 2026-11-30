@@ -19,7 +19,9 @@ What you are building:
   where leaders create opportunities, approve first-time volunteers, see who signed up and send
   request forms;
 - a **My sign-ups** page each volunteer reaches from their emails;
-- private **request folders**, one per kind of request, that only the right leaders can open.
+- private **request folders**, one per kind of request, that only the right leaders can open;
+- optionally, a small **sign-in project** so leaders can sign in with their Google account
+  instead of using an emailed link (section 12, after everything else works).
 
 How a volunteer is known (no Google account needed):
 
@@ -34,6 +36,22 @@ How a volunteer is known (no Google account needed):
 - **The page never says which of these happened.** Every sign-up answers *Thanks. Check your
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
+
+> **If you already set up before 2.8** (before leaders could sign in with Google), do this once,
+> signed in to the shared account in a private window. Nothing you typed changes, and every
+> emailed leader link keeps working:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up**. It adds the Settings row **signin_url** (blank) and makes
+>    the sign-in secret once (kept in the script's own properties, never in a sheet). Reload the
+>    Service Sheet: the menu now ends with **Show sign-in secret**.
+> 4. Run **Make hub files** and give the hub owner the new `leader.html` (section 6, steps
+>    1–3). It is the page that takes the leader in after Google sign-in and shows the **Sign in
+>    with Google** button.
+> 5. Optional: set up Google sign-in (section 12). Until you do, leaders see no difference.
+> 6. When section 12's test passes, send the leaders the new LEADER-GUIDE (*Getting in*).
 
 > **If you already set up before 2.7** (before the Forms tab: no public Request Help page, and
 > two meals forms instead of one), do this once, signed in to the shared account in a private
@@ -338,6 +356,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | contact_email | The address members may write to | `help@riverbend.example` |
    | hub_url | The hub folder address (where `index.html` lives); blank if no hub | `https://example.github.io/rb1links/` |
    | web_app_url | Leave blank for now (step 4). Later: the **Web app URL** from the Deploy box, ending in `/exec` — not a form link (docs.google.com/forms/…) | |
+   | signin_url | Optional: leave blank. Only for Google sign-in (section 12): the **sign-in project's** Web app URL, ending in `/exec` | (blank) |
    | preview_image_url | Optional picture for link previews | (blank) |
    | serve_short_link | Leave blank for now (step 6) | |
    | reminder_hour | Hour reminders go out the day before (0–23) | `18` |
@@ -653,6 +672,10 @@ Each leader gets an email with their personal link to the leader page. It lasts 
 leader can get a new one any time by opening `leader.html` and typing their email. Removing a
 leader from the Leaders tab ends their link at once.
 
+With Google sign-in set up (section 12), leaders don't need the email at all: on the leader
+page they click **Sign in with Google**. The leader-link email then adds one line, *Or sign in
+with Google any time: <address>*. The emailed link stays as the backup.
+
 ---
 
 ## 8. Check health
@@ -678,6 +701,9 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | theme_background_url / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
 | form_template_url … | Paste the branded form's **edit** link from the form editor's address bar (section 6, step 8), or empty the cell. |
 | Settings admin_alerts_to: "…" is not an email address | Alerts go to the Executive Secretary until you fix or remove that entry in Settings **admin_alerts_to**. |
+| Google sign-in not set up (optional) / Google sign-in set up | Always OK. Google sign-in is optional (section 12). |
+| Settings signin_url is not a sign-in project address | Paste the sign-in project's **Web app URL** (section 12, step 6), which looks like `https://script.google.com/macros/s/…/exec`, or empty the cell. Until then leaders see no Sign in with Google button. |
+| Google sign-in: signin_url is set but this script has no sign-in secret | Run **Service Portal > Show sign-in secret** (it makes one) and paste it into the sign-in project's **SIGNIN_SECRET** (section 12, steps 7–8). |
 | Test mode: … / test_mail_only … | Test mode is on (section 9). Fine while testing; empty **test_mail_only** before going live. A line about an entry that isn't an address: fix or remove that entry. |
 
 **The daily health email.** Every night the daily job runs these same checks. If any line is a
@@ -990,3 +1016,99 @@ public pages keep using the old one until step 4.
    details in their confirmation).
 9. **If signup_limit_per_day still says 40, change it to 80** (Settings tab): phase 2 counts every attempt.
 10. **Check health**, then go through the test checklist in section 9.
+
+---
+
+## 12. Google sign-in for leaders (optional)
+
+With this, a leader opens the leader page, clicks **Sign in with Google**, and lands on their
+own leader page: no emailed link needed. The emailed link stays as the backup (section 7), and
+**Send leader links** and **Sign out everywhere** work as before. The leader's Google address
+must be the one on the Leaders tab.
+
+It uses a **second, small Apps Script project, the sign-in project**. It is separate from the
+Service Sheet's script on purpose: it asks Google only for the leader's email address, so it
+can't open the Service Sheet, Drive, Gmail or Forms, and leaders are never asked for those.
+It shows one short page: *Signed in as <address>.*, a big **Open my leader page** button, and a
+**Use a different account** link. The button opens the leader page with a pass that works once,
+for 5 minutes; the leader page checks it with the Service Sheet's script and opens as if from
+an emailed link.
+
+What a leader sees the first time (Google's screens, not ours): *<project name> (Unverified)*,
+*needs your permission to access your data on Google*, **Cancel** / **Review permissions**
+(click **Review permissions**); then the ordinary **Sign in with Google** screen asking only
+for the email address (click **Continue**). Every page from script.google.com carries Google's
+banner *This application was created by a Google Apps Script user*; that is why the sign-in
+page is only one button and the leader works on our own page.
+
+Do steps 1–9 on a computer, in a private window signed in only to the shared account.
+
+1. Go to **script.google.com** and click **New project**.
+2. Click **Untitled project** at the top and name it **`<ward> Service Portal sign-in`**, e.g.
+   `Riverbend 1st Ward (example) Service Portal sign-in`. Leaders see this name on Google's
+   screen, so never leave it *Untitled project*.
+3. In **Code.gs**, select everything and delete it. Paste the whole of
+   **`google-portal/dist/signin/Code.gs`** (not the Service Sheet's `Code.gs`). Press **Ctrl+S**.
+4. Click the gear **Project Settings** and tick **Show "appsscript.json" manifest file in
+   editor**. Back in the **Editor** (`<>`), click **appsscript.json**, select everything and
+   paste **`google-portal/dist/signin/appsscript.json`** over it. **Ctrl+S**. (It asks Google
+   for one thing only: the email address.)
+5. **Deploy > New deployment**, click the gear next to *Select type*, choose **Web app**.
+   Description `Service Portal sign-in`. **Execute as: User accessing the web app.** **Who has
+   access: Anyone with Google account.** Click **Deploy**, and authorize as the shared account
+   (**Review permissions**, then **Continue**).
+6. Copy the **Web app URL** (it ends in `/exec`; keep it in a note) and click **Done**. In the
+   Service Sheet, paste it into Settings **signin_url**.
+7. In the Service Sheet, click **Service Portal > Show sign-in secret** and copy the long secret
+   from the box (select it, **Ctrl+C**). It is a password between the two projects: never put it
+   in a sheet, an email or a chat. (Set up made it once; the menu item shows it again whenever
+   you need it.)
+8. Back in the sign-in project: **Project Settings > Script Properties > Add script property**,
+   three times, then **Save script properties**:
+
+   | Property | Value | Riverbend example |
+   |---|---|---|
+   | `SIGNIN_SECRET` | The secret from step 7 | (64 letters and digits) |
+   | `LEADER_PAGE_URL` | The leader page: hub_url followed by `leader.html`; with no hub, web_app_url followed by `?page=leader` | `https://example.github.io/rb1links/leader.html` |
+   | `SIGNIN_URL` | The sign-in project's own Web app URL from step 6 (for *Use a different account*) | `https://script.google.com/macros/s/…/exec` |
+
+   Properties need no new deployment.
+9. Run **Service Portal > Check health**: the line **OK Google sign-in set up (…)** should show.
+   Make sure the hub owner has uploaded the 2.8 `leader.html` (Make hub files) first; the old
+   page ignores the sign-in.
+
+**Test it** (once now, and after any change). Write down what happens at each step.
+
+- [ ] **Computer.** In a private window signed in to **your own** Google account (the address
+  on the Leaders tab), open `leader.html` with no link. You see **Sign in with Google** above
+  *Email me a leader link*. Click it: Google's two screens the first time, then *Signed in as
+  <you>.* Click **Open my leader page**: your leader page opens, and the address ends in
+  `#k=…` (never `#pass=…`).
+- [ ] **Used once.** On the sign-in page, right-click **Open my leader page** and copy the link
+  address, then click the button. Paste the copied address into a new tab: *This sign-in was
+  already used. Please sign in with Google again.*
+- [ ] **Expired.** Open the sign-in page, wait 7 minutes, then click **Open my leader page**:
+  *This sign-in has expired. Please sign in with Google again.*
+- [ ] **Not a leader.** Sign in with a Google account that is **not** on the Leaders tab: *This
+  Google account (<address>) isn't on the leaders list. …* with **Use a different account**.
+- [ ] **Phone with two Google accounts.** On a phone signed in to two Google accounts, open the
+  leader page and tap **Sign in with Google**. Note which account Google picks and whether it
+  asks. Tap **Use a different account**, pick the other account: you should come back to the
+  sign-in page showing that address. If it doesn't come back, write down where it ends up and
+  tell whoever maintains the portal (the account chooser's address may need changing).
+- [ ] **One leader link at a time.** Signing in on the phone gives you a new leader link and
+  ends the one on the computer, just as asking for a new emailed link does: the computer's page
+  then says the link expired and offers **Sign in with Google** again.
+
+**Updating the sign-in project later** (only when a release says `dist/signin/` changed): paste
+the new `dist/signin/Code.gs` over its `Code.gs`, Save, then **Deploy > Manage deployments >
+pencil > Version: New version > Deploy**.
+
+**A new secret** (if anyone saw it): in the Service Sheet open **Extensions > Apps Script >
+Project Settings > Script Properties**, delete **SIGNIN_SECRET**, run **Service Portal > Show
+sign-in secret** (it makes a new one) and paste it over the sign-in project's
+**SIGNIN_SECRET**. Leader links already given keep working; only sign-in pages opened before
+the change stop working.
+
+**Turning it off:** empty Settings **signin_url** (the button and the email line go away). To
+stop it completely, also archive the sign-in deployment (Deploy > Manage deployments > Archive).

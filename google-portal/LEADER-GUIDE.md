@@ -1,9 +1,21 @@
 # Service Portal: a page for leaders
 
-**Get your link.** Your leader page opens from a personal link emailed to you. If you don't
-have one (or it expired after 90 days), open the leader page from the ward's hub, type your
-email and click **Email me a leader link**. Keep the link to yourself: whoever has it can act
-as you on the leader page.
+**Getting in.** Open the leader page from the ward's hub and click **Sign in with Google**
+(2.8, when your ward has set it up). Use the Google account whose address is on the ward's
+leader list. The first time, Google shows two screens: one says the app is *Unverified* and
+*needs your permission*; click **Review permissions**, then **Continue** on the *Sign in with
+Google* screen (it asks only for your email address). A short page says *Signed in as <your
+address>*: click **Open my leader page**. If it shows the wrong account (a phone or a browser
+signed in to more than one), click **Use a different account** and pick the right one. That
+button works for 5 minutes and only once; if it says it expired or was already used, just
+click **Sign in with Google** again.
+
+**Your emailed link (the backup).** You can also open your leader page from a personal link
+emailed to you. If you don't have one (or it expired after 90 days), open the leader page, type
+your email and click **Email me a leader link**. Keep the link to yourself: whoever has it can
+act as you on the leader page. Signing in with Google, or asking for a new emailed link, gives
+you a new leader link and ends the one before it: a page still open on another device then says
+the link expired; sign in there again.
 
 **Finding your way** (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
 open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
@@ -152,7 +164,7 @@ from it.
 **Sign out everywhere.** If your link may have been forwarded, tap **•••** at the top of
 Opportunities, then **Sign out everywhere**.
 The old link stops working and a new one is emailed to you. Open the newest link on every device
-you use (phone, computer). If a page is still open with an old link, it shows *This leader link
+you use (phone, computer), or **Sign in with Google** again. If a page is still open with an old link, it shows *This leader link
 has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
 open a form. Nothing you type there can be saved: copy it, then open the newest link.
 

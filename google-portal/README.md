@@ -31,6 +31,9 @@ page; spec §12 decision 24):
 in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
 `docs/superpowers/specs/2026-11-29-google-portal-leader-forms-design.md`, decision 29):
 `docs/superpowers/plans/2026-11-29-google-portal-2.7-leader-forms.md`.
+2.8 plan (leaders sign in with Google through a second, separate sign-in project; spec
+`docs/superpowers/specs/2026-11-29-google-portal-google-signin-design.md`, decision 30):
+`docs/superpowers/plans/2026-11-29-google-portal-2.8-google-signin.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -45,8 +48,10 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
 | `pages/*.html`, `gp.css`, `gp.js` | The serve, post, confirm (confirm / withdraw / cancel links), leader and me (My sign-ups) pages and their shared look and code |
 | `pages/qr.js` | The vendored QR encoder (MIT, an ES5 port of uqr) for the leader page's Forms tab; the build inlines it into `leader.html` only (`<!-- GP:JS+QR -->`) |
 | `pages/hub-sections.html` | The Service Opportunities section the ward pastes into its hub page |
+| `signin-script/NN-*.js`, `signin-script/appsscript.json` | The **sign-in project** (2.8): a second, separate Apps Script project, deployed *User accessing* / *Anyone with Google account*, whose only scope is `userinfo.email`. It shows *Signed in as …* and hands the leader page a signed pass after `#`. It uses no Sheet, Drive, Gmail, Forms, cache or lock and writes nothing |
 | `build.mjs` | Builds `dist/` from the sources |
 | `dist/Code.gs`, `dist/appsscript.json` | **Generated and committed.** What gets pasted into the Apps Script editor. Never edit by hand |
+| `dist/signin/Code.gs`, `dist/signin/appsscript.json` | **Generated and committed.** What gets pasted into the sign-in project. Never edit by hand |
 | `test/` | Vitest tests (Node). `fakes.mjs` fakes every Google service in memory; `harness.mjs` loads the generated `Code.gs` into a `vm` context |
 
 ## Commands (from the repository root)
@@ -75,6 +80,12 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
   over.
 - Every top-level function either ends in `_` or is on the reviewed list in
   `test/web-exposure.test.mjs` (a web visitor can call any other one).
+- Google sign-in (2.8): the pass (`b64url(email|exp|nonce).b64url(HMAC-SHA256)`, 5 minutes)
+  travels only after `#` and in POST bodies, never in a query string; its signature is compared
+  in constant time (`safeEqual_`), its nonce is kept only as a SHA-256 in Tokens (Kind
+  `signin`) until it would have expired, and the secret (`SIGNIN_SECRET`, Script Properties in
+  both projects), the pass and the nonce never reach the Log, Outbox, Counters, cache, an email
+  or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`).
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
   text neutralized, dates kept as text). Every email goes through `sendOrQueue_()` in
   `06-mail.js` (one recipient, footer, daily reserve).

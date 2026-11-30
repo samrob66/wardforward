@@ -931,6 +931,24 @@ help soon", quota reserve and health email.
     unchanged. This supersedes the rows above that describe the Help page (§3's "Request Help or
     Service" row, §5.5 tiles, decision 16's On Help page).
 
+30. **Leaders sign in with Google** (Sam, 2026-11-29, in 2.8, after a real-Google test). The
+    full design is `2026-11-29-google-portal-google-signin-design.md`. A second, separate Apps
+    Script project, the sign-in project (`google-portal/signin-script/`, built to
+    `dist/signin/`), deployed *User accessing the web app* / *Anyone with Google account* with
+    only the `userinfo.email` scope, shows "Signed in as <email>", an **Open my leader page**
+    button and **Use a different account** (Google's account chooser, back to the sign-in
+    page). The button opens the leader page with a pass after `#`: web-safe base64 of
+    `email|exp|nonce`, a dot, and its HMAC-SHA256 with a shared secret (`SIGNIN_SECRET` in both
+    projects' Script Properties; made once by Set up, shown by Service Portal > Show sign-in
+    secret). The leader page removes it from the address bar at once and POSTs it (`signin`);
+    the main script checks the signature in constant time, the 5-minute expiry with 60 s of
+    skew, and that the nonce is unused (its SHA-256 kept in Tokens, Kind `signin`, until it would
+    have expired, under the lock), then gives a Leaders-tab address an ordinary leader link, the
+    same as an emailed one (90 days, replaces the older one, revoked by Sign out everywhere).
+    Settings `signin_url` shows a **Sign in with Google** button on the leader page's no-link
+    screen and adds "Or sign in with Google any time" to leader-link emails. Emailed leader
+    links stay as the backup. Who is a leader and what each may do are unchanged.
+
 ## 13. Settled with Sam, and open questions
 
 Settled (2026-11-24, from Draft 1's questions and review):

@@ -251,7 +251,7 @@ var FIELD_NOTES = {
     contact_email: ['The address members may write to. Shown on every page and email.', 'Required. Blank hides the Contact line.', 'Example: help@riverbend.example.test'],
     hub_url: ['The hub folder address (where index.html and serve.html live), https.', 'Blank: no hub; links open the web app pages.', 'Example: https://rb1.example.test/links/'],
     web_app_url: ['The Web app URL from Deploy, ending in /exec (not a form link).', 'Required once deployed (setup section 4).', 'Example: https://script.google.com/macros/s/EXAMPLE/exec'],
-    signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 13), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
+    signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 12), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
     preview_image_url: ['Optional picture shown when a page link is shared (https).', 'Blank: no preview picture.', 'Example: https://rb1.example.test/preview.png'],
     serve_short_link: ['The zippa.run short link to the Service Opportunities page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Serve'],
     reminder_hour: ['Hour of the day (0-23) the reminders for the next day go out.', 'Default 18.', 'Example: 18'],

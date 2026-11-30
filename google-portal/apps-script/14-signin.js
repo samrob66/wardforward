@@ -194,9 +194,9 @@ function signinHealthLines_(s) {
     return [[false, 'Settings signin_url is not a sign-in project address (https://script.google.com/macros/s/…/exec), so leaders see no Sign in with Google button. Fix it, or empty it.']];
   }
   if (!signinSecret_()) {
-    return [[false, 'Google sign-in: signin_url is set but this script has no sign-in secret. Run Service Portal > Show sign-in secret and paste it into the sign-in project (setup section 13).']];
+    return [[false, 'Google sign-in: signin_url is set but this script has no sign-in secret. Run Service Portal > Show sign-in secret and paste it into the sign-in project (setup section 12).']];
   }
-  return [[true, 'Google sign-in set up (' + raw + '). Try it once after any change (setup section 13).']];
+  return [[true, 'Google sign-in set up (' + raw + '). Try it once after any change (setup section 12).']];
 }
 
 /** Service Portal > Show sign-in secret: the owner copies it into the sign-in project. */
@@ -208,7 +208,7 @@ function gpMenuShowSigninSecret() {
     'Sign-in secret (keep it private)',
     'Copy this into the sign-in project: Project Settings (gear) > Script Properties > Add script property, ' +
       'Property SIGNIN_SECRET, Value:\n\n' + secret + '\n\nThen Save script properties. Never put it in a sheet or an email. ' +
-      'See SETUP-GUIDE section 13.',
+      'See SETUP-GUIDE section 12.',
     ui.ButtonSet.OK
   );
 }

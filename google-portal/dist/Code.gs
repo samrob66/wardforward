@@ -259,7 +259,7 @@ var FIELD_NOTES = {
     contact_email: ['The address members may write to. Shown on every page and email.', 'Required. Blank hides the Contact line.', 'Example: help@riverbend.example.test'],
     hub_url: ['The hub folder address (where index.html and serve.html live), https.', 'Blank: no hub; links open the web app pages.', 'Example: https://rb1.example.test/links/'],
     web_app_url: ['The Web app URL from Deploy, ending in /exec (not a form link).', 'Required once deployed (setup section 4).', 'Example: https://script.google.com/macros/s/EXAMPLE/exec'],
-    signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 13), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
+    signin_url: ["Optional: the SIGN-IN project's web app address (a second, small project; setup section 12), ending in /exec. Leaders then see Sign in with Google.", 'Blank: no Google sign-in; leaders use emailed links.', 'Example: https://script.google.com/macros/s/EXAMPLESIGNIN/exec'],
     preview_image_url: ['Optional picture shown when a page link is shared (https).', 'Blank: no preview picture.', 'Example: https://rb1.example.test/preview.png'],
     serve_short_link: ['The zippa.run short link to the Service Opportunities page.', 'Blank until you make it (setup section 6).', 'Example: https://zippa.run/rb1Serve'],
     reminder_hour: ['Hour of the day (0-23) the reminders for the next day go out.', 'Default 18.', 'Example: 18'],
@@ -7010,7 +7010,7 @@ function gpMenuSetUp() {
   var tz = tzMismatchLine_(s);
   if (tz) lines.push('Time zone: ' + tz);
   lines.push('Next: deploy the web app, paste its address into Settings web_app_url, then run Install triggers and Sync sharing.');
-  lines.push('Google sign-in (optional): Service Portal > Show sign-in secret gives the secret to paste into the sign-in project (setup section 13).');
+  lines.push('Google sign-in (optional): Service Portal > Show sign-in secret gives the secret to paste into the sign-in project (setup section 12).');
   ui_().alert(lines.join('\n\n'));
 }
 
@@ -8128,9 +8128,9 @@ function signinHealthLines_(s) {
     return [[false, 'Settings signin_url is not a sign-in project address (https://script.google.com/macros/s/…/exec), so leaders see no Sign in with Google button. Fix it, or empty it.']];
   }
   if (!signinSecret_()) {
-    return [[false, 'Google sign-in: signin_url is set but this script has no sign-in secret. Run Service Portal > Show sign-in secret and paste it into the sign-in project (setup section 13).']];
+    return [[false, 'Google sign-in: signin_url is set but this script has no sign-in secret. Run Service Portal > Show sign-in secret and paste it into the sign-in project (setup section 12).']];
   }
-  return [[true, 'Google sign-in set up (' + raw + '). Try it once after any change (setup section 13).']];
+  return [[true, 'Google sign-in set up (' + raw + '). Try it once after any change (setup section 12).']];
 }
 
 /** Service Portal > Show sign-in secret: the owner copies it into the sign-in project. */
@@ -8142,7 +8142,7 @@ function gpMenuShowSigninSecret() {
     'Sign-in secret (keep it private)',
     'Copy this into the sign-in project: Project Settings (gear) > Script Properties > Add script property, ' +
       'Property SIGNIN_SECRET, Value:\n\n' + secret + '\n\nThen Save script properties. Never put it in a sheet or an email. ' +
-      'See SETUP-GUIDE section 13.',
+      'See SETUP-GUIDE section 12.',
     ui.ButtonSet.OK
   );
 }
@@ -8160,4 +8160,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section.\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\").\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  QR code: the card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave the button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Hymnal (2.5): Georgia, navy, a 1px navy rule under each heading, items between hairlines. */\n  .gp-hub-cols { display: grid; grid-template-columns: 1fr; gap: 0 1.25rem; max-width: 760px; margin: 0 auto 1.25rem; font-family: Georgia, 'Times New Roman', serif; color: #2c3a4a; }\n  .gp-hub-section { min-width: 0; margin: 0 0 1rem; }\n  .gp-hub-section h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; font-weight: normal; color: #1d3557; margin: 0 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid #1d3557; }\n  .gp-hub-card { border-top: 1px solid #d9dde3; border-bottom: 1px solid #d9dde3; }\n  .gp-hub-card:hover { background: rgba(29, 53, 87, 0.03); }\n  .gp-hub-top { display: flex; align-items: stretch; }\n  .gp-hub-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding: 0.6rem 0.25rem 0.1rem; text-decoration: none; color: #1d3557; }\n  .gp-hub-icon { flex: none; display: flex; align-items: center; color: #8a7637; }\n  .gp-hub-title { display: block; font-size: 1rem; font-weight: normal; line-height: 1.3; color: #1d3557; }\n  .gp-hub-qr { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-width: 76px; min-height: 44px; padding: 0 0.6rem; background: transparent; border: none; cursor: pointer; color: #1d3557; font-family: inherit; font-size: 0.74rem; line-height: 1.2; text-align: center; }\n  .gp-hub-qr:hover { background: #f4f7fc; }\n  .gp-hub-qr svg { flex: none; width: 1.4em; height: 1.4em; }\n  .gp-hub-main:focus-visible, .gp-hub-qr:focus-visible { outline: 2px solid #1d3557; outline-offset: -2px; }\n  .gp-hub-link { display: block; font-size: 0.78rem; color: #5b6776; padding: 0 0.25rem 0.55rem 2.15rem; }\n</style>\n<div class=\"gp-hub-cols\">\n  <section class=\"gp-hub-section\" aria-labelledby=\"gp-hub-serve\">\n    <h2 id=\"gp-hub-serve\">Service Opportunities</h2>\n    <div class=\"gp-hub-card\">\n      <div class=\"gp-hub-top\">\n        <a class=\"gp-hub-main\" href=\"serve.html\">\n          <span class=\"gp-hub-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></span>\n          <strong class=\"gp-hub-title\">Ways to serve in {{WARD_NAME}}</strong>\n        </a>\n        <button class=\"gp-hub-qr\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n          <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z\"/></svg>\n          Show<br>QR Code\n        </button>\n      </div>\n      <div class=\"gp-hub-link\">{{SERVE_SHORT_LINK}}</div>\n    </div>\n  </section>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "4e7e35b55adc";
+var GP_BUILD = "227e5f280f5f";
