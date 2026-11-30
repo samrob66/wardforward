@@ -101,7 +101,10 @@ own even from one email, so one device holds one of the 5; Sign out on this devi
   leaves the address bar. An emailed link is swapped for the device's own (`deviceLink {k}`:
   a fresh leader token for the same leader, under the lock, the 5-cap applying,
   `LIMITS.deviceLinksPerLeaderPerDay` a day; the emailed one stays live for other devices), so
-  each device is signed in on its own, even from one email. A new link on a device that kept
+  each device is signed in on its own, even from one email. A device link inherits the
+  presented link's expiry (it never outlives its email, and chained calls never extend access).
+  The emailed link stays live (and in the browser's history), so on a shared computer leaders
+  use Google sign-in, or Sign out everywhere / clear the history after an emailed link. A new link on a device that kept
   another ends the old one (`signOutDevice`, after the new one works), and **Sign out on this
   device** ends exactly that link (`signOutDevice {k}`, under the lock). The main tabs show
   **Signed in as** the leader. Any page on the hub's origin can read the stored link: keep that

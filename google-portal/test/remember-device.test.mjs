@@ -674,6 +674,43 @@ describe('remember this device (2.8.2, b1): each device gets its own link, even 
     expect(tab2.all().some((n) => n.id === 'gp-relink')).toBe(true);
   });
 
+  it('a stale same-email note beside a different link is not trusted: the email is checked and swapped as usual', async () => {
+    const store = storage();
+    const DEV = 'd'.repeat(64);
+    const OTHER = 'c'.repeat(64);
+    const DEV2 = 'e'.repeat(64);
+    await open({ whoami: whoamiFor([NEW, DEV]), listPosts: LIST, deviceLink: { ok: true, k: DEV } }, { hash: '#k=' + NEW, store });
+    const key = keysOf(store).find((k) => /^gp_leader_k_[0-9a-z]+$/.test(k));
+    expect(store.map.get(key + '_from')).toMatch(/^[0-9a-z]+\.[0-9a-z]+$/);
+    store.map.set(key, OTHER); // another tab kept another link; the note beside it is stale
+    const page = await open({ whoami: whoamiFor([NEW, OTHER, DEV2]), listPosts: LIST, signOutDevice: { ok: true }, deviceLink: { ok: true, k: DEV2 } }, { hash: '#k=' + NEW, store });
+    expect(page.calls().filter((c) => c[0] === 'whoami')[0]).toEqual(['whoami', { k: NEW }]);
+    expect(page.calls().filter((c) => c[0] === 'signOutDevice')).toEqual([['signOutDevice', { k: OTHER }]]);
+    expect(store.map.get(key)).toBe(DEV2);
+  });
+
+  it('Sign out on this device after an emailed link says the email still works and how to end it; after a Google sign-in it does not', async () => {
+    const DEV = 'd'.repeat(64);
+    const fromEmail = await open({ whoami: WHOAMI, listPosts: LIST, deviceLink: { ok: true, k: DEV }, signOutDevice: { ok: true } }, { hash: '#k=' + NEW, store: storage() });
+    await fromEmail.menu('Sign out on this device');
+    expect(fromEmail.text()).toContain("You are signed out on this device. Your emailed link still works and this browser's history may hold it: if others use this device, use Sign out everywhere when you can, or clear this browser's history.");
+    const fromGoogle = await open({ signin: { ok: true, k: NEW }, whoami: WHOAMI, listPosts: LIST, signOutDevice: { ok: true } }, { hash: '#pass=' + PASS, store: storage() });
+    await fromGoogle.menu('Sign out on this device');
+    expect(fromGoogle.text()).toContain('You are signed out on this device.');
+    expect(fromGoogle.text()).not.toContain('Your emailed link still works');
+  });
+
+  it('end to end: a device link lasts no longer than the email it came from', async () => {
+    const p = realPortal();
+    const emailed = p.emailed();
+    const store = storage();
+    await open(p.answers, { hash: '#k=' + emailed, store });
+    const key = keysOf(store).find((k) => /^gp_leader_k_[0-9a-z]+$/.test(k));
+    const dev = store.map.get(key);
+    expect(dev).not.toBe(emailed);
+    expect(p.gp.readToken_(dev, 'leader').expires).toBe(p.gp.readToken_(emailed, 'leader').expires);
+  });
+
   it('end to end: the 5-cap still holds when many devices open one email', async () => {
     const p = realPortal();
     const emailed = p.emailed();

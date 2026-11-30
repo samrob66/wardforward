@@ -35,8 +35,9 @@ GP.footer();
   var me = null;
   // 2.8.2: this device remembers its leader link under a key of this portal's own.
   var KEY = GP.portalKey('gp_leader_k_');
-  // Which emailed link this device's own link was made from (a fingerprint, never the link), so a
-  // second tab opening the same email uses the device's link instead of ending it.
+  // Which emailed link this device's own link was made from, as fingerprints (never a link) of
+  // both: '<email link>.<own link>'. A second tab opening the same email then uses the device's
+  // link instead of ending it, and a stale note left beside another link is never trusted.
   var SRC = KEY + '_from';
   var triedStored = false;
   var state = {
@@ -147,7 +148,7 @@ GP.footer();
       if (!mine) return;
       if (me && K === emailed && storedToken() === emailed && GP.storeSet(KEY, mine)) {
         K = mine;
-        GP.storeSet(SRC, GP.fingerprint(emailed));
+        GP.storeSet(SRC, GP.fingerprint(emailed) + '.' + GP.fingerprint(mine));
         return;
       }
       GP.call('signOutDevice', { k: mine }).then(noop, noop);
@@ -465,6 +466,9 @@ GP.footer();
   function signOutDevice() {
     var k = K;
     var other = storedToken();
+    // This device's link was made from an emailed one (b1): that emailed link still works, and this
+    // browser's history may hold it.
+    var fromEmail = !!GP.storeGet(SRC);
     leavePage(true);
     // Another tab may have kept a newer link here; it is forgotten too, so end it as well.
     if (other && other !== k) GP.call('signOutDevice', { k: other }).then(function () {}, function () {});
@@ -480,7 +484,13 @@ GP.footer();
       .then(function (ok) {
         askForLink(
           ok
-            ? GP.message('ok', 'You are signed out on this device.')
+            ? GP.message(
+                'ok',
+                'You are signed out on this device.' +
+                  (fromEmail
+                    ? " Your emailed link still works and this browser's history may hold it: if others use this device, use Sign out everywhere when you can, or clear this browser's history."
+                    : '')
+              )
             : GP.message('alert', "This device has forgotten your sign-in, but we couldn't reach the portal to end the link. If others use this device, use Sign out everywhere when you can.")
         );
       });
@@ -2331,7 +2341,7 @@ GP.footer();
     if (h.pass) return signIn(h.pass);
     var stored = storedToken();
     // The same email opened again on this device (another tab): use the device's own link.
-    if (h.k && stored && stored !== h.k && GP.storeGet(SRC) === GP.fingerprint(h.k)) return start(stored, { stored: true, sameEmail: h.k });
+    if (h.k && stored && stored !== h.k && GP.storeGet(SRC) === GP.fingerprint(h.k) + '.' + GP.fingerprint(stored)) return start(stored, { stored: true, sameEmail: h.k });
     if (h.k) return start(h.k, { fresh: true, fallbackK: stored && stored !== h.k ? stored : '' });
     if (stored) return start(stored, { stored: true });
     askForLink();

@@ -44,6 +44,33 @@ describe('deviceLink (2.8.2, b1)', () => {
     expect(gp.fakes.mail.sent).toEqual([]);
   });
 
+  it('a device token never outlives the token it came from (it inherits its expiry)', () => {
+    const gp = setup();
+    const emailed = issue(gp, 'bishop.example@example.test'); // 2026-12-01 10:00 + 90 days
+    const expires = (k) => gp.readToken_(k, 'leader').expires;
+    gp.fakes.setNow('2027-02-20 09:00'); // 10 days before the email's link ends
+    const dev = plain(gp.dispatch_('deviceLink', { k: emailed })).k;
+    expect(expires(dev)).toBe(expires(emailed));
+    expect(expires(dev)).toBe('2027-03-01 10:00');
+    gp.fakes.setNow('2027-03-01 10:01');
+    expect(works(gp, emailed)).toBe(false);
+    expect(works(gp, dev)).toBe(false);
+  });
+
+  it('chained deviceLink calls never extend access past the original expiry', () => {
+    const gp = setup();
+    let k = issue(gp, 'bishop.example@example.test');
+    const original = gp.readToken_(k, 'leader').expires;
+    for (const at of ['2026-12-20 10:00', '2027-01-15 10:00', '2027-02-10 10:00', '2027-02-28 23:00']) {
+      gp.fakes.setNow(at);
+      k = plain(gp.dispatch_('deviceLink', { k })).k;
+      expect(gp.readToken_(k, 'leader').expires).toBe(original);
+    }
+    gp.fakes.setNow('2027-03-01 10:01');
+    expect(works(gp, k)).toBe(false);
+    expect(plain(gp.dispatch_('deviceLink', { k })).relink).toBe(true);
+  });
+
   it('one emailed link opened on two devices: two different tokens; signing one out leaves the other working', () => {
     const gp = setup();
     const emailed = issue(gp, 'bishop.example@example.test');

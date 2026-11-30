@@ -984,14 +984,18 @@ help soon", quota reserve and health email.
     a phone and a laptop would otherwise be the same token on both, so signing out (or signing
     in again) on one would sign out the other. New leader action **`deviceLink {k}`**: after
     the usual link checks, under the lock, it issues a fresh leader token for the same leader
-    (`issueLeaderToken_`, the 5-cap applies), leaving `k` live, at most
+    that inherits `k`'s expiry (`issueToken_`, the 5-cap applies; a device link lasts no longer
+    than its email, and chained calls never extend access), leaving `k` live, at most
     `LIMITS.deviceLinksPerLeaderPerDay` (20) a day per leader. Before keeping a token from an
     emailed `#k`, the page stores it, ends the device's previous link, then swaps it for its
     own and keeps that; if `deviceLink` fails it keeps the emailed one. A `signin` token is
     already the device's own; with storage blocked `deviceLink` is never called. The emailed
-    token stays live so another device can open the same email; it holds a slot but is the
-    oldest, so the cap ends it first. Beside its own link the page keeps a short FNV
-    fingerprint (never the link) of the email it came from, so a second tab opening the same
+    token stays live so another device can open the same email; it holds a slot until 90 days
+    pass, or until it is the oldest when a 6th comes. It also stays in the browser's history
+    (recorded before the page removes `#k`), so on a shared computer leaders use Google sign-in
+    (single-use, leaves no link), or Sign out everywhere or clear the history after an emailed
+    link; Sign out on this device says so when the device's link came from an email. Beside its own link the page keeps a short FNV
+    fingerprint (never a link) of the email it came from and of its own link, so a second tab opening the same
     email uses the device's link instead of ending it. The main tabs show **Signed in as** the leader, and a dead
     new link that falls back to the remembered one says *That link no longer works. You are
     signed in on this device as …*. The stored link can be read by any page on the hub's

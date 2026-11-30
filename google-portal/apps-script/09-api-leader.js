@@ -670,22 +670,28 @@ function apiSignOutEverywhere_(data) {
  * A device's own leader link (2.8.2, option b1): the leader page calls this with a working emailed
  * link before it remembers it, so each device keeps a token of its own and Sign out on this device
  * (or a new sign-in) on one never signs out another. The emailed link stays live, so another
- * device can open the same email; it is the oldest, so the 5-cap ends it first. Under the lock, at
- * most LIMITS.deviceLinksPerLeaderPerDay a day per leader (counted by a salted tag, never the
- * email or a token); over that the page keeps the emailed link.
+ * device can open the same email, until its 90 days pass or it is the oldest when a 6th comes (the
+ * 5-cap). The new token inherits the presented one's expiry, so a device link lasts no longer than
+ * its email and chained calls never extend access. Under the lock, at most
+ * LIMITS.deviceLinksPerLeaderPerDay a day per leader (counted by a salted tag, never the email or
+ * a token); over that the page keeps the emailed link.
  */
 function apiDeviceLink_(data) {
   var lc = leaderCtx_(data);
   if (!lc) return relink_();
-  var k = withLock_(function () {
+  var out = withLock_(function () {
+    // Read again under the lock: the link may have ended since leaderCtx_.
+    var t = readToken_(data.k, 'leader');
+    if (!t) return { relink: true };
     var dc = dayCounters_();
     var key = 'DL:' + addrTag_(lc.email);
-    if (dc.get(key) >= LIMITS.deviceLinksPerLeaderPerDay) return '';
+    if (dc.get(key) >= LIMITS.deviceLinksPerLeaderPerDay) return { cap: true };
     dc.bump(key);
-    return issueLeaderToken_(lc.leader);
+    return { k: issueToken_('leader', lc.email, t.expires) };
   });
-  if (!k) return { ok: false, error: TEXT.deviceLinkCap };
-  return { ok: true, k: k };
+  if (out.relink) return relink_();
+  if (out.cap) return { ok: false, error: TEXT.deviceLinkCap };
+  return { ok: true, k: out.k };
 }
 
 /**

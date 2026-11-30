@@ -55,7 +55,11 @@ How a volunteer is known (no Google account needed):
 >    no third-party scripts (analytics, widgets) to any page there (section 6).
 > 4. Run section 12's **Remembered**, **One device, one slot** and **Sign out on this device**
 >    tests, then send the leaders the new LEADER-GUIDE (*This device remembers you*, *On a
->    shared computer*).
+>    shared computer*). Tell them: on a shared computer, get in with **Sign in with Google**
+>    (it leaves no link behind); if they opened their emailed link there, **Sign out
+>    everywhere** when done, or clear that browser's history (the emailed link keeps working
+>    and the history holds it). A device's sign-in from an emailed link lasts no longer than
+>    that link.
 > Coming from 2.8: this box covers 2.8.1 too (the steps are the same); also run section 12's
 > **Up to 5 devices** test.
 
@@ -1157,10 +1161,13 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   phone (already remembered): your page opens, and the count is still just one more than at
   the start, not two (the phone swapped its old sign-in for a new one of its own; the extra
   row is the email's link, which another device could still open). Then open the same email's
-  link on the computer: the count goes up by one (the computer gets a sign-in of its own).
+  link on the computer: the count stays the same, or goes up by one only if the computer was
+  not signed in (a signed-in computer swaps its sign-in for one of its own from this email).
 - [ ] **Sign out on this device** (2.8.2). On the computer tap **•••** > **Sign out on this
   device**: *You are signed out on this device.* above **Sign in with Google** and **Email me
-  a leader link**. Reload `leader.html`: the same sign-in screen (it forgot you). On the phone
+  a leader link**; since the computer opened the emailed link, a second sentence says the
+  emailed link still works and to use **Sign out everywhere** or clear the history on a
+  shared computer. Reload `leader.html`: the same sign-in screen (it forgot you). On the phone
   tap **New**: the form opens (the phone is still signed in, even though both opened the same
   email). Sign in on the computer again. Opportunities says **Signed in as** your name under
   its title.

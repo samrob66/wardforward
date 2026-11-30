@@ -31,15 +31,20 @@ emailed link on two of them: each gets a sign-in of its own, so signing out on o
 other signed in. Signing in again, or opening a new emailed link, on a device that already
 remembers you replaces that device's sign-in instead of taking another. The emailed link itself
 also takes one of the 5 (so you can still open it on another device) until 90 days pass or it
-is the oldest when a 6th comes. A 6th signs you out on the one made longest ago; a page still
+is the oldest when a 6th comes. A device's sign-in from an emailed link lasts no longer than
+that link (90 days from when it was sent). A 6th signs you out on the one made longest ago; a page still
 open there then says the link expired, so sign in there again. **Sign out everywhere** (below)
 signs you out on all of them.
 
-**On a shared computer** (a ward clerk's office, a library), tap **•••** at the top of
-Opportunities, then **Sign out on this device** when you are done. That device forgets you and
-its sign-in ends; your phone and other devices stay signed in (even if you opened the same
-emailed link on them). Before you start on a shared computer, check the **Signed in as** line
-at the top: if it isn't you, sign that person out on this device first. If you open an old link
+**On a shared computer** (a ward clerk's office, a library), get in with **Sign in with
+Google**, not your emailed link: a Google sign-in works once and leaves no link behind, while
+an emailed link stays in the browser's history and keeps working after you leave. Before you
+start, check the **Signed in as** line at the top: if it isn't you, sign that person out on this
+device first. When you are done, tap **•••** at the top of Opportunities, then **Sign out on
+this device**. That device forgets you and its sign-in ends; your phone and other devices stay
+signed in (even if you opened the same emailed link on them). If you did open your emailed link
+there, the page reminds you that the link still works: use **Sign out everywhere** when you are
+done (you get a new link by email), or clear that browser's history. If you open an old link
 that no longer works on a device that remembers someone, the page says *That link no longer
 works. You are signed in on this device as …*. If the page can't reach the
 portal at that moment, it still forgets you and says so; then use **Sign out everywhere** when
