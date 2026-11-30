@@ -126,6 +126,23 @@ function revokeTokens_(kind, subject) {
   });
 }
 
+/**
+ * Removes exactly one leader token, the one this raw value hashes to (2.8.2: Sign out on this
+ * device frees that device's slot of LIMITS.leaderTokensPerLeader). Nothing else is touched.
+ */
+function revokeLeaderToken_(raw) {
+  if (!isRawToken_(raw)) return;
+  var hash = sha256Hex_(raw);
+  withLock_(function () {
+    var t = systemTab_(SYS_TAB.tokens);
+    t.removeMany(
+      t.rows().filter(function (r) {
+        return r.Kind === 'leader' && String(r.Hash) === hash;
+      })
+    );
+  });
+}
+
 function leaders_() {
   return serviceTab_(TAB.leaders)
     .rows()

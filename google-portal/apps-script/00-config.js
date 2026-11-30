@@ -70,6 +70,7 @@ var TEXT = {
   bishopricOnly: 'Only the bishopric can do this.',
   councilOnly: 'Needs help soon is for the ward council and the bishopric.',
   signOutDone: 'You are signed out on every device. We emailed you a new leader link.',
+  signOutDeviceDone: 'You are signed out on this device.',
   progressUnknown: 'That checklist step was not found.',
   progressAuto: 'Shown on portal ticks itself when the opportunity is shown on the Service Opportunities page.',
   // Google sign-in (2.8, decision 30): one plain message per way a pass can fail.

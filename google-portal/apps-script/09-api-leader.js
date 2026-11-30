@@ -666,6 +666,17 @@ function apiSignOutEverywhere_(data) {
   return { ok: true, message: TEXT.signOutDone };
 }
 
+/**
+ * Sign out on this device (2.8.2): the leader page forgets its remembered link and this ends that
+ * one link, so the device's slot is free. The leader's other devices stay signed in.
+ */
+function apiSignOutDevice_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  revokeLeaderToken_(data.k);
+  return { ok: true, message: TEXT.signOutDeviceDone };
+}
+
 // ---------- approvals ----------
 
 /** The Volunteers row and first post for an address, with the data read once. */
