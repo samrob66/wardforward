@@ -1075,7 +1075,9 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
    Properties need no new deployment.
 9. Run **Service Portal > Check health**: the line **OK Google sign-in set up (…)** should show.
    Make sure the hub owner has uploaded the 2.8 `leader.html` (Make hub files) first; the old
-   page ignores the sign-in.
+   page ignores the sign-in. Until then (and while you test with hub_url empty), set
+   **LEADER_PAGE_URL** to web_app_url followed by `?page=leader`, and change it to the hub's
+   `leader.html` once the hub has the new page.
 
 **Test it** (once now, and after any change). Write down what happens at each step.
 
