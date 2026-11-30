@@ -990,7 +990,9 @@ help soon", quota reserve and health email.
     own and keeps that; if `deviceLink` fails it keeps the emailed one. A `signin` token is
     already the device's own; with storage blocked `deviceLink` is never called. The emailed
     token stays live so another device can open the same email; it holds a slot but is the
-    oldest, so the cap ends it first. The main tabs show **Signed in as** the leader, and a dead
+    oldest, so the cap ends it first. Beside its own link the page keeps a short FNV
+    fingerprint (never the link) of the email it came from, so a second tab opening the same
+    email uses the device's link instead of ending it. The main tabs show **Signed in as** the leader, and a dead
     new link that falls back to the remembered one says *That link no longer works. You are
     signed in on this device as …*. The stored link can be read by any page on the hub's
     origin: keep it for the hub only, with no third-party scripts (SETUP-GUIDE section 6).
