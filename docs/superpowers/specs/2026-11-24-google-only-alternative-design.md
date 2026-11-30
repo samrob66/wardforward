@@ -945,10 +945,23 @@ help soon", quota reserve and health email.
     skew (checked again under the lock), and that the nonce is unused (its SHA-256 kept in
     Tokens, Kind `signin`, until an hour after the pass expired, by absolute time so a clock
     change can't drop it early, under the lock), then gives a Leaders-tab address an ordinary leader link, the
-    same as an emailed one (90 days, replaces the older one, revoked by Sign out everywhere).
+    same as an emailed one (90 days, revoked by Sign out everywhere; in 2.8 it replaced the
+    older one, changed by 2.8.1 below).
     Settings `signin_url` shows a **Sign in with Google** button on the leader page's no-link
     screen and adds "Or sign in with Google any time" to leader-link emails. Emailed leader
     links stay as the backup. Who is a leader and what each may do are unchanged.
+
+    **2.8.1: signed in on up to 5 devices** (Sam, 2026-11-29: "Yes, keep them signed in on up
+    to 5 devices"). In 2.8 a new leader link ended the leader's older one, so signing in on the
+    phone signed the computer out. Now issuing a leader token (`issueLeaderToken_`: Google
+    sign-in, an emailed link, Send leader links, Request a leader link; one rule for all of
+    them) keeps the leader's other live tokens, up to `LIMITS.leaderTokensPerLeader` (5) per
+    normalized email. A 6th ends the oldest live one (by Created, then row order), so 5 remain.
+    Expired tokens don't count (and are cleared when a new one is issued); revoked ones are
+    already gone. **Sign out everywhere** still ends all of them and emails one new link.
+    Removing or changing a Leaders row still ends every link at once (the link is checked
+    against the Leaders tab on every use). My sign-ups links still keep one per address. No
+    sheet change: same Tokens rows, GP_VERSION unchanged.
 
 ## 13. Settled with Sam, and open questions
 

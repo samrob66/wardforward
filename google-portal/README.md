@@ -34,6 +34,9 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
 2.8 plan (leaders sign in with Google through a second, separate sign-in project; spec
 `docs/superpowers/specs/2026-11-29-google-portal-google-signin-design.md`, decision 30):
 `docs/superpowers/plans/2026-11-29-google-portal-2.8-google-signin.md`.
+2.8.1 plan (a leader stays signed in on up to 5 devices: a new leader link no longer ends the
+older ones, a 6th ends the oldest, Sign out everywhere ends all; decision 30's 2.8.1 note):
+`docs/superpowers/plans/2026-11-29-google-portal-2.8.1-five-devices.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -86,7 +89,9 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
   `signin`, absolute expiry time in Subject) until an hour after it expired, expiry re-checked under
   the lock, and the secret (`SIGNIN_SECRET`, Script Properties in
   both projects), the pass and the nonce never reach the Log, Outbox, Counters, cache, an email
-  or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`).
+  or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`). Every leader
+  link, emailed or from a sign-in, follows one rule (2.8.1): up to `LIMITS.leaderTokensPerLeader`
+  (5) stay live per leader, a 6th ends the oldest, Sign out everywhere ends them all.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
   text neutralized, dates kept as text). Every email goes through `sendOrQueue_()` in
   `06-mail.js` (one recipient, footer, daily reserve).

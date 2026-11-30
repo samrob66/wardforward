@@ -13,9 +13,13 @@ click **Sign in with Google** again.
 **Your emailed link (the backup).** You can also open your leader page from a personal link
 emailed to you. If you don't have one (or it expired after 90 days), open the leader page, type
 your email and click **Email me a leader link**. Keep the link to yourself: whoever has it can
-act as you on the leader page. Signing in with Google, or asking for a new emailed link, gives
-you a new leader link and ends the one before it: a page still open on another device then says
-the link expired; sign in there again.
+act as you on the leader page.
+
+**Up to 5 devices** (2.8.1). You stay signed in on up to 5 devices (a phone, a computer, a
+tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
+sign you out on the others. Each sign-in and each new emailed link counts as one, from the moment
+it is made. A 6th signs you out on the one made longest ago; a page still open there then says
+the link expired, so sign in there again. **Sign out everywhere** (below) signs you out on all of them.
 
 **Finding your way** (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
 open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
@@ -163,8 +167,9 @@ from it.
 
 **Sign out everywhere.** If your link may have been forwarded, tap **•••** at the top of
 Opportunities, then **Sign out everywhere**.
-The old link stops working and a new one is emailed to you. Open the newest link on every device
-you use (phone, computer), or **Sign in with Google** again. If a page is still open with an old link, it shows *This leader link
+You are signed out on every device (every link you had stops working) and a new link is emailed
+to you. Open the newest link on every device you use (phone, computer), or **Sign in with
+Google** again on each. If a page is still open with an old link, it shows *This leader link
 has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
 open a form. Nothing you type there can be saved: copy it, then open the newest link.
 

@@ -88,6 +88,10 @@ covers that with a "Use a different account" link (§4).
   "email me a link" form, when `signin_url` is set. Leader-link emails add one line: "Or sign
   in with Google any time: <signin_url>". The hub sections card and LEADER-GUIDE mention it.
 - **Emailed leader links stay** exactly as they are (Sam: "Yes" to keeping them as a backup).
+- **2.8.1 (later the same day):** a new leader token no longer ends the older one. A leader stays
+  signed in on up to 5 devices (emailed links and Google sign-ins alike); a 6th ends the oldest;
+  Sign out everywhere ends them all. See decision 30's 2.8.1 note in
+  `2026-11-24-google-only-alternative-design.md`.
 
 ## 6. Not changing
 

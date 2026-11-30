@@ -37,6 +37,19 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.8** (Google sign-in), 2.8.1 keeps a leader signed in on up to 5
+> devices instead of one. Do this once, signed in to the shared account in a private window.
+> Nothing in the sheets changes, every leader link keeps working, and the sign-in project
+> (`dist/signin/`) is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Make hub files** and give the hub owner the new `leader.html` (section 6, steps
+>    1–3). Only its **Sign out everywhere** question changed (it now says every device).
+> 4. Run section 12's **Up to 5 devices** test, then send the leaders the new LEADER-GUIDE
+>    (*Up to 5 devices*).
+
 > **If you already set up before 2.8** (before leaders could sign in with Google), do this once,
 > signed in to the shared account in a private window. Nothing you typed changes, and every
 > emailed leader link keeps working:
@@ -1023,7 +1036,8 @@ public pages keep using the old one until step 4.
 
 With this, a leader opens the leader page, clicks **Sign in with Google**, and lands on their
 own leader page: no emailed link needed. The emailed link stays as the backup (section 7), and
-**Send leader links** and **Sign out everywhere** work as before. The leader's Google address
+**Send leader links** and **Sign out everywhere** work as before. A leader stays signed in on
+up to 5 devices at once (2.8.1), however each one got in. The leader's Google address
 must be the one on the Leaders tab.
 
 It uses a **second, small Apps Script project, the sign-in project**. It is separate from the
@@ -1098,9 +1112,13 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   asks. Tap **Use a different account**, pick the other account: you should come back to the
   sign-in page showing that address. If it doesn't come back, write down where it ends up and
   tell whoever maintains the portal (the account chooser's address may need changing).
-- [ ] **One leader link at a time.** Signing in on the phone gives you a new leader link and
-  ends the one on the computer, just as asking for a new emailed link does: the computer's page
-  then says the link expired and offers **Sign in with Google** again.
+- [ ] **Up to 5 devices.** With the computer's leader page still open, sign in on the phone and
+  open your leader page there. Then on the computer tap **New**: the form opens as usual (the
+  computer is still signed in). A leader stays signed in on up to 5 devices; a 6th sign-in or
+  new emailed link signs out the one made longest ago.
+- [ ] **Sign out everywhere.** On the phone tap **•••** > **Sign out everywhere** (and OK). On
+  the computer tap **New** again: a box says the link expired and offers **Sign in with
+  Google**. Sign in there again; the computer opens Opportunities.
 
 **Updating the sign-in project later** (only when a release says `dist/signin/` changed): paste
 the new `dist/signin/Code.gs` over its `Code.gs`, Save, then **Deploy > Manage deployments >
