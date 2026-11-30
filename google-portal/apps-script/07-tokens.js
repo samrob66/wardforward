@@ -5,26 +5,68 @@
  * email; My sign-ups) and leader (subject = normalized email).
  */
 
-/** Kinds where a new token replaces the subject's older ones. */
-var SINGLE_TOKEN_KINDS = ['leader', 'me'];
+/** Kinds where a new token replaces the subject's older ones (My sign-ups links). */
+var SINGLE_TOKEN_KINDS = ['me'];
 
 function isRawToken_(raw) {
   return typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw);
 }
 
-/** Stores the hash and returns the raw token. A new leader or My sign-ups link deletes that subject's older ones. */
+/** Leader tokens belong to a normalized email; other kinds compare their subject as text. */
+function sameTokenSubject_(kind, a, b) {
+  if (kind === 'leader') return normEmail(a) === normEmail(b);
+  return String(a) === String(b);
+}
+
+/**
+ * The leader's token rows to remove before a new one is added (2.8.1, decision 30): their expired
+ * ones, and the oldest live ones beyond LIMITS.leaderTokensPerLeader - 1, so that with the new one
+ * at most LIMITS.leaderTokensPerLeader stay live. Oldest = earliest Created, then row order (the
+ * order they were made) within the same minute.
+ */
+function leaderTokensToDrop_(rows, subject, nowLocal) {
+  var mine = [];
+  rows.forEach(function (r, i) {
+    if (r.Kind === 'leader' && sameTokenSubject_('leader', r.Subject, subject)) mine.push({ r: r, i: i });
+  });
+  var expired = [];
+  var live = [];
+  mine.forEach(function (x) {
+    if (!x.r.Expires || x.r.Expires <= nowLocal) expired.push(x);
+    else live.push(x);
+  });
+  live.sort(function (x, y) {
+    var a = String(x.r.Created || '');
+    var b = String(y.r.Created || '');
+    if (a !== b) return a < b ? -1 : 1;
+    return x.i - y.i;
+  });
+  var over = Math.max(0, live.length - (LIMITS.leaderTokensPerLeader - 1));
+  return expired.concat(live.slice(0, over)).map(function (x) {
+    return x.r;
+  });
+}
+
+/**
+ * Stores the hash and returns the raw token. A new My sign-ups link deletes that address's older
+ * ones. A new leader token keeps the leader's other live ones, up to LIMITS.leaderTokensPerLeader
+ * (2.8.1: signed in on up to 5 devices; the 6th ends the oldest), and clears their expired ones.
+ */
 function issueToken_(kind, subject, expiresLocal) {
   var raw = newToken_();
   withLock_(function () {
     var t = systemTab_(SYS_TAB.tokens);
+    var now = nowLocal_();
+    var drop = [];
     if (SINGLE_TOKEN_KINDS.indexOf(kind) >= 0) {
-      t.removeMany(
-        t.rows().filter(function (r) {
-          return r.Kind === kind && String(r.Subject) === String(subject);
-        })
-      );
+      drop = t.rows().filter(function (r) {
+        return r.Kind === kind && String(r.Subject) === String(subject);
+      });
+    } else if (kind === 'leader') {
+      drop = leaderTokensToDrop_(t.rows(), subject, now);
     }
-    t.append({ Hash: sha256Hex_(raw), Kind: kind, Subject: subject, Expires: expiresLocal, Created: nowLocal_() });
+    if (drop.length) t.removeMany(drop);
+    t.append({ Hash: sha256Hex_(raw), Kind: kind, Subject: subject, Expires: expiresLocal, Created: now });
   });
   return raw;
 }
@@ -72,12 +114,13 @@ function issueMeToken_(email, signups, slotsById) {
   return issueToken_('me', e, addDays(last, 30) + ' 23:59');
 }
 
+/** Removes every token of this kind for this subject (Sign out everywhere: all of a leader's). */
 function revokeTokens_(kind, subject) {
   withLock_(function () {
     var t = systemTab_(SYS_TAB.tokens);
     t.removeMany(
       t.rows().filter(function (r) {
-        return r.Kind === kind && String(r.Subject) === String(subject);
+        return r.Kind === kind && sameTokenSubject_(kind, r.Subject, subject);
       })
     );
   });
@@ -119,8 +162,10 @@ function pageUrl_(s, page, hash) {
 }
 
 /**
- * A new leader link for this Leaders row (LEADER_LINK_DAYS), replacing the leader's older one.
- * The emailed link and Google sign-in (2.8) both get theirs here.
+ * A new leader link for this Leaders row (LEADER_LINK_DAYS). The emailed link, Send leader links,
+ * Request a leader link and Google sign-in (2.8) all get theirs here and follow one rule (2.8.1):
+ * the leader's other live links keep working, up to LIMITS.leaderTokensPerLeader, and a new one
+ * beyond that ends the oldest. Sign out everywhere (revokeTokens_) ends them all.
  */
 function issueLeaderToken_(leader) {
   var now = nowLocal_();

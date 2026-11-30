@@ -376,7 +376,7 @@ GP.footer();
         icon: 'lock',
         label: 'Sign out everywhere',
         run: function () {
-          if (!window.confirm('Sign out everywhere? Your current link stops working and we email you a new one.')) return;
+          if (!window.confirm('Sign out everywhere? You will be signed out on every device, and we will email you a new leader link.')) return;
           call('signOutEverywhere').then(function (res) {
             GP.show(main, el('div', { class: 'gp-signin' }, [GP.message(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res))]));
           }, failed);

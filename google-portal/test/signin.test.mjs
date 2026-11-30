@@ -150,13 +150,14 @@ describe('the signin action', () => {
     expect(gp.fakes.mail.sent).toEqual([]); // no email for a Google sign-in
   });
 
-  it('replaces the older leader link and is revoked by Sign out everywhere, like an emailed link', () => {
+  it('keeps the older leader link working (2.8.1) and is revoked by Sign out everywhere, like an emailed link', () => {
     const gp = setup();
     const emailed = gp.issueLeaderToken_(gp.leaderByEmail_('bishop.example@example.test'));
     const r = gp.apiSignin_({ pass: pass(gp).pass });
-    expect(gp.leaderFromLink_(emailed)).toBe(null);
+    expect(gp.leaderFromLink_(emailed).Name).toBe('Bishop Example');
     gp.apiSignOutEverywhere_({ k: r.k });
     expect(gp.leaderFromLink_(r.k)).toBe(null);
+    expect(gp.leaderFromLink_(emailed)).toBe(null);
   });
 
   it('an address that normalizes to a Leaders row (case, spaces) is that leader', () => {

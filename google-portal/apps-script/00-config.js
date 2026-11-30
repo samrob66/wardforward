@@ -69,7 +69,7 @@ var TEXT = {
   tooManyPasted: 'Paste at most 2,000 addresses at a time.',
   bishopricOnly: 'Only the bishopric can do this.',
   councilOnly: 'Needs help soon is for the ward council and the bishopric.',
-  signOutDone: 'We emailed you a new leader link. The old one no longer works.',
+  signOutDone: 'You are signed out on every device. We emailed you a new leader link.',
   progressUnknown: 'That checklist step was not found.',
   progressAuto: 'Shown on portal ticks itself when the opportunity is shown on the Service Opportunities page.',
   // Google sign-in (2.8, decision 30): one plain message per way a pass can fail.
@@ -91,6 +91,8 @@ var LIMITS = {
   signupEmailsPerAddressPerDay: 3,
   signupsPerPostPerMinute: 10,
   leaderLinksPerAddressPerDay: 3,
+  // Live leader links (emailed or Google sign-in) per leader: signed in on up to 5 devices (2.8.1).
+  leaderTokensPerLeader: 5,
   confirmEmailsPerAddressPerDay: 3,
   meLinksPerAddressPerDay: 3,
   // Google sign-in (2.8): tries a minute for the whole ward, and sign-ins a day per address.

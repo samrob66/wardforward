@@ -170,11 +170,11 @@ describe('sign-ups on the leader page', () => {
     expect(gp.fakes.system.rowsOf('Tokens').some((t) => t.Subject === id)).toBe(false);
   });
 
-  it('sign out everywhere replaces the link', () => {
+  it('sign out everywhere ends the link and emails a new one', () => {
     const gp = setup();
     const k = linkFor(gp, 'sister.example@example.test');
     const r = plain(gp.apiSignOutEverywhere_({ k }));
-    expect(r).toEqual({ ok: true, message: 'We emailed you a new leader link. The old one no longer works.' });
+    expect(r).toEqual({ ok: true, message: 'You are signed out on every device. We emailed you a new leader link.' });
     expect(plain(gp.apiWhoami_({ k })).relink).toBe(true);
     const k2 = /#k=([0-9a-f]{64})/.exec(gp.fakes.mail.sent[0].body)[1];
     expect(plain(gp.apiWhoami_({ k: k2 })).ok).toBe(true);

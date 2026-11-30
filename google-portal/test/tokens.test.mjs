@@ -65,12 +65,12 @@ describe('leader links', () => {
     expect(gp.leaderFromLink_(k2)).toBeNull();
   });
 
-  it('a new link replaces the old one', () => {
+  it('a new link keeps the older one working (2.8.1: up to 5 live links per leader)', () => {
     const gp = loadPortal({ seed: true });
     gp.sendLeaderLink_(leaderRow(gp, 'sister.example@example.test'));
     gp.sendLeaderLink_(leaderRow(gp, 'sister.example@example.test'));
     const [k1, k2] = gp.fakes.mail.sent.map((m) => linkFrom(m.body));
-    expect(gp.leaderFromLink_(k1)).toBeNull();
+    expect(gp.leaderFromLink_(k1).Name).toBe('Sister Example');
     expect(gp.leaderFromLink_(k2).Name).toBe('Sister Example');
   });
 
