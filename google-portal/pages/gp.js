@@ -113,6 +113,65 @@ var GP = (function () {
       .join('&');
   }
 
+  // ---------- remembered on this device (2.8.2) ----------
+
+  /**
+   * A storage key of its own for this portal: prefix + a short hash (FNV-1a, base 36) of the web
+   * app address, so two portals on one hub origin never share a key.
+   */
+  function portalKey(prefix) {
+    var s = String(cfg.webAppUrl || '');
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return prefix + h.toString(36);
+  }
+
+  /** window.localStorage, or null when the browser blocks it (reading it can throw). */
+  function localStore() {
+    try {
+      var ls = window.localStorage;
+      return ls && typeof ls.getItem === 'function' ? ls : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The stored text, or '' when there is none or storage is blocked. Never throws. */
+  function storeGet(key) {
+    try {
+      var ls = localStore();
+      var v = ls ? ls.getItem(key) : null;
+      return typeof v === 'string' ? v : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Stores the text; true only when it reads back as written (some frames keep nothing). */
+  function storeSet(key, value) {
+    try {
+      var ls = localStore();
+      if (!ls) return false;
+      ls.setItem(key, value);
+      return ls.getItem(key) === value;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Removes the key; never throws. */
+  function storeRemove(key) {
+    try {
+      var ls = localStore();
+      if (ls) ls.removeItem(key);
+    } catch (e) {
+      // nothing was stored, or it can't be reached
+    }
+  }
+
   /** Address of another portal page: hub file, or the web app's ?page= in the fallback. */
   function pageUrl(page, h) {
     var tail = hashString(h);
@@ -176,8 +235,14 @@ var GP = (function () {
     if (c && !cfg.contact) c.className += ' gp-hidden';
   }
 
-  function unreachable(page) {
-    var url = cfg.webAppUrl + '?page=' + page + (window.location && window.location.hash ? window.location.hash : '');
+  /**
+   * "Try this link instead": the script's own page. h ({k: …}) is what goes after # (2.8.2: the
+   * leader page passes its remembered link, which is no longer in the address bar); without it,
+   * whatever is after # now. Never in the query string.
+   */
+  function unreachable(page, h) {
+    var tail = h ? hashString(h) : '';
+    var url = cfg.webAppUrl + '?page=' + page + (tail ? '#' + tail : window.location && window.location.hash ? window.location.hash : '');
     return el('div', { class: 'gp-alert', role: 'alert' }, [
       "Can't load right now. Try this link instead: ",
       el('a', { href: url }, url),
@@ -543,6 +608,10 @@ var GP = (function () {
     setHash: setHash,
     parseHash: parseHash,
     pageUrl: pageUrl,
+    portalKey: portalKey,
+    storeGet: storeGet,
+    storeSet: storeSet,
+    storeRemove: storeRemove,
     el: el,
     $: $,
     clear: clear,

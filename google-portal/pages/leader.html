@@ -33,6 +33,9 @@ GP.footer();
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var K = '';
   var me = null;
+  // 2.8.2: this device remembers its leader link under a key of this portal's own.
+  var KEY = GP.portalKey('gp_leader_k_');
+  var triedStored = false;
   var state = {
     tab: 'opps',
     past: false,
@@ -66,6 +69,7 @@ GP.footer();
     return GP.call(action, data).then(function (res) {
       if (res && res.relink) {
         learnSignin(res);
+        forget(K);
         if (!me) {
           showRequest(res.error);
         } else if (!state.relink) {
@@ -93,7 +97,38 @@ GP.footer();
 
   function failed(err, box) {
     if (err && err.handled) return;
-    GP.show(box || main, GP.unreachable('leader'));
+    GP.show(box || main, GP.unreachable('leader', K ? { k: K } : null));
+  }
+
+  // ---------- this device remembers the link (2.8.2) ----------
+
+  /** The link this device remembers, or ''. Anything that isn't a link is dropped. */
+  function storedToken() {
+    var v = GP.storeGet(KEY);
+    if (v && !/^[0-9a-f]{64}$/.test(v)) {
+      GP.storeRemove(KEY);
+      return '';
+    }
+    return v;
+  }
+
+  /**
+   * Keeps a link that works on this device. Once it is kept, #k leaves the address bar (when it
+   * came from there) and a different link this device kept before is ended, so one device holds
+   * one of the leader's 5 slots. When it can't be kept, #k stays so a reload still works (2.8.1).
+   */
+  function remember(k, fromAddress) {
+    var old = storedToken();
+    if (!GP.storeSet(KEY, k)) return false;
+    if (fromAddress) GP.setHash('');
+    if (old && old !== k) GP.call('signOutDevice', { k: old }).then(function () {}, function () {});
+    return true;
+  }
+
+  /** Forgets a dead link, unless this device already keeps a different (newer) one. */
+  function forget(k) {
+    var v = storedToken();
+    if (v && v === k) GP.storeRemove(KEY);
   }
 
   function flash(kind, text) {
@@ -150,16 +185,22 @@ GP.footer();
     GP.show(main, el('div', { class: 'gp-signin' }, requestParts(error)));
   }
 
-  /** The no-link screen: asks whether Google sign-in is set up, then shows the button and the form. */
-  function askForLink() {
+  /**
+   * The no-link screen: asks whether Google sign-in is set up, then shows the button and the form.
+   * note: a message above them (Sign out on this device), or nothing.
+   */
+  function askForLink(note) {
+    var draw = function () {
+      var head = GP.$('gp-head');
+      if (head) head.className = 'gp-head gp-signin';
+      GP.show(main, el('div', { class: 'gp-signin' }, [note || null].concat(requestParts(''))));
+    };
     GP.call('signinInfo', {}).then(
       function (res) {
         learnSignin(res);
-        showRequest('');
+        draw();
       },
-      function () {
-        showRequest('');
-      }
+      draw
     );
   }
 
@@ -173,15 +214,16 @@ GP.footer();
 
   /**
    * A Google sign-in pass (#pass=…, 2.8): out of the address bar first, then to the script. A good
-   * one comes back as a leader link, kept like an emailed one (#k=…).
+   * one comes back as a leader link. The signin answer shows it works, so this device keeps it
+   * at once (2.8.2) and never puts it in the address bar; when it can't be kept, it is kept like
+   * an emailed one (#k=…), as in 2.8.1.
    */
   function signIn(pass) {
     GP.setHash('');
     GP.call('signin', { pass: pass }).then(function (res) {
       if (res && res.ok && res.k) {
-        K = res.k;
-        GP.setHash({ k: K });
-        return start();
+        if (!remember(res.k, false)) GP.setHash({ k: res.k });
+        return start(res.k, {});
       }
       showSigninRefused(res);
     }, failed);
@@ -369,15 +411,58 @@ GP.footer();
     if (n && typeof n.focus === 'function') n.focus();
   }
 
-  /** The page-level ••• (who is signed in, Sign out everywhere). */
+  /** Leaves the signed-in page: no link in memory, in the address bar or (with clear) on this device. */
+  function leavePage(clear) {
+    if (clear) GP.storeRemove(KEY);
+    K = '';
+    me = null;
+    GP.setHash('');
+  }
+
+  /**
+   * Sign out on this device (2.8.2): ends this device's link (signOutDevice), forgets it, and shows
+   * the no-link screen. The device forgets it even when the portal can't be reached.
+   */
+  function signOutDevice() {
+    var k = K;
+    var other = storedToken();
+    leavePage(true);
+    // Another tab may have kept a newer link here; it is forgotten too, so end it as well.
+    if (other && other !== k) GP.call('signOutDevice', { k: other }).then(function () {}, function () {});
+    GP.call('signOutDevice', { k: k })
+      .then(
+        function (res) {
+          return !!(res && (res.ok || res.relink));
+        },
+        function () {
+          return false;
+        }
+      )
+      .then(function (ok) {
+        askForLink(
+          ok
+            ? GP.message('ok', 'You are signed out on this device.')
+            : GP.message('alert', "This device has forgotten your sign-in, but we couldn't reach the portal to end the link. If others use this device, use Sign out everywhere when you can.")
+        );
+      });
+  }
+
+  /** The page-level ••• (who is signed in, Sign out on this device, Sign out everywhere). */
   function accountMenu() {
     openSheet('Signed in as ' + me.leader.name + (me.leader.organization ? ', ' + me.leader.organization : ''), [
+      {
+        icon: 'user',
+        label: 'Sign out on this device',
+        run: signOutDevice,
+      },
       {
         icon: 'lock',
         label: 'Sign out everywhere',
         run: function () {
           if (!window.confirm('Sign out everywhere? You will be signed out on every device, and we will email you a new leader link.')) return;
           call('signOutEverywhere').then(function (res) {
+            // Every link of this leader has ended, this device's too: forget it here as well.
+            if (res.ok) leavePage(true);
             GP.show(main, el('div', { class: 'gp-signin' }, [GP.message(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res))]));
           }, failed);
         },
@@ -2156,9 +2241,31 @@ GP.footer();
 
   // ---------- start ----------
 
-  function start() {
-    call('whoami').then(function (res) {
+  /**
+   * Opens the page with link k. opts.fresh: it came from #k (kept on this device once whoami says
+   * it works); opts.stored: this device's remembered link; opts.fallbackK: the remembered link to
+   * try once when a fresh one is dead; opts.error: why that fresh one failed.
+   */
+  function start(k, opts) {
+    opts = opts || {};
+    K = k;
+    if (opts.stored) triedStored = true;
+    GP.call('whoami', { k: K }).then(function (res) {
+      if (res && res.relink) {
+        learnSignin(res);
+        forget(K);
+        K = '';
+        // A dead new link never strands this device: its remembered link is tried, once.
+        if (opts.fallbackK && !triedStored) {
+          if (opts.fresh) GP.setHash('');
+          return start(opts.fallbackK, { stored: true, error: res.error });
+        }
+        // A dead remembered link: the normal no-link screen, never an error page and never again.
+        if (opts.stored) return showRequest(opts.error || '');
+        return showRequest(res.error);
+      }
       if (!res.ok) return GP.show(main, GP.message('alert', GP.errorText(res)));
+      if (opts.fresh) remember(K, true);
       me = res;
       lastLinkCheck = new Date().getTime();
       render();
@@ -2168,9 +2275,10 @@ GP.footer();
 
   GP.hash().then(function (h) {
     if (h.pass) return signIn(h.pass);
-    K = h.k || '';
-    if (!K) return askForLink();
-    start();
+    var stored = storedToken();
+    if (h.k) return start(h.k, { fresh: true, fallbackK: stored && stored !== h.k ? stored : '' });
+    if (stored) return start(stored, { stored: true });
+    askForLink();
   });
 
   // Coming back to the page (another tab, another app): check the link again, at most once a minute.
