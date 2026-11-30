@@ -7430,26 +7430,38 @@ function hubGivingSource_(s) {
 
 /**
  * hubGivingSource_ plus the giving form's link (the short forms.gle link when Google gives one,
- * as on the Forms tab). Returns {card: {link, formId, from, to} or null, why}.
+ * as on the Forms tab). Returns {card: {link, formId, from, to} or null, source, why}: source
+ * without a card means a card was due but its form couldn't be opened or its link used.
  */
 function hubGiving_(s) {
   var g = hubGivingSource_(s);
-  if (!g.source) return { card: null, why: g.why };
+  if (!g.source) return { card: null, source: null, why: g.why };
   var link = '';
   try {
     link = formPublicUrl_(g.source.formId);
   } catch (e) {
-    return { card: null, why: 'its form could not be opened (' + clip(e && e.message ? e.message : e, 120) + ').' };
+    return { card: null, source: g.source, why: 'its form could not be opened (' + clip(e && e.message ? e.message : e, 120) + ').' };
   }
-  if (!isSafeHubLink_(link)) return { card: null, why: 'its form link is not a plain https address.' };
-  return { card: merge_({ link: link }, g.source), why: '' };
+  if (!isSafeHubLink_(link)) return { card: null, source: g.source, why: 'its form link is not a plain https address.' };
+  return { card: merge_({ link: link }, g.source), source: g.source, why: '' };
 }
 
-/** Script property: what the last Make hub files wrote for the Christmas card (formId|from|to, or none). */
+/**
+ * Script property: what the last Make hub files wrote for the Christmas card. formId|from|to (a
+ * card); nocard|formId|from|to (a card was due but couldn't be made); none (no card was due; also
+ * what 2.9 before review round 2 wrote for both kinds of no card).
+ */
 var HUB_XMAS_PROP = 'HUB_XMAS';
+var HUB_XMAS_NOCARD = 'nocard|';
 
 function hubXmasStamp_(card) {
   return card ? [card.formId, card.from, card.to].join('|') : 'none';
+}
+
+/** The stamp Make hub files keeps for hubGiving_'s answer. */
+function hubXmasMadeStamp_(giving) {
+  if (giving.card) return hubXmasStamp_(giving.card);
+  return giving.source ? HUB_XMAS_NOCARD + hubXmasStamp_(giving.source) : 'none';
 }
 
 /**
@@ -7463,9 +7475,10 @@ function hubXmasLine_(s) {
   var src = hubGivingSource_(s).source;
   var now = hubXmasStamp_(src);
   if (now === made) return made === 'none' ? null : [true, 'Hub Christmas card: hub-sections.html has the current giving form and dates.'];
-  // Made without a card although one was expected then too: the form couldn't be opened, or its
-  // link wasn't a plain https address (hubGiving_), not a change since.
-  if (made === 'none' && src) {
+  // Made without a card although the same card was due then: the form couldn't be opened, or its
+  // link wasn't a plain https address (hubGiving_), not a change since. Any other mismatch
+  // (including an older plain 'none') is a change.
+  if (src && made === HUB_XMAS_NOCARD + now) {
     return [
       false,
       "Hub Christmas card: hub-sections.html has no Christmas card but one is expected (Make hub files couldn't open the giving form or use its link). Run Service Portal > Make hub files again; if this stays, check the giving form.",
@@ -7507,7 +7520,7 @@ function gpMenuMakeHubFiles() {
     var stale = folder.getFilesByName(name);
     while (stale.hasNext()) stale.next().setTrashed(true);
   });
-  props_().setProperty(HUB_XMAS_PROP, hubXmasStamp_(giving.card));
+  props_().setProperty(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
   var xmas = giving.card
     ? 'hub-sections.html has the Christmas card (Offer to give at Christmas): it shows from ' + giving.card.from + ' to ' + giving.card.to +
       " (month-day, by each visitor's own date). After the giving form is remade or the dates change, run Make hub files again."
@@ -8483,4 +8496,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "bb4bf1b5233e";
+var GP_BUILD = "e40327989c82";

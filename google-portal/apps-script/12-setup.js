@@ -375,26 +375,38 @@ function hubGivingSource_(s) {
 
 /**
  * hubGivingSource_ plus the giving form's link (the short forms.gle link when Google gives one,
- * as on the Forms tab). Returns {card: {link, formId, from, to} or null, why}.
+ * as on the Forms tab). Returns {card: {link, formId, from, to} or null, source, why}: source
+ * without a card means a card was due but its form couldn't be opened or its link used.
  */
 function hubGiving_(s) {
   var g = hubGivingSource_(s);
-  if (!g.source) return { card: null, why: g.why };
+  if (!g.source) return { card: null, source: null, why: g.why };
   var link = '';
   try {
     link = formPublicUrl_(g.source.formId);
   } catch (e) {
-    return { card: null, why: 'its form could not be opened (' + clip(e && e.message ? e.message : e, 120) + ').' };
+    return { card: null, source: g.source, why: 'its form could not be opened (' + clip(e && e.message ? e.message : e, 120) + ').' };
   }
-  if (!isSafeHubLink_(link)) return { card: null, why: 'its form link is not a plain https address.' };
-  return { card: merge_({ link: link }, g.source), why: '' };
+  if (!isSafeHubLink_(link)) return { card: null, source: g.source, why: 'its form link is not a plain https address.' };
+  return { card: merge_({ link: link }, g.source), source: g.source, why: '' };
 }
 
-/** Script property: what the last Make hub files wrote for the Christmas card (formId|from|to, or none). */
+/**
+ * Script property: what the last Make hub files wrote for the Christmas card. formId|from|to (a
+ * card); nocard|formId|from|to (a card was due but couldn't be made); none (no card was due; also
+ * what 2.9 before review round 2 wrote for both kinds of no card).
+ */
 var HUB_XMAS_PROP = 'HUB_XMAS';
+var HUB_XMAS_NOCARD = 'nocard|';
 
 function hubXmasStamp_(card) {
   return card ? [card.formId, card.from, card.to].join('|') : 'none';
+}
+
+/** The stamp Make hub files keeps for hubGiving_'s answer. */
+function hubXmasMadeStamp_(giving) {
+  if (giving.card) return hubXmasStamp_(giving.card);
+  return giving.source ? HUB_XMAS_NOCARD + hubXmasStamp_(giving.source) : 'none';
 }
 
 /**
@@ -408,9 +420,10 @@ function hubXmasLine_(s) {
   var src = hubGivingSource_(s).source;
   var now = hubXmasStamp_(src);
   if (now === made) return made === 'none' ? null : [true, 'Hub Christmas card: hub-sections.html has the current giving form and dates.'];
-  // Made without a card although one was expected then too: the form couldn't be opened, or its
-  // link wasn't a plain https address (hubGiving_), not a change since.
-  if (made === 'none' && src) {
+  // Made without a card although the same card was due then: the form couldn't be opened, or its
+  // link wasn't a plain https address (hubGiving_), not a change since. Any other mismatch
+  // (including an older plain 'none') is a change.
+  if (src && made === HUB_XMAS_NOCARD + now) {
     return [
       false,
       "Hub Christmas card: hub-sections.html has no Christmas card but one is expected (Make hub files couldn't open the giving form or use its link). Run Service Portal > Make hub files again; if this stays, check the giving form.",
@@ -452,7 +465,7 @@ function gpMenuMakeHubFiles() {
     var stale = folder.getFilesByName(name);
     while (stale.hasNext()) stale.next().setTrashed(true);
   });
-  props_().setProperty(HUB_XMAS_PROP, hubXmasStamp_(giving.card));
+  props_().setProperty(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
   var xmas = giving.card
     ? 'hub-sections.html has the Christmas card (Offer to give at Christmas): it shows from ' + giving.card.from + ' to ' + giving.card.to +
       " (month-day, by each visitor's own date). After the giving form is remade or the dates change, run Make hub files again."

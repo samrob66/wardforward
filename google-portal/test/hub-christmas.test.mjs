@@ -429,7 +429,7 @@ describe('task 4: Check health says when the hub file\'s Christmas card is out o
     gp.fakes.cache.clear();
     gp.gpMenuMakeHubFiles();
     expect(gp.fakes.alerts.at(-1)).toMatch(/hub-sections\.html has no Christmas card: its form could not be opened/);
-    expect(gp.fakes.props.get('HUB_XMAS')).toBe('none');
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe(`nocard|${id}|11-15|12-25`);
     gp.fakes.forms.set(id, form);
     gp.gpBegin_();
     expect(hubLine(gp)).toEqual([
@@ -438,6 +438,66 @@ describe('task 4: Check health says when the hub file\'s Christmas card is out o
     gp.gpMenuMakeHubFiles();
     gp.gpBegin_();
     expect(hubLine(gp)[0]).toMatch(/^OK Hub Christmas card/);
+  });
+
+  const CHANGED =
+    'PROBLEM Hub Christmas card: the giving form, the Christmas dates or whether the card shows changed after Make hub files made hub-sections.html. Run Service Portal > Make hub files and give the hub owner the new hub-sections.html part.';
+
+  it('(A) un-archiving the giving row after Make hub files is a change, not a form that could not be opened', () => {
+    const gp = afterSetUp();
+    const c = gp.serviceTab_('Categories');
+    c.update(c.find('Id', 'christmas-giving'), { Archived: true });
+    gp.gpBegin_();
+    gp.gpMenuMakeHubFiles();
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe('none');
+    c.update(c.find('Id', 'christmas-giving'), { Archived: false });
+    gp.gpBegin_();
+    expect(hubLine(gp)).toEqual([CHANGED]);
+  });
+
+  it('(B) filling in both dates after Make hub files ran with them empty is a change', () => {
+    const gp = afterSetUp();
+    setSetting(gp, 'christmas_card_from', '');
+    setSetting(gp, 'christmas_card_to', '');
+    gp.gpMenuMakeHubFiles();
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe('none');
+    setSetting(gp, 'christmas_card_from', '12-01');
+    setSetting(gp, 'christmas_card_to', '01-06');
+    expect(hubLine(gp)).toEqual([CHANGED]);
+  });
+
+  it('(C) Set up making the giving form after Make hub files is a change', () => {
+    const gp = afterSetUp();
+    const files = gp.systemTab_('Request files');
+    const row = files.find('Category id', 'christmas-giving');
+    const formId = row['Form id'];
+    files.update(row, { 'Form id': '' }); // as before Set up made the form
+    gp.gpBegin_();
+    gp.gpMenuMakeHubFiles();
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe('none');
+    files.update(files.find('Category id', 'christmas-giving'), { 'Form id': formId });
+    gp.gpBegin_();
+    expect(hubLine(gp)).toEqual([CHANGED]);
+  });
+
+  it('a form that could not be opened, then new dates: a change, not "could not open"', () => {
+    const gp = afterSetUp();
+    const id = givingId(gp);
+    const form = gp.fakes.forms.get(id);
+    gp.fakes.forms.delete(id);
+    gp.fakes.cache.clear();
+    gp.gpMenuMakeHubFiles();
+    expect(gp.fakes.props.get('HUB_XMAS')).toBe(`nocard|${id}|11-15|12-25`);
+    gp.fakes.forms.set(id, form);
+    setSetting(gp, 'christmas_card_to', '01-06');
+    expect(hubLine(gp)).toEqual([CHANGED]);
+  });
+
+  it('a plain none stamp from before review round 2, with a card due now, says changed', () => {
+    const gp = afterSetUp();
+    gp.fakes.props.set('HUB_XMAS', 'none');
+    gp.gpBegin_();
+    expect(hubLine(gp)).toEqual([CHANGED]);
   });
 
   it('Make hub files says whether hub-sections.html has the Christmas card, and why not', () => {
