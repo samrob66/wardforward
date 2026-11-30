@@ -541,7 +541,10 @@ describe('remember this device (2.8.2, b1): each device gets its own link, even 
     const store = await storeWith(OLD);
     const DEV = 'd'.repeat(64);
     const page = await open({ whoami: whoamiFor([OLD, NEW, DEV]), listPosts: LIST, signOutDevice: { ok: true }, deviceLink: { ok: true, k: DEV } }, { hash: '#k=' + NEW, store });
-    expect([...store.map.values()]).toEqual([DEV]);
+    const key = keysOf(store).find((k) => /^gp_leader_k_[0-9a-z]+$/.test(k));
+    expect(store.map.get(key)).toBe(DEV);
+    // Beside it only a short fingerprint of the email's link, never a link.
+    expect([...store.map.values()].filter((v) => /^[0-9a-f]{64}$/.test(v))).toEqual([DEV]);
     const order = page.calls().map((c) => c[0] + ':' + c[1].k);
     expect(order.indexOf('signOutDevice:' + OLD)).toBeGreaterThan(order.indexOf('whoami:' + NEW));
     expect(order.indexOf('deviceLink:' + NEW)).toBeGreaterThan(order.indexOf('signOutDevice:' + OLD));
@@ -630,6 +633,45 @@ describe('remember this device (2.8.2, b1): each device gets its own link, even 
     await page.menu('Sign out on this device');
     expect(p.works(dev2)).toBe(false);
     expect(store.map.size).toBe(0);
+  });
+
+  it('the same email opened again on this device (a second tab) uses the device\'s own link: nothing ended, nothing new', async () => {
+    const store = storage();
+    const DEV = 'd'.repeat(64);
+    await open({ whoami: whoamiFor([NEW, DEV]), listPosts: LIST, deviceLink: { ok: true, k: DEV } }, { hash: '#k=' + NEW, store });
+    expect([...store.map.values()]).toContain(DEV);
+    expect([...store.map.values()]).not.toContain(NEW); // the email's link itself is never kept beside it
+    const tab2 = await open({ whoami: whoamiFor([NEW, DEV]), listPosts: LIST, deviceLink: { ok: true, k: 'e'.repeat(64) } }, { hash: '#k=' + NEW, store });
+    expect(tab2.calls().filter((c) => ['whoami', 'deviceLink', 'signOutDevice'].includes(c[0]))).toEqual([['whoami', { k: DEV }]]);
+    expect(tab2.location.hash).toBe('');
+    expect(tab2.text()).toContain('Opportunities');
+    expect(tab2.text()).not.toContain('That link no longer works');
+  });
+
+  it('the same email again after the device\'s own link ended: carries on with the email, as a new device link', async () => {
+    const store = storage();
+    const DEV = 'd'.repeat(64);
+    const DEV2 = 'e'.repeat(64);
+    await open({ whoami: whoamiFor([NEW, DEV]), listPosts: LIST, deviceLink: { ok: true, k: DEV } }, { hash: '#k=' + NEW, store });
+    const page = await open({ whoami: whoamiFor([NEW, DEV2]), listPosts: LIST, deviceLink: { ok: true, k: DEV2 } }, { hash: '#k=' + NEW, store });
+    expect(page.calls().filter((c) => c[0] === 'whoami').map((c) => c[1].k)).toEqual([DEV, NEW]);
+    expect([...store.map.values()]).toContain(DEV2);
+    expect(page.text()).toContain('Opportunities');
+  });
+
+  it('end to end: one email in two tabs of one browser, then Sign out everywhere in the first (DRAFT-8 rows 1.5, 1.6)', async () => {
+    const p = realPortal();
+    const emailed = p.emailed();
+    const store = storage();
+    const tab1 = await open(p.answers, { hash: '#k=' + emailed, store });
+    const tab2 = await open(p.answers, { hash: '#k=' + emailed, store });
+    expect(p.live()).toBe(2); // the email's link and this browser's own: the second tab added nothing
+    expect(tab2.text()).toContain('Signed in as Bishop Example');
+    await tab1.menu('Sign out everywhere');
+    expect(tab1.text()).toContain('You are signed out on every device.');
+    expect(store.map.size).toBe(0);
+    await tab2.click(tab2.all().find((n) => n.tagName === 'nav').children.find((b) => b && /Opportunities/.test(b.textContent)));
+    expect(tab2.all().some((n) => n.id === 'gp-relink')).toBe(true);
   });
 
   it('end to end: the 5-cap still holds when many devices open one email', async () => {

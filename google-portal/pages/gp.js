@@ -120,13 +120,18 @@ var GP = (function () {
    * app address, so two portals on one hub origin never share a key.
    */
   function portalKey(prefix) {
-    var s = String(cfg.webAppUrl || '');
+    return prefix + fingerprint(cfg.webAppUrl);
+  }
+
+  /** A short one-way fingerprint of a text (FNV-1a, 32 bits, base 36): tells texts apart, keeps none. */
+  function fingerprint(text) {
+    var s = String(text || '');
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
       h ^= s.charCodeAt(i);
       h = Math.imul(h, 0x01000193) >>> 0;
     }
-    return prefix + h.toString(36);
+    return h.toString(36);
   }
 
   /** window.localStorage, or null when the browser blocks it (reading it can throw). */
@@ -610,6 +615,7 @@ var GP = (function () {
     parseHash: parseHash,
     pageUrl: pageUrl,
     portalKey: portalKey,
+    fingerprint: fingerprint,
     storeGet: storeGet,
     storeSet: storeSet,
     storeRemove: storeRemove,

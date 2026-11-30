@@ -35,6 +35,9 @@ GP.footer();
   var me = null;
   // 2.8.2: this device remembers its leader link under a key of this portal's own.
   var KEY = GP.portalKey('gp_leader_k_');
+  // Which emailed link this device's own link was made from (a fingerprint, never the link), so a
+  // second tab opening the same email uses the device's link instead of ending it.
+  var SRC = KEY + '_from';
   var triedStored = false;
   var state = {
     tab: 'opps',
@@ -107,6 +110,7 @@ GP.footer();
     var v = GP.storeGet(KEY);
     if (v && !/^[0-9a-f]{64}$/.test(v)) {
       GP.storeRemove(KEY);
+      GP.storeRemove(SRC);
       return '';
     }
     return v;
@@ -120,6 +124,7 @@ GP.footer();
   function remember(k, fromAddress) {
     var old = storedToken();
     if (!GP.storeSet(KEY, k)) return false;
+    GP.storeRemove(SRC);
     if (fromAddress) GP.setHash('');
     var revoked = old && old !== k ? GP.call('signOutDevice', { k: old }).then(noop, noop) : Promise.resolve();
     // An emailed link may be opened on other devices too: swap it for this device's own (b1).
@@ -142,6 +147,7 @@ GP.footer();
       if (!mine) return;
       if (me && K === emailed && storedToken() === emailed && GP.storeSet(KEY, mine)) {
         K = mine;
+        GP.storeSet(SRC, GP.fingerprint(emailed));
         return;
       }
       GP.call('signOutDevice', { k: mine }).then(noop, noop);
@@ -151,7 +157,10 @@ GP.footer();
   /** Forgets a dead link, unless this device already keeps a different (newer) one. */
   function forget(k) {
     var v = storedToken();
-    if (v && v === k) GP.storeRemove(KEY);
+    if (v && v === k) {
+      GP.storeRemove(KEY);
+      GP.storeRemove(SRC);
+    }
   }
 
   function flash(kind, text) {
@@ -440,7 +449,10 @@ GP.footer();
 
   /** Leaves the signed-in page: no link in memory, in the address bar or (with clear) on this device. */
   function leavePage(clear) {
-    if (clear) GP.storeRemove(KEY);
+    if (clear) {
+      GP.storeRemove(KEY);
+      GP.storeRemove(SRC);
+    }
     K = '';
     me = null;
     GP.setHash('');
@@ -2279,7 +2291,9 @@ GP.footer();
    * Opens the page with link k. opts.fresh: it came from #k (kept on this device once whoami says
    * it works); opts.stored: this device's remembered link; opts.fallbackK: the remembered link to
    * try once when a fresh one is dead; opts.error: why that fresh one failed; opts.deadLink: this
-   * is that fallback (the page then says the link didn't work and whose page it opened).
+   * is that fallback (the page then says the link didn't work and whose page it opened);
+   * opts.sameEmail: the emailed link this device's own link was made from (another tab opened the
+   * same email), tried with its own email link if the device's link has ended.
    */
   function start(k, opts) {
     opts = opts || {};
@@ -2290,6 +2304,8 @@ GP.footer();
         learnSignin(res);
         forget(K);
         K = '';
+        // This device's own link from that email is gone: carry on with the email's link itself.
+        if (opts.sameEmail) return start(opts.sameEmail, { fresh: true });
         // A dead new link never strands this device: its remembered link is tried, once.
         if (opts.fallbackK && !triedStored) {
           if (opts.fresh) GP.setHash('');
@@ -2301,6 +2317,7 @@ GP.footer();
       }
       if (!res.ok) return GP.show(main, GP.message('alert', GP.errorText(res)));
       if (opts.fresh) remember(K, true);
+      if (opts.sameEmail) GP.setHash('');
       // The remembered link may be someone else's (a shared device): say whose page this is.
       if (opts.deadLink) flash('alert', 'That link no longer works. You are signed in on this device as ' + res.leader.name + '.');
       me = res;
@@ -2313,6 +2330,8 @@ GP.footer();
   GP.hash().then(function (h) {
     if (h.pass) return signIn(h.pass);
     var stored = storedToken();
+    // The same email opened again on this device (another tab): use the device's own link.
+    if (h.k && stored && stored !== h.k && GP.storeGet(SRC) === GP.fingerprint(h.k)) return start(stored, { stored: true, sameEmail: h.k });
     if (h.k) return start(h.k, { fresh: true, fallbackK: stored && stored !== h.k ? stored : '' });
     if (stored) return start(stored, { stored: true });
     askForLink();
