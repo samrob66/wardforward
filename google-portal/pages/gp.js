@@ -82,6 +82,29 @@ var GP = (function () {
     return Promise.resolve(parseHash(window.location.hash));
   }
 
+  /**
+   * Replaces the part of the address after # without a new history entry (2.8: the sign-in pass
+   * leaves the address bar at once). h: an object ({k: …}) or '' to remove it. The fallback page
+   * lives in Google's frame, so it asks google.script.history, keeping ?page=<this page>.
+   */
+  function setHash(h) {
+    var tail = typeof h === 'string' ? h : hashString(h);
+    try {
+      if (cfg.fallback) {
+        if (typeof google !== 'undefined' && google.script && google.script.history) google.script.history.replace(null, { page: cfg.page }, tail);
+        return;
+      }
+      var loc = window.location;
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', tail ? '#' + tail : (loc.pathname || '') + (loc.search || ''));
+      } else {
+        loc.hash = tail;
+      }
+    } catch (e) {
+      // the page still works; only the address bar keeps the old part
+    }
+  }
+
   function hashString(h) {
     return Object.keys(h || {})
       .map(function (k) {
@@ -517,6 +540,7 @@ var GP = (function () {
     config: config,
     call: call,
     hash: hash,
+    setHash: setHash,
     parseHash: parseHash,
     pageUrl: pageUrl,
     el: el,

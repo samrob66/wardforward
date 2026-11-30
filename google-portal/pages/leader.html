@@ -48,6 +48,8 @@ GP.footer();
     vol: { q: '', f: 'all', sort: 'name' },
   };
   var lastLinkCheck = 0;
+  // Google sign-in (2.8): where Sign in with Google and Use a different account go ('' = not set up).
+  var signin = { url: '', chooser: '' };
   var sheetHost = el('div', { class: 'gp-sheethost' });
   var pipHost = null;
   var bannerHost = null;
@@ -63,6 +65,7 @@ GP.footer();
     data.k = K;
     return GP.call(action, data).then(function (res) {
       if (res && res.relink) {
+        learnSignin(res);
         if (!me) {
           showRequest(res.error);
         } else if (!state.relink) {
@@ -133,10 +136,55 @@ GP.footer();
     return GP.chip(kind === 'confirmed' ? 'approved' : kind, su.status);
   }
 
-  // ---------- request a link ----------
+  // ---------- request a link, or sign in with Google ----------
+
+  /** Remembers signinUrl / chooserUrl from an answer that carries them (signinInfo, relink, signin). */
+  function learnSignin(res) {
+    if (res && typeof res.signinUrl === 'string') {
+      signin.url = res.signinUrl;
+      signin.chooser = typeof res.chooserUrl === 'string' ? res.chooserUrl : '';
+    }
+  }
 
   function showRequest(error) {
     GP.show(main, el('div', { class: 'gp-signin' }, requestParts(error)));
+  }
+
+  /** The no-link screen: asks whether Google sign-in is set up, then shows the button and the form. */
+  function askForLink() {
+    GP.call('signinInfo', {}).then(
+      function (res) {
+        learnSignin(res);
+        showRequest('');
+      },
+      function () {
+        showRequest('');
+      }
+    );
+  }
+
+  /** A refused sign-in: its message, Use a different account (when given), then the no-link screen. */
+  function showSigninRefused(res) {
+    learnSignin(res);
+    var parts = requestParts(GP.errorText(res));
+    if (signin.chooser) parts.splice(1, 0, el('p', {}, [el('a', { href: signin.chooser, target: '_top' }, 'Use a different account')]));
+    GP.show(main, el('div', { class: 'gp-signin' }, parts));
+  }
+
+  /**
+   * A Google sign-in pass (#pass=…, 2.8): out of the address bar first, then to the script. A good
+   * one comes back as a leader link, kept like an emailed one (#k=…).
+   */
+  function signIn(pass) {
+    GP.setHash('');
+    GP.call('signin', { pass: pass }).then(function (res) {
+      if (res && res.ok && res.k) {
+        K = res.k;
+        GP.setHash({ k: K });
+        return start();
+      }
+      showSigninRefused(res);
+    }, failed);
   }
 
   /** The "Email me a leader link" box. */
@@ -166,7 +214,14 @@ GP.footer();
     );
     return [
       error ? GP.message('alert', error) : null,
-      el('p', {}, 'Leaders open this page with a personal link sent by email. Type your email and we will send you one.'),
+      signin.url ? el('p', {}, [el('a', { class: 'gp-btn gp-block', href: signin.url, target: '_top' }, 'Sign in with Google')]) : null,
+      el(
+        'p',
+        {},
+        signin.url
+          ? 'Or type your email and we will send you a personal leader link.'
+          : 'Leaders open this page with a personal link sent by email. Type your email and we will send you one.'
+      ),
       form,
       out,
     ];
@@ -2101,9 +2156,7 @@ GP.footer();
 
   // ---------- start ----------
 
-  GP.hash().then(function (h) {
-    K = h.k || '';
-    if (!K) return showRequest('');
+  function start() {
     call('whoami').then(function (res) {
       if (!res.ok) return GP.show(main, GP.message('alert', GP.errorText(res)));
       me = res;
@@ -2111,6 +2164,13 @@ GP.footer();
       render();
       loadWaitingCount();
     }, failed);
+  }
+
+  GP.hash().then(function (h) {
+    if (h.pass) return signIn(h.pass);
+    K = h.k || '';
+    if (!K) return askForLink();
+    start();
   });
 
   // Coming back to the page (another tab, another app): check the link again, at most once a minute.
