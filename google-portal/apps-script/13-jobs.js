@@ -322,8 +322,11 @@ function gpDaily(e) {
     var today = now.slice(0, 10);
     withLock_(function () {
       var tokensT = systemTab_(SYS_TAB.tokens);
+      var nowS = Math.floor(new Date().getTime() / 1000);
       tokensT.removeMany(
         tokensT.rows().filter(function (t) {
+          // A used Google sign-in pass (2.8) goes by its absolute time, never by local text.
+          if (t.Kind === SIGNIN_NONCE_KIND) return signinRowGone_(t, nowS, now);
           return !t.Expires || t.Expires <= now;
         })
       );

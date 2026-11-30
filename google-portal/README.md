@@ -83,7 +83,8 @@ in-page QR codes, two plain meals forms, existing forms never rebuilt; spec
 - Google sign-in (2.8): the pass (`b64url(email|exp|nonce).b64url(HMAC-SHA256)`, 5 minutes)
   travels only after `#` and in POST bodies, never in a query string; its signature is compared
   in constant time (`safeEqual_`), its nonce is kept only as a SHA-256 in Tokens (Kind
-  `signin`) until it would have expired, and the secret (`SIGNIN_SECRET`, Script Properties in
+  `signin`, absolute expiry time in Subject) until an hour after it expired, expiry re-checked under
+  the lock, and the secret (`SIGNIN_SECRET`, Script Properties in
   both projects), the pass and the nonce never reach the Log, Outbox, Counters, cache, an email
   or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`).
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula

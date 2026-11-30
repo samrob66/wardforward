@@ -942,8 +942,9 @@ help soon", quota reserve and health email.
     projects' Script Properties; made once by Set up, shown by Service Portal > Show sign-in
     secret). The leader page removes it from the address bar at once and POSTs it (`signin`);
     the main script checks the signature in constant time, the 5-minute expiry with 60 s of
-    skew, and that the nonce is unused (its SHA-256 kept in Tokens, Kind `signin`, until it would
-    have expired, under the lock), then gives a Leaders-tab address an ordinary leader link, the
+    skew (checked again under the lock), and that the nonce is unused (its SHA-256 kept in
+    Tokens, Kind `signin`, until an hour after the pass expired, by absolute time so a clock
+    change can't drop it early, under the lock), then gives a Leaders-tab address an ordinary leader link, the
     same as an emailed one (90 days, replaces the older one, revoked by Sign out everywhere).
     Settings `signin_url` shows a **Sign in with Google** button on the leader page's no-link
     screen and adds "Or sign in with Google any time" to leader-link emails. Emailed leader

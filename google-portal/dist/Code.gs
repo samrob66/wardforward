@@ -86,6 +86,7 @@ var TEXT = {
   signinExpired: 'This sign-in has expired. Please sign in with Google again.',
   signinUsed: 'This sign-in was already used. Please sign in with Google again.',
   signinTooMany: 'Too many sign-ins right now. Please try again in a few minutes.',
+  signinDailyCap: "You've signed in many times today. Try again tomorrow, or use your emailed leader link.",
 };
 
 /** "This Google account (<email>) isn't on the leaders list. …" (2.8). */
@@ -395,8 +396,8 @@ var FIELD_NOTES = {
   system: {
     Tokens: {
       Hash: ['A fingerprint of an emailed link or a used Google sign-in pass (never the link or pass itself). Script only.', 'Example: 3f9a… (64 letters and digits)'],
-      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader. signin: a Google sign-in pass already used, kept a few minutes so it works only once.', 'Example: cancel'],
-      Subject: ['What it acts on: a sign-up id or an address.', 'Blank for signin rows.', 'Example: u1a2b3'],
+      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader. signin: a Google sign-in pass already used, kept about an hour so it works only once.', 'Example: cancel'],
+      Subject: ['What it acts on: a sign-up id or an address.', 'signin rows: when the row may go, in seconds since 1970 (UTC).', 'Example: u1a2b3'],
       Expires: ['When the link stops working (ward time).', 'Example: 2026-12-04 23:59'],
       Created: ['When it was made.', 'Example: 2026-12-01 10:00'],
     },
@@ -585,6 +586,8 @@ var LEADER_LINK_DAYS = 90;
 /** Google sign-in (2.8): a pass lasts this long; clocks may differ by SIGNIN_SKEW_SECONDS. */
 var SIGNIN_PASS_SECONDS = 300;
 var SIGNIN_SKEW_SECONDS = 60;
+/** A used pass's row stays this long after exp + skew, by absolute time (no clock change drops it early). */
+var SIGNIN_KEEP_SECONDS = 3600;
 var CONFIRM_LINK_HOURS = 48;
 var LOG_KEEP_DAYS = 90;
 var FAILED_MAIL_KEEP_DAYS = 7;
@@ -7891,8 +7894,11 @@ function gpDaily(e) {
     var today = now.slice(0, 10);
     withLock_(function () {
       var tokensT = systemTab_(SYS_TAB.tokens);
+      var nowS = Math.floor(new Date().getTime() / 1000);
       tokensT.removeMany(
         tokensT.rows().filter(function (t) {
+          // A used Google sign-in pass (2.8) goes by its absolute time, never by local text.
+          if (t.Kind === SIGNIN_NONCE_KIND) return signinRowGone_(t, nowS, now);
           return !t.Expires || t.Expires <= now;
         })
       );
@@ -7942,9 +7948,9 @@ function gpDaily(e) {
  * (web-safe base64 without '=' padding, exp in seconds, a pass lasts SIGNIN_PASS_SECONDS). The
  * leader page removes it from the address bar at once and POSTs it here (action signin). Checks,
  * each failing closed with one plain message: the secret is set here; the signature (compared in
- * constant time); not expired (SIGNIN_SKEW_SECONDS of clock difference allowed); the nonce never
- * seen before (its SHA-256 kept in the Tokens tab, Kind signin, until the pass would have expired,
- * under the lock); then a Leaders-tab address gets an ordinary leader link (issueLeaderToken_, the
+ * constant time); not expired (SIGNIN_SKEW_SECONDS of clock difference allowed; checked again
+ * under the lock); the nonce never seen before (its SHA-256 kept in the Tokens tab, Kind signin,
+ * until an hour after the pass expired, by the absolute time in Subject, under the lock); then a Leaders-tab address gets an ordinary leader link (issueLeaderToken_, the
  * same as an emailed one). The secret, the pass and the nonce are never logged, cached, counted,
  * emailed or answered.
  *
@@ -8060,11 +8066,29 @@ function signinFail_(s, error) {
 }
 
 /**
- * 'YYYY-MM-DD HH:mm' (ward time) of the first whole minute strictly after a moment in seconds, so
- * a row whose Expires is that minute is still there at the moment itself (rows go when Expires <= now).
+ * 'YYYY-MM-DD HH:mm' (ward time) of the first whole minute strictly after a moment in seconds.
+ * Shown in a used pass's Expires for people reading the Tokens tab; the purge decides from the
+ * absolute time in Subject (signinRowGone_), never from this local text.
  */
 function localMinuteAfter_(seconds) {
   return Utilities.formatDate(new Date((Math.floor(seconds / 60) + 1) * 60000), wardTz_(), 'yyyy-MM-dd HH:mm');
+}
+
+/**
+ * May this used-pass row (Kind signin) go now? Its Subject holds the absolute time it may go, in
+ * seconds since 1970 (UTC): exp + skew + SIGNIN_KEEP_SECONDS, so a clock change (daylight saving
+ * ending repeats a local hour) can never make it go early. A row without a number there (edited
+ * by hand) falls back to its Expires text.
+ */
+function signinRowGone_(row, nowS, nowLocal) {
+  var until = Number(row.Subject);
+  if (String(row.Subject).trim() !== '' && isFinite(until) && until > 0) return until <= nowS;
+  return !row.Expires || row.Expires <= nowLocal;
+}
+
+/** The per-minute counter key for a bucket ('SI_' well-signed passes, 'SIB_' bad ones). */
+function signinMinuteKey_(prefix, nowS) {
+  return prefix + Math.floor(nowS / 60);
 }
 
 /**
@@ -8075,35 +8099,50 @@ function apiSignin_(data) {
   var s = settings_();
   var secret = signinSecret_();
   if (!secret) return signinFail_(s, TEXT.signinNotSetUp);
-  // Every try counts, good or bad, before any work: the whole ward, per minute (cache).
-  var minuteKey = 'SI_' + nowLocal_().replace(/[^0-9]/g, '');
+  // The signature first: it is cheap and touches no data. Only well-signed passes count toward the
+  // ward's per-minute limit; bad ones have their own bucket, so junk can never lock leaders out.
+  var v = verifyPass_(data && data.pass, secret, new Date().getTime());
+  var nowS0 = Math.floor(new Date().getTime() / 1000);
+  if (!v.ok && v.why !== 'expired') {
+    if (v.why === 'notSetUp') return signinFail_(s, TEXT.signinNotSetUp);
+    var badKey = signinMinuteKey_('SIB_', nowS0);
+    if (readCount_(badKey) >= LIMITS.signinsPerMinute) return signinFail_(s, TEXT.signinTooMany);
+    bumpCount_(badKey);
+    return signinFail_(s, TEXT.signinBad);
+  }
+  var minuteKey = signinMinuteKey_('SI_', nowS0);
   if (readCount_(minuteKey) >= LIMITS.signinsPerMinute) return signinFail_(s, TEXT.signinTooMany);
   bumpCount_(minuteKey);
-  var v = verifyPass_(data && data.pass, secret, new Date().getTime());
-  if (!v.ok) return signinFail_(s, v.why === 'expired' ? TEXT.signinExpired : v.why === 'notSetUp' ? TEXT.signinNotSetUp : TEXT.signinBad);
+  if (!v.ok) return signinFail_(s, TEXT.signinExpired);
   var nonceHash = sha256Hex_('signin|' + v.nonce);
   var email = normEmail(v.email);
   var outcome = withLock_(function () {
+    // One clock reading, taken under the lock, decides both the expiry and the purge: a pass that
+    // waited for the lock past its expiry is refused before any row can go.
+    var nowS = Math.floor(new Date().getTime() / 1000);
+    if (v.exp < nowS - SIGNIN_SKEW_SECONDS) return 'expired';
     var t = systemTab_(SYS_TAB.tokens);
-    var now = nowLocal_();
+    var nowLocal = nowLocal_();
     var all = t.rows();
     var stale = all.filter(function (r) {
-      return r.Kind === SIGNIN_NONCE_KIND && (!r.Expires || r.Expires <= now);
+      return r.Kind === SIGNIN_NONCE_KIND && signinRowGone_(r, nowS, nowLocal);
     });
     if (stale.length) t.removeMany(stale);
     var seen = all.some(function (r) {
       return r.Kind === SIGNIN_NONCE_KIND && String(r.Hash) === nonceHash && stale.indexOf(r) < 0;
     });
     if (seen) return 'used';
-    t.append({ Hash: nonceHash, Kind: SIGNIN_NONCE_KIND, Subject: '', Expires: localMinuteAfter_(v.exp + SIGNIN_SKEW_SECONDS), Created: now });
+    var until = v.exp + SIGNIN_SKEW_SECONDS + SIGNIN_KEEP_SECONDS;
+    t.append({ Hash: nonceHash, Kind: SIGNIN_NONCE_KIND, Subject: String(until), Expires: localMinuteAfter_(until), Created: nowLocal });
     var dc = dayCounters_();
     var key = 'SI:' + addrTag_(email);
     if (dc.get(key) >= LIMITS.signinsPerAddressPerDay) return 'limit';
     dc.bump(key);
     return 'fresh';
   });
+  if (outcome === 'expired') return signinFail_(s, TEXT.signinExpired);
   if (outcome === 'used') return signinFail_(s, TEXT.signinUsed);
-  if (outcome === 'limit') return signinFail_(s, TEXT.signinTooMany);
+  if (outcome === 'limit') return signinFail_(s, TEXT.signinDailyCap);
   var leader = leaderByEmail_(email);
   if (!leader) {
     log_('google sign-in: not on the leaders list', addrTag_(email));
@@ -8160,4 +8199,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section.\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\").\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  QR code: the card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave the button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Hymnal (2.5): Georgia, navy, a 1px navy rule under each heading, items between hairlines. */\n  .gp-hub-cols { display: grid; grid-template-columns: 1fr; gap: 0 1.25rem; max-width: 760px; margin: 0 auto 1.25rem; font-family: Georgia, 'Times New Roman', serif; color: #2c3a4a; }\n  .gp-hub-section { min-width: 0; margin: 0 0 1rem; }\n  .gp-hub-section h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; font-weight: normal; color: #1d3557; margin: 0 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid #1d3557; }\n  .gp-hub-card { border-top: 1px solid #d9dde3; border-bottom: 1px solid #d9dde3; }\n  .gp-hub-card:hover { background: rgba(29, 53, 87, 0.03); }\n  .gp-hub-top { display: flex; align-items: stretch; }\n  .gp-hub-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding: 0.6rem 0.25rem 0.1rem; text-decoration: none; color: #1d3557; }\n  .gp-hub-icon { flex: none; display: flex; align-items: center; color: #8a7637; }\n  .gp-hub-title { display: block; font-size: 1rem; font-weight: normal; line-height: 1.3; color: #1d3557; }\n  .gp-hub-qr { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-width: 76px; min-height: 44px; padding: 0 0.6rem; background: transparent; border: none; cursor: pointer; color: #1d3557; font-family: inherit; font-size: 0.74rem; line-height: 1.2; text-align: center; }\n  .gp-hub-qr:hover { background: #f4f7fc; }\n  .gp-hub-qr svg { flex: none; width: 1.4em; height: 1.4em; }\n  .gp-hub-main:focus-visible, .gp-hub-qr:focus-visible { outline: 2px solid #1d3557; outline-offset: -2px; }\n  .gp-hub-link { display: block; font-size: 0.78rem; color: #5b6776; padding: 0 0.25rem 0.55rem 2.15rem; }\n</style>\n<div class=\"gp-hub-cols\">\n  <section class=\"gp-hub-section\" aria-labelledby=\"gp-hub-serve\">\n    <h2 id=\"gp-hub-serve\">Service Opportunities</h2>\n    <div class=\"gp-hub-card\">\n      <div class=\"gp-hub-top\">\n        <a class=\"gp-hub-main\" href=\"serve.html\">\n          <span class=\"gp-hub-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></span>\n          <strong class=\"gp-hub-title\">Ways to serve in {{WARD_NAME}}</strong>\n        </a>\n        <button class=\"gp-hub-qr\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n          <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z\"/></svg>\n          Show<br>QR Code\n        </button>\n      </div>\n      <div class=\"gp-hub-link\">{{SERVE_SHORT_LINK}}</div>\n    </div>\n  </section>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "227e5f280f5f";
+var GP_BUILD = "d1e42dcb936f";

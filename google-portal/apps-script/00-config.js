@@ -78,6 +78,7 @@ var TEXT = {
   signinExpired: 'This sign-in has expired. Please sign in with Google again.',
   signinUsed: 'This sign-in was already used. Please sign in with Google again.',
   signinTooMany: 'Too many sign-ins right now. Please try again in a few minutes.',
+  signinDailyCap: "You've signed in many times today. Try again tomorrow, or use your emailed leader link.",
 };
 
 /** "This Google account (<email>) isn't on the leaders list. …" (2.8). */
@@ -387,8 +388,8 @@ var FIELD_NOTES = {
   system: {
     Tokens: {
       Hash: ['A fingerprint of an emailed link or a used Google sign-in pass (never the link or pass itself). Script only.', 'Example: 3f9a… (64 letters and digits)'],
-      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader. signin: a Google sign-in pass already used, kept a few minutes so it works only once.', 'Example: cancel'],
-      Subject: ['What it acts on: a sign-up id or an address.', 'Blank for signin rows.', 'Example: u1a2b3'],
+      Kind: ['What the link does: confirm, cancel, withdraw, me (My sign-ups) or leader. signin: a Google sign-in pass already used, kept about an hour so it works only once.', 'Example: cancel'],
+      Subject: ['What it acts on: a sign-up id or an address.', 'signin rows: when the row may go, in seconds since 1970 (UTC).', 'Example: u1a2b3'],
       Expires: ['When the link stops working (ward time).', 'Example: 2026-12-04 23:59'],
       Created: ['When it was made.', 'Example: 2026-12-01 10:00'],
     },
@@ -577,6 +578,8 @@ var LEADER_LINK_DAYS = 90;
 /** Google sign-in (2.8): a pass lasts this long; clocks may differ by SIGNIN_SKEW_SECONDS. */
 var SIGNIN_PASS_SECONDS = 300;
 var SIGNIN_SKEW_SECONDS = 60;
+/** A used pass's row stays this long after exp + skew, by absolute time (no clock change drops it early). */
+var SIGNIN_KEEP_SECONDS = 3600;
 var CONFIRM_LINK_HOURS = 48;
 var LOG_KEEP_DAYS = 90;
 var FAILED_MAIL_KEEP_DAYS = 7;

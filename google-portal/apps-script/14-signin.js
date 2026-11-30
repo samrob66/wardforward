@@ -8,9 +8,9 @@
  * (web-safe base64 without '=' padding, exp in seconds, a pass lasts SIGNIN_PASS_SECONDS). The
  * leader page removes it from the address bar at once and POSTs it here (action signin). Checks,
  * each failing closed with one plain message: the secret is set here; the signature (compared in
- * constant time); not expired (SIGNIN_SKEW_SECONDS of clock difference allowed); the nonce never
- * seen before (its SHA-256 kept in the Tokens tab, Kind signin, until the pass would have expired,
- * under the lock); then a Leaders-tab address gets an ordinary leader link (issueLeaderToken_, the
+ * constant time); not expired (SIGNIN_SKEW_SECONDS of clock difference allowed; checked again
+ * under the lock); the nonce never seen before (its SHA-256 kept in the Tokens tab, Kind signin,
+ * until an hour after the pass expired, by the absolute time in Subject, under the lock); then a Leaders-tab address gets an ordinary leader link (issueLeaderToken_, the
  * same as an emailed one). The secret, the pass and the nonce are never logged, cached, counted,
  * emailed or answered.
  *
@@ -126,11 +126,29 @@ function signinFail_(s, error) {
 }
 
 /**
- * 'YYYY-MM-DD HH:mm' (ward time) of the first whole minute strictly after a moment in seconds, so
- * a row whose Expires is that minute is still there at the moment itself (rows go when Expires <= now).
+ * 'YYYY-MM-DD HH:mm' (ward time) of the first whole minute strictly after a moment in seconds.
+ * Shown in a used pass's Expires for people reading the Tokens tab; the purge decides from the
+ * absolute time in Subject (signinRowGone_), never from this local text.
  */
 function localMinuteAfter_(seconds) {
   return Utilities.formatDate(new Date((Math.floor(seconds / 60) + 1) * 60000), wardTz_(), 'yyyy-MM-dd HH:mm');
+}
+
+/**
+ * May this used-pass row (Kind signin) go now? Its Subject holds the absolute time it may go, in
+ * seconds since 1970 (UTC): exp + skew + SIGNIN_KEEP_SECONDS, so a clock change (daylight saving
+ * ending repeats a local hour) can never make it go early. A row without a number there (edited
+ * by hand) falls back to its Expires text.
+ */
+function signinRowGone_(row, nowS, nowLocal) {
+  var until = Number(row.Subject);
+  if (String(row.Subject).trim() !== '' && isFinite(until) && until > 0) return until <= nowS;
+  return !row.Expires || row.Expires <= nowLocal;
+}
+
+/** The per-minute counter key for a bucket ('SI_' well-signed passes, 'SIB_' bad ones). */
+function signinMinuteKey_(prefix, nowS) {
+  return prefix + Math.floor(nowS / 60);
 }
 
 /**
@@ -141,35 +159,50 @@ function apiSignin_(data) {
   var s = settings_();
   var secret = signinSecret_();
   if (!secret) return signinFail_(s, TEXT.signinNotSetUp);
-  // Every try counts, good or bad, before any work: the whole ward, per minute (cache).
-  var minuteKey = 'SI_' + nowLocal_().replace(/[^0-9]/g, '');
+  // The signature first: it is cheap and touches no data. Only well-signed passes count toward the
+  // ward's per-minute limit; bad ones have their own bucket, so junk can never lock leaders out.
+  var v = verifyPass_(data && data.pass, secret, new Date().getTime());
+  var nowS0 = Math.floor(new Date().getTime() / 1000);
+  if (!v.ok && v.why !== 'expired') {
+    if (v.why === 'notSetUp') return signinFail_(s, TEXT.signinNotSetUp);
+    var badKey = signinMinuteKey_('SIB_', nowS0);
+    if (readCount_(badKey) >= LIMITS.signinsPerMinute) return signinFail_(s, TEXT.signinTooMany);
+    bumpCount_(badKey);
+    return signinFail_(s, TEXT.signinBad);
+  }
+  var minuteKey = signinMinuteKey_('SI_', nowS0);
   if (readCount_(minuteKey) >= LIMITS.signinsPerMinute) return signinFail_(s, TEXT.signinTooMany);
   bumpCount_(minuteKey);
-  var v = verifyPass_(data && data.pass, secret, new Date().getTime());
-  if (!v.ok) return signinFail_(s, v.why === 'expired' ? TEXT.signinExpired : v.why === 'notSetUp' ? TEXT.signinNotSetUp : TEXT.signinBad);
+  if (!v.ok) return signinFail_(s, TEXT.signinExpired);
   var nonceHash = sha256Hex_('signin|' + v.nonce);
   var email = normEmail(v.email);
   var outcome = withLock_(function () {
+    // One clock reading, taken under the lock, decides both the expiry and the purge: a pass that
+    // waited for the lock past its expiry is refused before any row can go.
+    var nowS = Math.floor(new Date().getTime() / 1000);
+    if (v.exp < nowS - SIGNIN_SKEW_SECONDS) return 'expired';
     var t = systemTab_(SYS_TAB.tokens);
-    var now = nowLocal_();
+    var nowLocal = nowLocal_();
     var all = t.rows();
     var stale = all.filter(function (r) {
-      return r.Kind === SIGNIN_NONCE_KIND && (!r.Expires || r.Expires <= now);
+      return r.Kind === SIGNIN_NONCE_KIND && signinRowGone_(r, nowS, nowLocal);
     });
     if (stale.length) t.removeMany(stale);
     var seen = all.some(function (r) {
       return r.Kind === SIGNIN_NONCE_KIND && String(r.Hash) === nonceHash && stale.indexOf(r) < 0;
     });
     if (seen) return 'used';
-    t.append({ Hash: nonceHash, Kind: SIGNIN_NONCE_KIND, Subject: '', Expires: localMinuteAfter_(v.exp + SIGNIN_SKEW_SECONDS), Created: now });
+    var until = v.exp + SIGNIN_SKEW_SECONDS + SIGNIN_KEEP_SECONDS;
+    t.append({ Hash: nonceHash, Kind: SIGNIN_NONCE_KIND, Subject: String(until), Expires: localMinuteAfter_(until), Created: nowLocal });
     var dc = dayCounters_();
     var key = 'SI:' + addrTag_(email);
     if (dc.get(key) >= LIMITS.signinsPerAddressPerDay) return 'limit';
     dc.bump(key);
     return 'fresh';
   });
+  if (outcome === 'expired') return signinFail_(s, TEXT.signinExpired);
   if (outcome === 'used') return signinFail_(s, TEXT.signinUsed);
-  if (outcome === 'limit') return signinFail_(s, TEXT.signinTooMany);
+  if (outcome === 'limit') return signinFail_(s, TEXT.signinDailyCap);
   var leader = leaderByEmail_(email);
   if (!leader) {
     log_('google sign-in: not on the leaders list', addrTag_(email));

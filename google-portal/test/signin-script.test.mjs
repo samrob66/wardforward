@@ -55,6 +55,13 @@ describe('the sign-in project source', () => {
     expect(gp.doGet({}).html).toContain('Open my leader page');
   });
 
+  it('has exactly one public function, doGet (anything else not ending in _ could be called by a visitor)', () => {
+    const gp = loadSignin({ props: PROPS });
+    const notOurs = new Set(['Session', 'PropertiesService', 'Utilities', 'HtmlService', '__gpNowMs', 'Date', 'setNow', 'props']);
+    const names = Object.getOwnPropertyNames(gp).filter((n) => typeof gp[n] === 'function' && !notOurs.has(n) && !n.endsWith('_'));
+    expect(names).toEqual(['doGet']);
+  });
+
   it('dist/signin is generated from it', () => {
     const lf = (s) => s.replace(/\r\n/g, '\n');
     expect(lf(readFileSync(join(GP_DIR, 'dist', 'signin', 'Code.gs'), 'utf8'))).toBe(buildSigninCode());

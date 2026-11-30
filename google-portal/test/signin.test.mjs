@@ -181,7 +181,7 @@ describe('the signin action', () => {
     expect(tokens(gp).length).toBe(before);
   });
 
-  it('the used pass is kept hashed until it would have expired, then purged', () => {
+  it('the used pass is kept hashed until an hour after it expired (by absolute time), then purged', () => {
     const gp = setup();
     const p = pass(gp);
     gp.apiSignin_({ pass: p.pass });
@@ -189,19 +189,85 @@ describe('the signin action', () => {
     expect(used).toHaveLength(1);
     expect(used[0].Hash).toMatch(/^[0-9a-f]{64}$/);
     expect(used[0].Hash).not.toContain(p.nonce);
-    expect(used[0].Subject).toBe('');
-    expect(used[0].Expires).toBe('2026-12-01 10:07'); // exp (10:05) + 60 s skew, then the next whole minute
+    expect(used[0].Subject).toBe(String(p.exp + 60 + 3600)); // seconds since 1970: exp + skew + an hour
+    expect(used[0].Expires).toBe('2026-12-01 11:07'); // the same moment in ward time, for people reading the tab
     // Still within the skew: the replay is refused, and the row is still there.
     gp.fakes.setNow('2026-12-01 10:06');
     gp.gpBegin_();
-    expect(gp.apiSignin_({ pass: p.pass }).ok).toBe(false);
-    expect(tokens(gp).filter((t) => t.Kind === 'signin')).toHaveLength(1);
-    // After it: the next sign-in purges it (and the old pass is refused as expired anyway).
+    expect(gp.apiSignin_({ pass: p.pass }).error).toMatch(/already used/);
+    // After the skew: refused as expired; the row stays its extra hour.
     gp.fakes.setNow('2026-12-01 10:08');
     gp.gpBegin_();
     expect(gp.apiSignin_({ pass: p.pass }).error).toBe('This sign-in has expired. Please sign in with Google again.');
     expect(gp.apiSignin_({ pass: pass(gp, { email: 'sister.example@example.test' }).pass }).ok).toBe(true);
-    expect(tokens(gp).filter((t) => t.Kind === 'signin').map((t) => t.Expires)).toEqual(['2026-12-01 10:15']);
+    expect(tokens(gp).filter((t) => t.Kind === 'signin')).toHaveLength(2);
+    // An hour later: the next sign-in purges the first one.
+    gp.fakes.setNow('2026-12-01 11:07');
+    gp.gpBegin_();
+    expect(gp.apiSignin_({ pass: pass(gp, { email: 'brother.sample@example.test' }).pass }).ok).toBe(true);
+    expect(tokens(gp).filter((t) => t.Kind === 'signin').map((t) => t.Expires)).toEqual(['2026-12-01 11:15', '2026-12-01 12:14']);
+  });
+
+  it('the night the clocks go back (fall-back), a used pass is never purged early: replays are refused', () => {
+    const gp = setup();
+    const at = (h, m, s = 0) => {
+      gp.fakes.state.nowMs = Date.UTC(2026, 10, 1, h, m, s); // 2026-11-01, UTC; 08:00Z is 02:00 MDT → 01:00 MST
+      gp.gpBegin_();
+    };
+    at(7, 55); // 01:55 MDT
+    const p = pass(gp);
+    expect(gp.apiSignin_({ pass: p.pass }).ok).toBe(true);
+    at(7, 57); // 01:57 MDT: another leader signs in, which runs the purge
+    expect(gp.apiSignin_({ pass: pass(gp, { email: 'sister.example@example.test' }).pass }).ok).toBe(true);
+    for (const [h, m, s] of [[7, 58, 0], [7, 59, 0], [7, 59, 59], [8, 0, 30], [8, 0, 59]]) {
+      at(h, m, s);
+      const r = gp.apiSignin_({ pass: p.pass });
+      expect(r.ok, `${h}:${m}:${s}Z`).toBe(false);
+      expect(r.error).toMatch(/already used|expired/);
+    }
+    expect(tokens(gp).filter((t) => t.Kind === 'leader').map((t) => t.Subject).sort()).toEqual(['bishop.example@example.test', 'sister.example@example.test']);
+    expect(tokens(gp).filter((t) => t.Kind === 'signin')).toHaveLength(2);
+  });
+
+  it('a pass that waits for the lock past its expiry is refused, even though the purge minute has passed', () => {
+    const gp = setup();
+    const t0 = gp.fakes.nowMs();
+    const p = pass(gp);
+    expect(gp.apiSignin_({ pass: p.pass }).ok).toBe(true);
+    const realLock = gp.withLock_;
+    const slowLock = (waitS) => {
+      let once = true;
+      gp.withLock_ = (fn) => {
+        if (once) {
+          once = false;
+          gp.fakes.state.nowMs += waitS * 1000; // the lock was busy this long
+        }
+        return realLock(fn);
+      };
+    };
+    // The replay arrives at exp + 59 s (still good outside the lock) and gets the lock at exp + 120 s.
+    gp.fakes.state.nowMs = t0 + 359 * 1000;
+    gp.gpBegin_();
+    slowLock(61);
+    expect(gp.apiSignin_({ pass: p.pass }).error).toBe('This sign-in has expired. Please sign in with Google again.');
+    // A never-used pass that waits past its expiry is refused too, and issues nothing.
+    gp.withLock_ = realLock;
+    const before = tokens(gp).length;
+    const q = pass(gp, { email: 'sister.example@example.test' });
+    gp.fakes.state.nowMs += (q.exp - Math.floor(gp.fakes.nowMs() / 1000) + 59) * 1000;
+    gp.gpBegin_();
+    slowLock(2);
+    expect(gp.apiSignin_({ pass: q.pass }).error).toBe('This sign-in has expired. Please sign in with Google again.');
+    expect(tokens(gp).length).toBe(before);
+    gp.withLock_ = realLock;
+  });
+
+  it('signinRowGone_: by the absolute time in Subject; a hand-edited row without one falls back to Expires', () => {
+    const gp = loadPortal();
+    expect(gp.signinRowGone_({ Subject: '1000', Expires: '2099-01-01 00:00' }, 999, '2000-01-01 00:00')).toBe(false);
+    expect(gp.signinRowGone_({ Subject: '1000', Expires: '2000-01-01 00:00' }, 1000, '2099-01-01 00:00')).toBe(true);
+    expect(gp.signinRowGone_({ Subject: '', Expires: '2026-12-01 10:00' }, 0, '2026-12-01 09:59')).toBe(false);
+    expect(gp.signinRowGone_({ Subject: 'x', Expires: '2026-12-01 10:00' }, 0, '2026-12-01 10:00')).toBe(true);
   });
 
   it('the daily job also purges used passes', () => {
@@ -264,9 +330,20 @@ describe('the signin action', () => {
     expect(tokens(gp).filter((t) => t.Kind === 'leader' || t.Kind === 'signin')).toEqual([]);
   });
 
-  it('rate limits: 30 tries a minute for the ward, 20 sign-ins a day per address', () => {
+  it('junk never locks leaders out: bad signatures have their own bucket, checked after the signature', () => {
     const gp = setup();
-    for (let i = 0; i < 30; i++) gp.apiSignin_({ pass: 'garbage' });
+    const answers = [];
+    for (let i = 0; i < 40; i++) answers.push(gp.apiSignin_({ pass: i % 2 ? 'garbage' : pass(gp, { secret: 'e'.repeat(64) }).pass }).error);
+    expect(answers.slice(0, 30).every((e) => /didn't work/.test(e))).toBe(true);
+    expect(answers.slice(30).every((e) => /Too many sign-ins right now/.test(e))).toBe(true);
+    expect(gp.apiSignin_({ pass: pass(gp).pass }).ok).toBe(true);
+    expect(sys(gp).rowsOf('Counters')).toHaveLength(1); // only the good sign-in's per-address count
+  });
+
+  it('rate limits: 30 well-signed passes a minute for the ward, 20 sign-ins a day per address', () => {
+    const gp = setup();
+    const nowS = Math.floor(gp.fakes.nowMs() / 1000);
+    for (let i = 0; i < 30; i++) expect(gp.apiSignin_({ pass: pass(gp, { exp: nowS - 120 }).pass }).error).toMatch(/expired/);
     expect(gp.apiSignin_({ pass: pass(gp).pass }).error).toBe('Too many sign-ins right now. Please try again in a few minutes.');
     gp.fakes.setNow('2026-12-01 10:01');
     gp.gpBegin_();
@@ -280,7 +357,8 @@ describe('the signin action', () => {
     }
     g2.fakes.setNow('2026-12-01 14:00');
     g2.gpBegin_();
-    expect(g2.apiSignin_({ pass: pass(g2).pass }).error).toBe('Too many sign-ins right now. Please try again in a few minutes.');
+    // The daily cap has its own words (not the per-minute ones).
+    expect(g2.apiSignin_({ pass: pass(g2).pass }).error).toBe("You've signed in many times today. Try again tomorrow, or use your emailed leader link.");
     expect(g2.apiSignin_({ pass: pass(g2, { email: 'sister.example@example.test' }).pass }).ok).toBe(true);
     g2.fakes.setNow('2026-12-02 09:00');
     g2.gpBegin_();
