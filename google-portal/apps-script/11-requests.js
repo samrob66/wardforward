@@ -229,20 +229,37 @@ function addMealQuestions_(form, hardship) {
   paragraph(REQ_Q.note, 200, 'Optional, up to 200 characters.');
 }
 
+/**
+ * The REQ_Q (REQ_MAP) questions a kind's own form asks (2.9.1 review round 1): the one source of
+ * truth for addRequestQuestions_ (which builds them) and knownRequestTitle_ (which files them).
+ * Meals forms ask only Note of these (their own questions are MEAL_Q); every other kind asks
+ * Name and Phone or email, Moving its two, Christmas help For, the giving form the offer, then Note.
+ */
+function requestFormTitles_(categoryId) {
+  if (isMealRequestKind_(categoryId)) return [REQ_Q.note];
+  var out = [REQ_Q.name, REQ_Q.contact];
+  if (categoryId === 'moving') out.push(REQ_Q.moving, REQ_Q.date);
+  if (categoryId === 'christmas') out.push(REQ_Q.forWhom);
+  if (categoryId === GIVING_ID) out.push(REQ_Q.offer);
+  out.push(REQ_Q.note);
+  return out;
+}
+
 function addRequestQuestions_(form, c) {
   if (c.Id === MEAL_BABY_REQUEST_ID) return addMealQuestions_(form, false);
   if (c.Id === MEAL_HARDSHIP_REQUEST_ID) return addMealQuestions_(form, true);
+  var asks = requestFormTitles_(c.Id);
   var short = shortText_;
   form.addTextItem().setTitle(REQ_Q.name).setRequired(true).setValidation(short(80));
   form.addTextItem().setTitle(REQ_Q.contact).setRequired(true).setValidation(short(100));
-  if (c.Id === 'moving') {
+  if (asks.indexOf(REQ_Q.moving) >= 0) {
     form.addMultipleChoiceItem().setTitle(REQ_Q.moving).setChoiceValues(['Moving in', 'Moving out']).setRequired(true);
     form.addDateItem().setTitle(REQ_Q.date).setRequired(false);
   }
-  if (c.Id === 'christmas') {
+  if (asks.indexOf(REQ_Q.forWhom) >= 0) {
     form.addMultipleChoiceItem().setTitle(REQ_Q.forWhom).setChoiceValues(['My family', 'Another family']).setRequired(true);
   }
-  if (c.Id === GIVING_ID) {
+  if (asks.indexOf(REQ_Q.offer) >= 0) {
     form
       .addParagraphTextItem()
       .setTitle(REQ_Q.offer)
@@ -298,6 +315,8 @@ var EXTRA_NAME_PREFIX = 'Form: ';
  * carried to the next month's sheet.
  */
 var EXTRA_NOTE_KEY = 'Form question: ';
+/** Form items that are not questions (FormApp.ItemType names). */
+var NON_QUESTION_ITEMS = ['SECTION_HEADER', 'PAGE_BREAK', 'IMAGE', 'VIDEO'];
 
 /** A question title as one line of text ('' for a section header, an image or an untitled question). */
 function extraTitle_(title) {
@@ -342,9 +361,9 @@ function clipName_(s, n) {
  * is the portal's own column, already used (any case) or could be read as a formula, "Form:
  * <title>", then "Form: <title> 2", 3… (all at most 100 characters). taken: lower-cased names in use.
  */
-function extraColumnName_(title, taken) {
+function extraColumnName_(title, taken, prefixed) {
   var base = clipName_(title, EXTRA_NAME_MAX);
-  if (base && !isReservedRequestColumn_(base) && !/^[=+\-@']/.test(base) && !taken[base.toLowerCase()]) return base;
+  if (base && !prefixed && !isReservedRequestColumn_(base) && !/^[=+\-@']/.test(base) && !taken[base.toLowerCase()]) return base;
   for (var n = 1; ; n++) {
     var suffix = n > 1 ? ' ' + n : '';
     var name = EXTRA_NAME_PREFIX + clipName_(title, EXTRA_NAME_MAX - EXTRA_NAME_PREFIX.length - suffix.length) + suffix;
@@ -401,9 +420,21 @@ function answerText_(item, v) {
  */
 function questionOrdinals_(form, list) {
   try {
-    var order = form.getItems().map(function (it) {
-      return { id: String(it.getId()), title: extraTitle_(it.getTitle()) };
-    });
+    // Section headers, page breaks, images and videos take no answer, so they never count.
+    var order = form
+      .getItems()
+      .filter(function (it) {
+        var type = '';
+        try {
+          type = String(it.getType());
+        } catch (e) {
+          type = '';
+        }
+        return NON_QUESTION_ITEMS.indexOf(type) < 0;
+      })
+      .map(function (it) {
+        return { id: String(it.getId()), title: extraTitle_(it.getTitle()) };
+      });
     return list.map(function (x) {
       var id = String(x.item.getId());
       var n = 0;
@@ -423,22 +454,30 @@ function questionOrdinals_(form, list) {
   }
 }
 
-/** Whether question title (exactly as on the form) is one the portal files into its own column for this kind. */
+/**
+ * Whether question title (exactly as on the form) is one the portal files into its own column for
+ * this kind: only a question that kind's own form asks (2.9.1 review round 1). A "Date" on the
+ * giving form, a "For" on Moving or a "Name" on a meals form is an added answer, kept whole.
+ */
 function knownRequestTitle_(categoryId, title) {
-  var known = REQ_MAP.some(function (m) {
-    return m[0] === title;
-  });
-  if (known || !isMealRequestKind_(categoryId)) return known;
+  if (requestFormTitles_(categoryId).indexOf(title) >= 0) return true;
+  if (!isMealRequestKind_(categoryId)) return false;
   var cols = requestHeadersFor_(categoryId);
   return MEAL_MAP.some(function (m) {
     return m[0] === title && cols.indexOf(m[1]) >= 0;
   });
 }
 
+/** The stand-in title of an answered question with no title (2.9.1 review round 1). */
+function untitledQuestion_(nth) {
+  return '(untitled question ' + nth + ')';
+}
+
 /**
  * Splits a response's answers (list of {raw, title, nth, item, v}) for a kind: known ({title:
- * text}, the portal's own questions, first of each title) and extras ([{title, nth, text}],
- * everything else with a title and an answer, text clipped at 1,000 characters).
+ * text}, the portal's own questions, first of each title) and extras ([{title, nth, text,
+ * untitled}], every other answer, text clipped at 1,000 characters). A question with no title
+ * is kept as "(untitled question N)" (N: its place among the form's untitled questions).
  */
 function splitAnswers_(categoryId, list) {
   var known = {};
@@ -448,11 +487,17 @@ function splitAnswers_(categoryId, list) {
       known[x.raw] = Array.isArray(x.v) ? x.v.join(', ') : String(x.v == null ? '' : x.v);
       return;
     }
-    if (!x.title) return;
-    var text = clip(answerText_(x.item, x.v), EXTRA_VALUE_MAX).trim();
-    if (text) extras.push({ title: x.title, nth: x.nth, text: text });
+    var text = extraValue_(x.item, x.v);
+    if (!text) return;
+    if (x.title) extras.push({ title: x.title, nth: x.nth, text: text });
+    else extras.push({ title: untitledQuestion_(x.nth), nth: 1, text: text, untitled: true });
   });
   return { known: known, extras: extras };
+}
+
+/** An added answer's stored text: answerText_, clipped at 1,000 characters. */
+function extraValue_(item, v) {
+  return clip(answerText_(item, v), EXTRA_VALUE_MAX).trim();
 }
 
 /**
@@ -469,7 +514,9 @@ function extraColumns_(t, row, extras) {
     if (!h) return;
     taken[h.toLowerCase()] = true;
     var key = String(notes[i] == null ? '' : notes[i]).split('\n')[0];
-    if (key.indexOf(EXTRA_NOTE_KEY) === 0 && !(key in byKey)) byKey[key] = h;
+    // A noted column a leader renamed to one of the portal's names (e.g. Status) is never written
+    // to: the close and purge read that column (review round 1). A new Form: column takes over.
+    if (key.indexOf(EXTRA_NOTE_KEY) === 0 && !(key in byKey) && !isReservedRequestColumn_(h)) byKey[key] = h;
   });
   Object.keys(row).forEach(function (k) {
     taken[k.toLowerCase()] = true;
@@ -478,8 +525,9 @@ function extraColumns_(t, row, extras) {
   extras.forEach(function (x) {
     var key = extraNoteKey_(x.title, x.nth);
     var h = byKey[key];
+    if (h && h in row) h = null; // already holding another answer of this response
     if (!h) {
-      h = extraColumnName_(x.title, taken);
+      h = extraColumnName_(x.title, taken, x.untitled);
       taken[h.toLowerCase()] = true;
       byKey[key] = h;
       added.push({ header: h, note: extraNote_(x.title, x.nth) });
@@ -1157,6 +1205,7 @@ function gpOnRequestSubmit(e) {
       list.push({ item: item, raw: String(raw == null ? '' : raw), title: extraTitle_(raw), v: v });
       answers[i] = Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
       answers['t' + i] = answerText_(item, v);
+      answers['c' + i] = extraValue_(item, v); // the clipped text an added column holds (review round 1)
     });
     var nths = questionOrdinals_(e.source, list);
     list.forEach(function (x, i) {

@@ -104,7 +104,8 @@ function parseLikeSheets(v) {
 class FakeRange {
   constructor(sheet, r, c, nr = 1, nc = 1) {
     if (r < 1 || c < 1 || nr < 1 || nc < 1) throw new Error(`bad range ${r},${c},${nr},${nc}`);
-    if (r + nr - 1 > sheet.getMaxRows()) {
+    // Rows and (2.9.1 review round 1) columns: a range past the sheet's last one can't be used.
+    if (r + nr - 1 > sheet.getMaxRows() || c + nc - 1 > sheet.getMaxColumns()) {
       throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
     }
     Object.assign(this, { sheet, r, c, nr, nc });
@@ -949,7 +950,9 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
       ss.sheets.push(new FakeSheet(ss, 'Sheet1'));
       return ss;
     },
-    flush() {},
+    flush() {
+      state.flushes = (state.flushes || 0) + 1;
+    },
     getUi: () => {
       if (state.webContext) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
       return {

@@ -130,16 +130,162 @@ describe('task 1: an answer the portal does not know is kept in its own column',
     expect(noteOf(gp, GIVING, 'Q'.repeat(100)).split('\n')[0]).toBe('Form question: ' + long + ' first');
   });
 
-  it('an empty title (a section header, an image, an untitled question) is skipped; nothing else is lost', () => {
+  it('an answered question with no title is kept as Form: (untitled question N); section headers and images never count', () => {
     const gp = ward();
     const form = formOf(gp, GIVING);
+    form.addItemOfType('SECTION_HEADER', '');
     const blank = form.addTextItem().setTitle('   ');
-    const none = form.addItemOfType('SECTION_HEADER', '');
+    form.addItemOfType('IMAGE', '');
+    const blank2 = form.addTextItem().setTitle('');
     const kept = form.addTextItem().setTitle('Kept');
-    offer(gp, [[blank, 'lost on purpose'], [none, ''], [kept, 'yes']]);
-    expect(headersOf(gp, GIVING)).toEqual([...gp.REQUEST_HEADERS, 'Kept']);
-    expect(rowsOf(gp, GIVING)[0].Kept).toBe('yes');
-    expect(formOf(gp, GIVING).deletedResponses).toEqual(['resp-1']);
+    offer(gp, [[blank, 'first untitled'], [blank2, 'second untitled'], [kept, 'yes']], 'r1');
+    expect(headersOf(gp, GIVING)).toEqual([...gp.REQUEST_HEADERS, 'Form: (untitled question 1)', 'Form: (untitled question 2)', 'Kept']);
+    expect(noteOf(gp, GIVING, 'Form: (untitled question 2)').split('\n')[0]).toBe('Form question: (untitled question 2)');
+    // The second untitled question alone keeps its own column.
+    offer(gp, [[blank2, 'again']], 'r2');
+    expect(rowsOf(gp, GIVING).map((r) => [r['Form: (untitled question 1)'], r['Form: (untitled question 2)'], r.Kept])).toEqual([
+      ['first untitled', 'second untitled', 'yes'],
+      ['', 'again', ''],
+    ]);
+    expect(formOf(gp, GIVING).deletedResponses).toEqual(['r1', 'r2']);
+  });
+
+  it('a REQ_MAP title counts only on the kind whose form asks it; elsewhere it is kept whole under Form:', () => {
+    const gp = ward();
+    // Giving: Date, For, Moving in or out are not its questions.
+    const giving = formOf(gp, GIVING);
+    const date = giving.addTextItem().setTitle('Date');
+    const forWhom = giving.addTextItem().setTitle('For');
+    const moving = giving.addTextItem().setTitle('Moving in or out');
+    const longDate = 'Any Saturday in December, after 2 pm';
+    const longFor = 'Two families in the Primary, ages 3 to 9';
+    offer(gp, [[date, longDate], [forWhom, longFor], [moving, 'Neither']]);
+    const [g] = rowsOf(gp, GIVING);
+    // Date and For are portal column names, so they get Form:; Moving in or out is not one.
+    expect([g['Form: Date'], g['Form: For'], g['Moving in or out']]).toEqual([longDate, longFor, 'Neither']);
+    expect([g['Moving date'], g.For, g.Moving]).toEqual(['', '', '']);
+    // Meals: Name and Phone or email are not meals questions; the mother's stay in Name.
+    const baby = formOf(gp, BABY);
+    const name = baby.addTextItem().setTitle('Name');
+    const phone = baby.addTextItem().setTitle('Phone or email');
+    gp.gpOnRequestSubmit(
+      respondTo(baby, [
+        [q(baby, "Mom's name"), 'Anna Sample'],
+        [q(baby, "Mom's phone"), '555-0100'],
+        [name, 'Grandma Sample, who is helping out'],
+        [phone, 'grandma.sample@example.test'],
+        [q(baby, 'Note'), 'Thanks'],
+      ])
+    );
+    gp.gpBegin_();
+    const [m] = rowsOf(gp, BABY);
+    expect(m).toMatchObject({ Name: 'Anna Sample', 'Phone or email': '555-0100', Note: 'Thanks', 'Form: Name': 'Grandma Sample, who is helping out', 'Form: Phone or email': 'grandma.sample@example.test' });
+    // Moving and Christmas help still fill their own columns.
+    const mv = formOf(gp, 'moving');
+    gp.gpOnRequestSubmit(respondTo(mv, [[q(mv, 'Name'), 'Sister Mover'], [q(mv, 'Phone or email'), '555-0142'], [q(mv, 'Moving in or out'), 'Moving in'], [q(mv, 'Date'), '2026-12-20']]));
+    const ch = formOf(gp, 'christmas');
+    gp.gpOnRequestSubmit(respondTo(ch, [[q(ch, 'Name'), 'Sister Private'], [q(ch, 'Phone or email'), '555-0150'], [q(ch, 'For'), 'My family']]));
+    gp.gpBegin_();
+    expect(rowsOf(gp, 'moving')[0]).toMatchObject({ Moving: 'Moving in', 'Moving date': '2026-12-20' });
+    expect(headersOf(gp, 'moving')).not.toContain('Form: Date');
+    expect(rowsOf(gp, 'christmas')[0]).toMatchObject({ For: 'My family' });
+  });
+
+  it("each kind's form asks exactly the REQ_MAP questions requestFormTitles_ names (one source of truth)", () => {
+    const gp = loadPortal({ seed: true });
+    gp.serviceTab_('Categories').append({ Id: 'yard', Name: 'Yard work', Icon: '🌿', Kind: 'Request', 'Owning organizations': 'Elders Quorum' });
+    gp.gpBegin_();
+    gp.fakes.props.delete('SYSTEM_ID');
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    const reqTitles = gp.REQ_MAP.map((m) => m[0]);
+    for (const id of ['moving', 'christmas', 'other', GIVING, BABY, HARDSHIP, 'yard']) {
+      const asked = formOf(gp, id).items.map((i) => i.title).filter((t) => reqTitles.includes(t));
+      expect([id, asked]).toEqual([id, JSON.parse(JSON.stringify(gp.requestFormTitles_(id)))]);
+    }
+    expect(JSON.parse(JSON.stringify(gp.requestFormTitles_('yard')))).toEqual(['Name', 'Phone or email', 'Note']);
+  });
+
+  it('Make opportunity uses a Date answer as the moving date only on Moving', () => {
+    const gp = loadPortal({ seed: true });
+    // A hand-added kind whose drafts go to the Moving category, with a Date question added by hand.
+    gp.serviceTab_('Categories').append({ Id: 'lend', Name: 'Lend a hand', Icon: '🤝', Kind: 'Request', 'Owning organizations': 'Elders Quorum', 'Opportunity category': 'moving-help' });
+    gp.gpBegin_();
+    gp.fakes.props.delete('SYSTEM_ID');
+    gp.gpMenuSetUp();
+    gp.gpBegin_();
+    const lend = formOf(gp, 'lend');
+    const date = lend.addDateItem().setTitle('Date');
+    gp.gpOnRequestSubmit(respondTo(lend, [[q(lend, 'Name'), 'Sister Lender'], [q(lend, 'Phone or email'), '555-0160'], [date, '2026-12-20']]));
+    const mv = formOf(gp, 'moving');
+    gp.gpOnRequestSubmit(respondTo(mv, [[q(mv, 'Name'), 'Sister Mover'], [q(mv, 'Phone or email'), '555-0142'], [q(mv, 'Moving in or out'), 'Moving in'], [q(mv, 'Date'), '2026-12-20']]));
+    gp.gpBegin_();
+    expect(rowsOf(gp, 'lend')[0]).toMatchObject({ 'Moving date': '', 'Form: Date': '2026-12-20' });
+    for (const id of ['lend', 'moving']) {
+      const t = gp.table_(sheetOf(gp, id));
+      t.update(t.rows()[0], { 'Make opportunity': true });
+    }
+    gp.gpBegin_();
+    expect(gp.makeDraftsFromRequests_()).toBe(2);
+    gp.gpBegin_();
+    const posts = gp.fakes.spreadsheet.rowsOf('Posts');
+    const slots = gp.fakes.spreadsheet.rowsOf('Slots');
+    const dateOf = (catId) => slots.find((s) => s['Post id'] === posts.find((p) => p['Created by'] === 'request ' + rowsOf(gp, catId)[0]['Request id'])['Post id']).Date;
+    expect(dateOf('moving')).toBe('2026-12-20');
+    expect(dateOf('lend')).toBe('2026-12-08'); // a week out, not the added Date answer
+  });
+
+  it('a noted column a leader renamed to a portal name (Status) is never written again; a new column takes over', () => {
+    const gp = ward();
+    const extra = formOf(gp, GIVING).addTextItem().setTitle('Anything else?');
+    offer(gp, [[extra, 'first']], 'r1');
+    const sh = sheetOf(gp, GIVING);
+    const col = gp.table_(sh).headers.indexOf('Anything else?') + 1;
+    sh.getRange(1, col).setValue('Status');
+    offer(gp, [[extra, 'second']], 'r2');
+    offer(gp, [[extra, 'third']], 'r3');
+    // (Read through table_: the sheet now has two Status headers, and the first is the portal's.)
+    const rows = gp.table_(sh).rows();
+    expect(rows.map((r) => r.Status)).toEqual(['New', 'New', 'New']);
+    expect(rows.map((r) => r['Anything else?'])).toEqual(['', 'second', 'third']);
+    expect(sh.raw()[0].filter((h) => h === 'Anything else?')).toHaveLength(1);
+    // Closing and the purge still work on the real Status column.
+    const t = gp.table_(sh);
+    for (const r of t.rows()) t.update(r, { Status: 'Done', 'Closed on': '2026-12-01' });
+    gp.fakes.setNow('2026-12-31 02:00');
+    gp.gpBegin_();
+    gp.dailyRequests_();
+    expect(rowsOf(gp, GIVING)).toEqual([]);
+  });
+
+  it('the error log never holds an added answer, even clipped to 1,000 characters', () => {
+    const gp = ward();
+    const extra = formOf(gp, GIVING).addParagraphTextItem().setTitle('Long story');
+    const story = 'Secret story ' + 'y'.repeat(1200);
+    const real = gp.requestTable_;
+    gp.requestTable_ = (ss, row, id, extras) => {
+      throw new Error('could not write ' + extras.map((x) => x.text).join(' '));
+    };
+    offer(gp, [[extra, story]], 'r-fail');
+    gp.requestTable_ = real;
+    const log = JSON.stringify(sysOf(gp).rowsOf('Log'));
+    expect(log).toContain('request error');
+    expect(log).not.toContain('Secret story');
+    expect(formOf(gp, GIVING).deletedResponses).toEqual([]);
+  });
+
+  it('withLock_ flushes the sheets before letting the lock go, and a failing flush never escapes', () => {
+    const gp = ward();
+    const before = gp.fakes.state.flushes || 0;
+    expect(gp.withLock_(() => 7)).toBe(7);
+    expect(gp.fakes.state.flushes).toBe(before + 1);
+    const flush = gp.SpreadsheetApp.flush;
+    gp.SpreadsheetApp.flush = () => {
+      throw new Error('flush failed');
+    };
+    expect(gp.withLock_(() => 8)).toBe(8);
+    gp.SpreadsheetApp.flush = flush;
+    expect(gp.withLock_(() => 9)).toBe(9);
   });
 
   it('checkboxes and lists are joined with commas; grids name their rows', () => {

@@ -1044,11 +1044,19 @@ help soon", quota reserve and health email.
     `Form question: <title>` (plus `(question N with this title)` for a second question with the
     same title, counted in form order), and answers find their column by that note, so the same
     question always lands in the same column, even after a leader renames the header; the
-    monthly rotation carries the headers, notes and plain-text format. The portal's own
-    questions (the first of each title) still fill their columns exactly as before. Values are
-    text (checkboxes joined with ", ", grids as `Row: answers; …`, a file upload as Drive links),
-    clipped at 1,000 characters, written through `sanitizeCell` like every request value; empty
-    titles and empty answers are skipped. The row is written before the response is deleted, as
+    monthly rotation carries the headers, notes and plain-text format. A noted column a leader
+    renamed to one of the portal's names (e.g. Status) is never written again; a new column takes
+    over. The portal's own questions still fill their columns exactly as before, but only the
+    ones that kind's own form asks (`requestFormTitles_`, which also builds the form: Name and
+    Phone or email on every non-meals kind, Moving in or out and Date on Moving, For on Christmas
+    help, the offer on the giving form, Note everywhere; the meals map on meals kinds), and only
+    the first of each title; a "Date" on the giving form or a "Name" on a meals form is an added
+    answer kept whole (review round 1). Values are text (checkboxes joined with ", ", grids as
+    `Row: answers; …`, a file upload as Drive links), clipped at 1,000 characters, written
+    through `sanitizeCell` like every request value; empty answers are skipped, and an answered
+    question with no title is kept as `Form: (untitled question N)`. `withLock_` now calls
+    `SpreadsheetApp.flush()` before releasing the lock, so the next submit sees a column and note
+    the last one added. The row is written before the response is deleted, as
     before. Same readers and 30-day purge; notices unchanged; Make opportunity copies nothing
     from an added column (decision 19; meals keep decision 28's own columns, which an added
     question can never take). **Titles:** Set up no longer changes a form that exists, not even

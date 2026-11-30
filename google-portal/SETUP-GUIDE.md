@@ -1084,8 +1084,10 @@ the editor) to copy them from another form. Every answer is kept:
   **Status** or **Address**) or a column you added by hand, the column is called
   **Form: <question>** instead (then **Form: <question> 2**, …); so is a question whose title
   starts with `=`, `+`, `-`, `@` or `'`. Hover over the column's header: its note names the
-  question. Answers keep going to that column even if you rename it, as long as the note stays;
-  the next month's sheet keeps the column and its note.
+  question. Answers keep going to that column even if you rename it, as long as the note stays
+  (but not to one of the portal's own column names, such as **Status**: then a new column takes
+  over); the next month's sheet keeps the column and its note. A question with no title is kept
+  as **Form: (untitled question 1)**, 2 and so on.
 - Answers are kept as text: ticked boxes joined with commas, a grid as *Row: answer; …*, at most
   1,000 characters each. They have the same readers as the rest of the row, never appear on a
   page or in an email, are never copied by **Make opportunity**, and go with their row 30 days
@@ -1097,18 +1099,30 @@ the editor) to copy them from another form. Every answer is kept:
   and their length limits (the portal keeps at most the characters it allows, e.g. 80 for Name,
   100 for Phone or email, 300 for the offer, 200 for Note). You may move them or change their help
   text. A renamed one is kept as an added question, and the portal's own column stays empty.
-  - Every kind: **Name**, **Phone or email**, **Note**.
-  - Moving help: also **Moving in or out** and **Date** (the moving date a draft opportunity uses).
-  - Christmas help: also **For**.
-  - Christmas giving (`christmas-giving`): also **What would you like to give?** (the **Offer**
-    column).
-  - Meals for New Moms & Dads and Meals for Members in Hardship: every question the portal put
-    on the form (the meal draft is built from them; keep the choices of *Who should the sisters
-    coordinate with?* and *Drop-off*).
-- Don't give an added question one of those titles (a second **Date** or **Note**, say): the
-  first question with that title on the form fills the portal's column, and the other goes into
-  **Form: <title>**. On any form, a question titled **Date**, **For** or **Moving in or out**
-  fills the portal's **Moving date**, **For** or **Moving** column.
+  - Moving help: **Name**, **Phone or email**, **Moving in or out**, **Date** (the moving date a
+    draft opportunity uses), **Note**.
+  - Christmas help: **Name**, **Phone or email**, **For**, **Note**.
+  - Christmas giving (`christmas-giving`): **Name**, **Phone or email**, **What would you like to
+    give?** (the **Offer** column), **Note**.
+  - Other help, and any request kind you added: **Name**, **Phone or email**, **Note**.
+  - Meals for New Moms & Dads: **Mom's name**, **Mom's phone**, **Mom's email**, **Dad's name**,
+    **Dad's phone**, **Dad's email**, **Address**, **Due date**, **Induction date (if
+    planned)**, **Boy, girl or surprise?**, **When should meals start?**, **How often?**,
+    **Which dates? (only for specific dates)**, **Best drop-off time window**, **Drop-off**,
+    **Who should the sisters coordinate with?**, **Other contact: name**, **Other contact:
+    phone**, **How many adults should the meals feed?**, **How many kids?**, **Allergies,
+    restrictions or dislikes**, **Favorite foods or cuisines**, **Note**.
+  - Meals for Members in Hardship: **Your name**, **Your phone**, **Your email**, **Second
+    adult's name**, **Second adult's phone**, **Second adult's email**, then the same questions
+    as New Moms & Dads from **Address** on, without **Due date**, **Induction date (if
+    planned)** and **Boy, girl or surprise?**.
+  The meal draft is built from the meals questions: keep the choices of *Who should the sisters
+  coordinate with?* and *Drop-off*.
+- A question with one of those titles on a form whose kind doesn't ask it (a **Date** on the
+  giving form, a **Name** on a meals form) is an added question like any other, kept whole: its
+  column is **Form: <title>** when the title is one of the portal's column names. On a form that
+  does ask it, don't add a second question with the same title: the first one on the form fills
+  the portal's column, and the other goes into **Form: <title>**.
 
 **Renaming a request form.** Since 2.9.1 Set up never changes a form's title or description:
 they are yours, like its header picture. A new form gets the Categories **Name** as its title.

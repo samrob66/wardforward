@@ -75,6 +75,13 @@ function withLock_(fn) {
     return fn();
   } finally {
     GP_LOCK_DEPTH_ = 0;
+    // 2.9.1: write everything out before the next run gets the lock (Google's advice), so e.g. a
+    // request column and its note added under the lock are what the next submit reads.
+    try {
+      SpreadsheetApp.flush();
+    } catch (e) {
+      // releasing the lock matters more
+    }
     lock.releaseLock();
   }
 }
