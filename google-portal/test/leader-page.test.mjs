@@ -1021,3 +1021,143 @@ describe('leader page: the Forms tab (2.7)', () => {
     expect(want[0].url).toMatch(/^https:\/\/forms\.example\.test\/short-/);
   });
 });
+
+// ---------- 2.9.2 (decision 33): every button that waits on the script says so ----------
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((a) => {
+    resolve = a;
+  });
+  return { promise, resolve };
+}
+
+describe('leader page: buttons show they are working (2.9.2)', () => {
+  const ready = async (page) => {
+    await newForm(page);
+    await everyMonWedFri(page);
+    setRole(page.find((n) => n.attrs['aria-label'] === 'Roles on every date'), 'Bring dinner');
+  };
+
+  it('Publish: "Publishing…" with Save draft held too; a second press, Enter on it or Save draft sends nothing; then the page moves on', async () => {
+    const d = deferred();
+    const answers = { whoami: WHOAMI, listPosts: { ok: true, posts: [] }, savePost: () => d.promise };
+    const page = await openLeader(answers);
+    await ready(page);
+    const publish = page.button('Publish');
+    const draft = page.button('Save draft');
+    await page.click(publish);
+    expect(publish.disabled).toBe(true);
+    expect(publish.textContent).toBe('Publishing…');
+    expect(publish.getAttribute('aria-busy')).toBe('true');
+    expect(draft.disabled).toBe(true);
+    // Enter on a focused button is its click; the other save button does nothing either.
+    await page.click(publish);
+    await page.click(draft);
+    expect(page.calls.filter((c) => c[0] === 'savePost')).toHaveLength(1);
+    d.resolve({ ok: true, postId: 'pnew', publicUrl: 'https://x.example.test/p' });
+    await page.settle();
+    expect(page.main.textContent).toContain('Published. Share this link: https://x.example.test/p');
+    expect(publish.textContent).toBe('Publish');
+    expect(publish.disabled).toBe(false);
+    expect(draft.disabled).toBe(false);
+  });
+
+  it('Save draft says "Saving…"', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, savePost: () => d.promise });
+    await ready(page);
+    const draft = page.button('Save draft');
+    await page.click(draft);
+    expect(draft.textContent).toBe('Saving…');
+    expect(page.button('Publish').disabled).toBe(true);
+    d.resolve({ ok: true, postId: 'pnew', publicUrl: '' });
+    await page.settle();
+  });
+
+  it('a save answered with relink gives the button back, form and all, even when the page is not redrawn', async () => {
+    const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true };
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, savePost: RELINK });
+    await ready(page);
+    await page.click(page.button('Publish'));
+    expect(page.find((n) => n.id === 'gp-relink')).toBeTruthy();
+    // The relink box is already up: this time call() throws { handled: true } and nothing redraws.
+    const publish = page.button('Publish');
+    await page.click(publish);
+    expect(page.calls.filter((c) => c[0] === 'savePost')).toHaveLength(2);
+    expect(page.button('Publish')).toBe(publish);
+    expect(publish.disabled).toBe(false);
+    expect(publish.textContent).toBe('Publish');
+    expect(publish.getAttribute('aria-busy')).not.toBe('true');
+    expect(page.button('Save draft').disabled).toBe(false);
+    expect(page.find((n) => n.id === 'gp-title-in').value).toBe('Test – meals');
+  });
+
+  it('Approve says "Approving…" and sends one decide however often it is pressed', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, decide: () => d.promise });
+    await page.openPost();
+    const row = personRows(page).find((r) => r.children[0].textContent === 'Brother New');
+    const approve = row.all().find((n) => n.tagName === 'button' && n.textContent === 'Approve');
+    approve.fire('click');
+    approve.fire('click');
+    await page.settle();
+    expect(approve.textContent).toBe('Approving…');
+    expect(approve.disabled).toBe(true);
+    expect(page.calls.filter((c) => c[0] === 'decide')).toHaveLength(1);
+    d.resolve({ ok: true, message: 'Approved.' });
+    await page.settle();
+    expect(page.main.textContent).toContain('Approved.');
+  });
+
+  it('pre-approve Add says "Saving…"; Sign out everywhere shows "Working…" on the ••• that opened it', async () => {
+    const add = deferred();
+    const page = await openLeader({
+      whoami: { ...WHOAMI, access: { ...WHOAMI.access, isApprover: true, canManagePreapprove: true } },
+      listPosts: { ok: true, posts: [] },
+      listVolunteers: BISHOPRIC,
+      preapproveCount: { ok: true, total: 3, canManage: true },
+      preapproveAdd: () => add.promise,
+    });
+    await page.click(page.tab('Volunteers'));
+    const addBtn = page.button('Add');
+    page.find((n) => n.id === 'gp-pre-paste').value = 'new.one@example.test';
+    addBtn.fire('click');
+    addBtn.fire('click');
+    await page.settle();
+    expect(addBtn.textContent).toBe('Saving…');
+    expect(page.calls.filter((c) => c[0] === 'preapproveAdd')).toHaveLength(1);
+    add.resolve({ ok: true, added: 1, already: 0, invalid: 0, total: 4 });
+    await page.settle();
+    expect(addBtn.textContent).toBe('Add');
+
+    const out = deferred();
+    page.answers.signOutEverywhere = () => out.promise;
+    const more = page.find((n) => n.attrs['aria-label'] === 'More actions');
+    await page.click(more);
+    await page.click(page.findAll((n) => /^gp-opt/.test(n.className)).find((n) => n.textContent === 'Sign out everywhere'));
+    expect(more.textContent).toBe('Working…');
+    expect(more.disabled).toBe(true);
+    out.resolve({ ok: true, message: 'Signed out. A new link is on its way.' });
+    await page.settle();
+    expect(page.main.textContent).toContain('Signed out. A new link is on its way.');
+  });
+
+  it('Show on Service Opportunities page: the switch is held while saving and comes back after an error', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post({ showOnServe: true })] }, setShowOnServe: () => d.promise });
+    await page.openPost();
+    const sw = page.find((n) => n.attrs.role === 'switch');
+    expect(sw).toBeTruthy();
+    sw.fire('click');
+    sw.fire('click');
+    await page.settle();
+    expect(sw.disabled).toBe(true);
+    expect(sw.getAttribute('aria-busy')).toBe('true');
+    expect(page.calls.filter((c) => c[0] === 'setShowOnServe')).toHaveLength(1);
+    d.resolve({ ok: false, error: 'Busy, please try again.' });
+    await page.settle();
+    expect(sw.disabled).toBe(false);
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+  });
+});

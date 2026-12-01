@@ -42,17 +42,16 @@ GP.footer();
       {
         onsubmit: function (e) {
           e.preventDefault();
-          button.disabled = true;
-          GP.call('requestMeLink', { email: email.value }).then(
-            function (res) {
-              button.disabled = false;
-              GP.show(out, GP.message(res && res.ok ? 'ok' : 'alert', res && res.ok ? res.message : GP.errorText(res)));
-            },
-            function () {
-              button.disabled = false;
-              GP.show(out, GP.unreachable('me'));
-            }
-          );
+          GP.busyCall(button, GP.LABELS.send, function () {
+            return GP.call('requestMeLink', { email: email.value }).then(
+              function (res) {
+                GP.show(out, GP.message(res && res.ok ? 'ok' : 'alert', res && res.ok ? res.message : GP.errorText(res)));
+              },
+              function () {
+                GP.show(out, GP.unreachable('me'));
+              }
+            );
+          });
         },
       },
       [el('label', { for: 'gp-me-email' }, 'The email you signed up with'), email, el('p', {}, [button])]
@@ -89,17 +88,16 @@ GP.footer();
         type: 'button',
         class: 'gp-light',
         onclick: function () {
-          resend.disabled = true;
-          GP.call('resendConfirm', { t: T, signupId: s.signupId }).then(
-            function (r) {
-              resend.disabled = false;
-              GP.show(out, GP.message(r && r.ok ? 'ok' : 'alert', r && r.ok ? r.message : GP.errorText(r)));
-            },
-            function () {
-              resend.disabled = false;
-              GP.show(out, GP.unreachable('me'));
-            }
-          );
+          GP.busyCall(resend, GP.LABELS.send, function () {
+            return GP.call('resendConfirm', { t: T, signupId: s.signupId }).then(
+              function (r) {
+                GP.show(out, GP.message(r && r.ok ? 'ok' : 'alert', r && r.ok ? r.message : GP.errorText(r)));
+              },
+              function () {
+                GP.show(out, GP.unreachable('me'));
+              }
+            );
+          });
         },
       }, 'Send the confirm email again');
       bits.push(el('p', {}, [resend]));
@@ -109,19 +107,20 @@ GP.footer();
         type: 'button',
         class: 'gp-danger',
         onclick: function () {
+          if (GP.isBusy(button)) return;
           if (!window.confirm('Cancel ' + s.role + ' on ' + GP.fmtDate(s.date) + '?')) return;
-          button.disabled = true;
-          GP.call('cancelMine', { t: T, signupId: s.signupId }).then(
-            function (r) {
-              if (r && r.ok) return load(r.message);
-              button.disabled = false;
-              GP.show(out, GP.message('alert', GP.errorText(r)));
-            },
-            function () {
-              button.disabled = false;
-              GP.show(out, GP.unreachable('me'));
-            }
-          );
+          // The reload after cancelling is part of the same wait.
+          GP.busyCall(button, 'Cancelling…', function () {
+            return GP.call('cancelMine', { t: T, signupId: s.signupId }).then(
+              function (r) {
+                if (r && r.ok) return load(r.message);
+                GP.show(out, GP.message('alert', GP.errorText(r)));
+              },
+              function () {
+                GP.show(out, GP.unreachable('me'));
+              }
+            );
+          });
         },
       }, 'Cancel this sign-up');
       bits.push(el('p', {}, [button]));
@@ -157,7 +156,7 @@ GP.footer();
   }
 
   function load(note) {
-    GP.call('me', { t: T }).then(
+    return GP.call('me', { t: T }).then(
       function (res) {
         if (!res || !res.ok) return showRequest(GP.errorText(res));
         render(res, note);

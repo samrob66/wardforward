@@ -723,3 +723,164 @@ describe('serve.html: picture thumbnails (2.6)', () => {
     expect(cards[3].children.map((c) => c.className)).toEqual(['gp-tile', 'gp-opp-body']);
   });
 });
+
+// ---------- 2.9.2 (decision 33): every button that waits on the script says so ----------
+
+/** A promise the test settles by hand: the script's answer arrives when the test says so. */
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('busy buttons on the public pages (2.9.2)', () => {
+  it('post.html Sign up: greyed with "Signing up…" while waiting; a second press or Enter sends nothing; back after a failed call', async () => {
+    const answers = [];
+    let signups = 0;
+    const doc = await renderPage('post', '#p=pubkids', {
+      post: { ok: true, ward: WARD, post: post({ audiences: ['Sisters'] }) },
+      signup: () => {
+        signups++;
+        const d = deferred();
+        answers.push(d);
+        return d.promise;
+      },
+    });
+    const main = doc.ids['gp-main'];
+    main.all().find((n) => n.tagName === 'input' && n.attrs.name === 'gp-slot').listeners.change[0]();
+    doc.ids['gp-name'].value = 'Sister Example';
+    doc.ids['gp-email'].value = 'sister@example.test';
+    const form = main.all().find((n) => n.tagName === 'form');
+    const button = form.all().find((n) => n.tagName === 'button');
+    form.listeners.submit[0]({ preventDefault() {} });
+    await tick();
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe('Signing up…');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    // The button again, and Enter in a field (the form's submit), while the first is on its way.
+    form.listeners.submit[0]({ preventDefault() {} });
+    await tick();
+    expect(signups).toBe(1);
+    // The portal can't be reached: the message shows and the button is back.
+    answers[0].reject(new Error('offline'));
+    await tick();
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe('Sign up');
+    expect(button.getAttribute('aria-busy')).not.toBe('true');
+    expect(main.textContent).toContain("Can't load right now.");
+    // Pressing again now sends a new sign-up.
+    form.listeners.submit[0]({ preventDefault() {} });
+    await tick();
+    expect(signups).toBe(2);
+    answers[1].resolve({ ok: true, message: 'Thanks. Check your email to finish or see your sign-up.' });
+    await tick();
+    expect(main.textContent).toContain('Thanks. Check your email to finish or see your sign-up.');
+  });
+
+  it('me.html Email me my link: "Sending…" while waiting, one call, then back', async () => {
+    let calls = 0;
+    const d = deferred();
+    const doc = await renderPage('me', '', {
+      requestMeLink: () => {
+        calls++;
+        return d.promise;
+      },
+    });
+    const main = doc.ids['gp-main'];
+    const form = main.all().find((n) => n.tagName === 'form');
+    const button = byText(main, 'button', 'Email me my link');
+    doc.ids['gp-me-email'].value = 'sister@example.test';
+    form.listeners.submit[0]({ preventDefault() {} });
+    form.listeners.submit[0]({ preventDefault() {} });
+    await tick();
+    expect(calls).toBe(1);
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe('Sending…');
+    d.resolve({ ok: true, message: 'If that address has signed up for something, a link is on its way.' });
+    await tick();
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe('Email me my link');
+    expect(main.textContent).toContain('a link is on its way');
+  });
+
+  it('me.html Resend and Cancel show their wait, one call each, then come back', async () => {
+    const su = { title: 'Meals', publicUrl: 'post.html#p=pub1', date: '2026-12-03', start: '', end: '', role: 'Bring a meal', childName: '', bringing: '', status: 'Waiting-email', others: [], signupId: 'sx', canResend: true };
+    const resend = deferred();
+    const cancel = deferred();
+    let cancels = 0;
+    const doc = await renderPage('me', '#t=' + 'b'.repeat(64), {
+      me: { ok: true, name: 'X', upcoming: [su], past: [], otherWays: [] },
+      resendConfirm: () => resend.promise,
+      cancelMine: () => {
+        cancels++;
+        return cancel.promise;
+      },
+    });
+    const main = doc.ids['gp-main'];
+    const again = byText(main, 'button', 'Send the confirm email again');
+    click(again);
+    await tick();
+    expect(again.textContent).toBe('Sending…');
+    expect(again.disabled).toBe(true);
+    resend.resolve({ ok: true, message: 'Sent.' });
+    await tick();
+    expect(again.textContent).toBe('Send the confirm email again');
+    const cancelBtn = byText(main, 'button', 'Cancel this sign-up');
+    click(cancelBtn);
+    click(cancelBtn);
+    await tick();
+    expect(cancels).toBe(1);
+    expect(cancelBtn.textContent).toBe('Cancelling…');
+    cancel.resolve({ ok: false, error: 'Busy, please try again.' });
+    await tick();
+    expect(cancelBtn.textContent).toBe('Cancel this sign-up');
+    expect(cancelBtn.disabled).toBe(false);
+    expect(main.textContent).toContain('Busy, please try again.');
+  });
+
+  it('confirm.html Confirm my email: "Confirming…" while waiting, one call; the result replaces it', async () => {
+    let calls = 0;
+    const d = deferred();
+    const doc = await renderPage('confirm', '#t=' + 'c'.repeat(64), {
+      tokenInfo: { ok: true, title: 'Meals for a family', role: 'Bring dinner', date: '2026-12-09', start: '17:30', kind: 'confirm', status: 'Waiting-email', confirmed: false },
+      confirm: () => {
+        calls++;
+        return d.promise;
+      },
+    });
+    const main = doc.ids['gp-main'];
+    const button = byText(main, 'button', 'Confirm my email');
+    click(button);
+    click(button);
+    await tick();
+    expect(calls).toBe(1);
+    expect(button.textContent).toBe('Confirming…');
+    expect(button.disabled).toBe(true);
+    d.resolve({ ok: true, message: 'Thanks. Your address is confirmed.' });
+    await tick();
+    expect(main.all().filter((n) => n.tagName === 'button')).toEqual([]);
+    expect(main.textContent).toContain('Thanks. Your address is confirmed.');
+  });
+
+  it('confirm.html Cancel my sign-up says "Cancelling…" and comes back after an error', async () => {
+    const d = deferred();
+    const doc = await renderPage('confirm', '#t=' + 'c'.repeat(64), {
+      tokenInfo: { ok: true, title: 'Meals', role: 'Bring dinner', date: '2026-12-09', start: '', kind: 'cancel', status: 'Confirmed' },
+      cancel: () => d.promise,
+    });
+    const main = doc.ids['gp-main'];
+    const button = byText(main, 'button', 'Cancel my sign-up');
+    click(button);
+    await tick();
+    expect(button.textContent).toBe('Cancelling…');
+    d.resolve({ ok: false, error: 'This link has expired.' });
+    await tick();
+    expect(button.textContent).toBe('Cancel my sign-up');
+    expect(button.disabled).toBe(false);
+    expect(main.textContent).toContain('This link has expired.');
+  });
+});

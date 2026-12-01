@@ -4,7 +4,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { GP_DIR } from '../build.mjs';
+import { GP_DIR, PAGE_NAMES } from '../build.mjs';
+import { scriptCalls, pageScripts, mask } from './busy-scan.mjs';
 
 const read = (f) => readFileSync(join(GP_DIR, 'pages', f), 'utf8');
 
@@ -340,5 +341,86 @@ describe('gp.css: the spinner', () => {
   });
   it('gp.js never holds a closing script tag', () => {
     expect(read('gp.js')).not.toMatch(/<\/script/i);
+  });
+});
+
+// ---------- Part 2: every script call a person starts is wrapped (a text scan; see busy-scan.mjs) ----------
+
+// Calls that are not a person's wait: made on page load, to fill a screen that says Loading…, or in
+// the background. Keyed "<enclosing function>:<action>"; each with its reason.
+const NOT_A_CLICK = {
+  leader: {
+    'call:<action>': "the page's own wrapper of GP.call; each caller is checked where it calls it",
+    'checkLink:whoami': 'background link check when a form opens or the page comes back into view',
+    'remember:signOutDevice': 'background: ends an older link this device kept',
+    'ownDeviceLink:deviceLink': 'on load: swaps an emailed link for this device’s own',
+    'ownDeviceLink:signOutDevice': 'background: ends the older link once the new one works',
+    'askForLink:signinInfo': 'fills the no-link screen',
+    'signIn:signin': 'on load, from the sign-in pass (no button)',
+    'loadWaitingCount:waiting': 'background count on the Waiting tab',
+    'renderWaiting:waiting': 'fills the Waiting screen (Loading…)',
+    'renderNeeds:needsHelp': 'fills the Short soon screen (Loading…)',
+    'renderForms:listForms': 'fills the Forms screen (Loading…)',
+    'renderVolunteers:listVolunteers': 'fills the Volunteers screen (Loading…)',
+    'renderVolunteers:volunteers': 'fills the Volunteers screen from an older script (Loading…)',
+    'preapproveBox:preapproveCount': 'fills the pre-approve total (Loading…)',
+    'renderList:listPosts': 'fills the Opportunities screen (Loading…)',
+    'renderPost:listPosts': 'fills a post screen (Loading…)',
+    'openForEdit:getPost': 'opens the Edit form screen (Loading…)',
+    'start:whoami': 'on load',
+  },
+  post: { '<top>:post': 'on load' },
+  confirm: { '<top>:tokenInfo': 'on load' },
+  me: { 'load:me': 'on load; after Cancel it is the reload inside the Cancel wait (its promise is returned there)' },
+  serve: { '<top>:serve': 'on load' },
+};
+
+describe('every click-started script call shows it is working (2.9.2)', () => {
+  for (const name of PAGE_NAMES) {
+    it(`${name}.html: each script call is inside GP.busyCall or is listed as not a click`, () => {
+      const calls = scriptCalls(pageScripts(read(`${name}.html`)));
+      expect(calls.length).toBeGreaterThan(0);
+      const allowed = NOT_A_CLICK[name] || {};
+      const bad = calls.filter((c) => !c.wrapped && !allowed[c.fn + ':' + c.action]).map((c) => `${c.fn}:${c.action} (script line ${c.line})`);
+      expect(bad).toEqual([]);
+      // Every allow-list entry is still used (a stale entry could hide a new click handler).
+      const seen = new Set(calls.filter((c) => !c.wrapped).map((c) => c.fn + ':' + c.action));
+      expect(Object.keys(allowed).filter((k) => !seen.has(k))).toEqual([]);
+    });
+  }
+
+  it('the click-started calls named in the plan are wrapped', () => {
+    const wrapped = (name) => new Set(scriptCalls(pageScripts(read(`${name}.html`))).filter((c) => c.wrapped).map((c) => c.action));
+    const leader = wrapped('leader');
+    for (const a of ['requestLeaderLink', 'signOutEverywhere', 'signOutDevice', 'preapproveAdd', 'preapproveClear', 'savePost', 'setShowOnServe', 'setProgress', 'removeSignup', '<action>']) expect(leader.has(a)).toBe(true);
+    expect(wrapped('post').has('signup')).toBe(true);
+    expect(wrapped('confirm').has('<kind.action>')).toBe(true);
+    for (const a of ['requestMeLink', 'resendConfirm', 'cancelMine']) expect(wrapped('me').has(a)).toBe(true);
+  });
+
+  it('no page keeps its own disabled bookkeeping around a call', () => {
+    for (const name of PAGE_NAMES) {
+      const src = pageScripts(read(`${name}.html`));
+      expect(src).not.toMatch(/(button|resend|add|clearBtn|yes|sw|box)\.disabled = (true|false);\s*\n\s*(GP\.)?call\(/);
+    }
+  });
+
+  it('the hub sections snippet calls no script from a click', () => {
+    expect(read('hub-sections.html')).not.toMatch(/GP\.call|google\.script/);
+  });
+
+  it('the scanner finds wrapped and unwrapped calls and skips strings and comments', () => {
+    const src = [
+      "function a() { GP.call('x', {}); }",
+      "function b() { GP.busyCall(btn, 'Saving…', function () { return call('y', { s: ')' }); }); }",
+      "// call('z')",
+      "var s = \"call('w')\"; var r = /\(/;",
+    ].join('\n');
+    const found = scriptCalls(src).map((c) => [c.fn, c.action, c.wrapped]);
+    expect(found).toEqual([
+      ['a', 'x', false],
+      ['b', 'y', true],
+    ]);
+    expect(mask("'a(b'").length).toBe(5);
   });
 });

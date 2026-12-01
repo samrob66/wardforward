@@ -169,6 +169,8 @@ GP.footer();
         class: 'gp-signup',
         onsubmit: function (e) {
           e.preventDefault();
+          // A second press or Enter while the first is still on its way sends nothing (2.9.2).
+          if (GP.isBusy(button)) return;
           Object.keys(errs).forEach(function (k) {
             errs[k].textContent = '';
           });
@@ -181,32 +183,32 @@ GP.footer();
             errs.childName.textContent = "Type your child's first name.";
             return;
           }
-          button.disabled = true;
-          GP.call('signup', { publicId: post.publicId, slotId: chosen.slotId, name: name.value, email: email.value, bringing: chosen.bringingPrompt ? bring.value : '', childName: childName }).then(
-            function (res) {
-              button.disabled = false;
-              if (res && res.ok) {
-                // Reload so the counts include this sign-up; the message replaces the form.
-                return GP.call('post', { p: post.publicId }).then(
-                  function (again) {
-                    if (again && again.ok) render(again.post, res.message);
-                    else GP.show(formWrap, GP.message('ok', res.message));
-                  },
-                  function () {
-                    GP.show(formWrap, GP.message('ok', res.message));
-                  }
-                );
+          // The reload after a sign-up is part of the same wait.
+          GP.busyCall(button, GP.LABELS.signup, function () {
+            return GP.call('signup', { publicId: post.publicId, slotId: chosen.slotId, name: name.value, email: email.value, bringing: chosen.bringingPrompt ? bring.value : '', childName: childName }).then(
+              function (res) {
+                if (res && res.ok) {
+                  // Reload so the counts include this sign-up; the message replaces the form.
+                  return GP.call('post', { p: post.publicId }).then(
+                    function (again) {
+                      if (again && again.ok) render(again.post, res.message);
+                      else GP.show(formWrap, GP.message('ok', res.message));
+                    },
+                    function () {
+                      GP.show(formWrap, GP.message('ok', res.message));
+                    }
+                  );
+                }
+                Object.keys((res && res.fields) || {}).forEach(function (k) {
+                  if (errs[k]) errs[k].textContent = res.fields[k];
+                });
+                GP.show(out, GP.message('alert', GP.errorText(res)));
+              },
+              function () {
+                GP.show(out, GP.unreachable('post'));
               }
-              Object.keys((res && res.fields) || {}).forEach(function (k) {
-                if (errs[k]) errs[k].textContent = res.fields[k];
-              });
-              GP.show(out, GP.message('alert', GP.errorText(res)));
-            },
-            function () {
-              button.disabled = false;
-              GP.show(out, GP.unreachable('post'));
-            }
-          );
+            );
+          });
         },
       },
       [

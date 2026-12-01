@@ -35,6 +35,7 @@ GP.footer();
   var KINDS = {
     confirm: {
       action: 'confirm',
+      busy: 'Confirming…',
       heading: 'Confirm your email',
       label: 'Confirm my email',
       cls: '',
@@ -43,6 +44,7 @@ GP.footer();
     },
     withdraw: {
       action: 'withdraw',
+      busy: 'Withdrawing…',
       heading: 'Withdraw your offer',
       label: 'Withdraw my offer',
       cls: 'gp-danger',
@@ -51,6 +53,7 @@ GP.footer();
     },
     cancel: {
       action: 'cancel',
+      busy: 'Cancelling…',
       heading: 'Cancel your sign-up',
       label: 'Cancel my sign-up',
       cls: 'gp-danger',
@@ -102,18 +105,17 @@ GP.footer();
             type: 'button',
             class: kind.cls,
             onclick: function () {
-              button.disabled = true;
-              GP.call(kind.action, { t: h.t }).then(
-                function (r) {
-                  if (r && r.ok) return GP.show(main, [info, result(kind.done, r.message)]);
-                  button.disabled = false;
-                  GP.show(out, GP.message('alert', GP.errorText(r)));
-                },
-                function () {
-                  button.disabled = false;
-                  GP.show(out, GP.unreachable('confirm'));
-                }
-              );
+              GP.busyCall(button, kind.busy, function () {
+                return GP.call(kind.action, { t: h.t }).then(
+                  function (r) {
+                    if (r && r.ok) return GP.show(main, [info, result(kind.done, r.message)]);
+                    GP.show(out, GP.message('alert', GP.errorText(r)));
+                  },
+                  function () {
+                    GP.show(out, GP.unreachable('confirm'));
+                  }
+                );
+              });
             },
           },
           kind.label
