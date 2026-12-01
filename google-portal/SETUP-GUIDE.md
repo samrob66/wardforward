@@ -39,6 +39,26 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.9.1**, 2.9.2 makes every button that waits on the portal show it is
+> working: it greys out, shows a small turning ring (a still, dotted one for people who turn
+> animation off) and says what it is doing (*Publishing…*, *Saving…*, *Approving…*,
+> *Confirming…*, *Signing up…*, *Sending…*, *Working…*), so nobody clicks twice; after 8
+> seconds it adds *still working…*. Do this once, signed in to the shared account in a private
+> window. Nothing in the sheets changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+>    (`serve.html`, `post.html`, `confirm.html`, `me.html`, `leader.html`) to replace the hub's
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
+> 4. Open the leader page from the hub, start a test opportunity and click **Publish** once: the
+>    button greys out with the ring and *Publishing…* until the answer comes. Then delete the
+>    test opportunity (or Cancel it).
+> 5. Send the leaders the new LEADER-GUIDE (*Buttons show they are working*).
+>
+> Coming from before 2.9.1: do the 2.9.1 box (below) first; its steps 1–2 cover steps 1–2 here.
+
 > **If you already run 2.9**, 2.9.1 keeps every answer on a request form, also answers to
 > questions you add to a form yourself, and Set up no longer changes a form's title or
 > description (they are yours to edit in Google Forms, like the header picture). Do this once,

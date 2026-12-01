@@ -50,6 +50,10 @@ of its own; Set up no longer changes a form's title or description, and new form
 with the Categories Name only; spec
 `docs/superpowers/specs/2026-11-29-google-portal-keep-every-answer-design.md`, decision 32):
 `docs/superpowers/plans/2026-11-29-google-portal-2.9.1-keep-every-answer.md`.
+2.9.2 plan (every button that waits on the portal shows it is working: `GP.busy` /
+`GP.busyCall` in `pages/gp.js`; spec
+`docs/superpowers/specs/2026-11-30-google-portal-busy-buttons-design.md`, decision 33):
+`docs/superpowers/plans/2026-11-30-google-portal-2.9.2-busy-buttons.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -124,6 +128,11 @@ with the Categories Name only; spec
   it never restyles the rest of the hub. Its Christmas card is written hidden and shown only by
   its inline script, by the visitor's own date; every link in it passes `isSafeHubLink_` /
   `isQrSafeShortLink_` before it goes into an `onclick`.
+- Every page call a person starts runs inside `GP.busyCall` (2.9.2): the control is disabled
+  with a spinner, a working label, `aria-busy` and a polite live region until the answer comes
+  (8 s: "still working…"); a second press or Enter sends nothing. A test scans the page
+  scripts and fails on a script call outside it that isn't on its short list of load and
+  background calls.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
   text neutralized, dates kept as text).
 - Every answer on a request form is kept (2.9.1): a question the ward added by hand gets a

@@ -59,6 +59,12 @@ top right holds what isn't used every day: on the main tabs, **Sign out on this 
 **Sign out everywhere**; on a post,
 **Edit**, **Copy the link**, **Copy this post**, **Close** and **Cancel this opportunity**.
 
+**Buttons show they are working** (2.9.2). The portal takes a few seconds to answer. While it
+does, the button you pressed greys out, shows a small turning ring and says what it is doing
+(*Publishing…*, *Saving…*, *Approving…*, *Working…*); after 8 seconds it adds *still
+working…*. Wait for it: pressing again does nothing, and the button comes back (or the page
+moves on) when the answer arrives. A tick box or switch shows the ring beside it.
+
 **Create an opportunity.** Tap **New**. The form fills the screen, in four parts: **What**,
 **When**, **Roles** and **Notes**, with **Save draft** and **Publish** always at the bottom. Pick the **category** first (Meals,
 Moving, Service project, …; every new opportunity needs one, and its usual audiences are ticked
