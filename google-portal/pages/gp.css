@@ -147,6 +147,12 @@ a.gp-card h3 { color: var(--gp-heading); }
 .gp-btn.gp-sm, button.gp-sm { padding: 0.35rem 0.8rem; font-size: 0.88rem; }
 .gp-btn[aria-pressed='true'], button[aria-pressed='true'] { background: var(--gp-button, var(--gp-heading)); color: #ffffff; }
 button:disabled { opacity: 0.5; cursor: default; }
+/* 2.9.2: a control waiting on the portal (GP.busy): greyed but readable, a turning ring, a working label. */
+.gp-busy, button.gp-busy:disabled { cursor: progress; }
+button.gp-busy:disabled { opacity: 0.75; }
+.gp-spin { display: inline-block; width: 0.9em; height: 0.9em; margin: 0 0.45em -0.1em 0; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; vertical-align: baseline; box-sizing: border-box; animation: gp-spin 0.8s linear infinite; }
+.gp-sw + .gp-spin, input + .gp-spin, select + .gp-spin { margin: 0 0 -0.1em 0.45em; color: var(--gp-muted); }
+@keyframes gp-spin { to { transform: rotate(360deg); } }
 .gp-block { display: flex; width: 100%; margin-right: 0; }
 
 /* Fields */
@@ -484,6 +490,10 @@ a.gp-opp.gp-has-pic { grid-template-columns: 3.6rem 1fr 72px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No turning: a still, dotted ring says the same thing. */
+  .gp-spin { animation: none; border-style: dotted; border-right-color: currentColor; }
 }
 
 /* Print: no band, no tabs or buttons, black ink. */

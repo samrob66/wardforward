@@ -113,6 +113,182 @@ var GP = (function () {
       .join('&');
   }
 
+  // ---------- showing a wait (2.9.2) ----------
+
+  // Every button or control that waits on the script says so (decision 33): disabled, a spinner,
+  // a working label, aria-busy and one polite live region; after 8 seconds "still working…". No
+  // timer ever touches the request itself.
+  var BUSY_SLOW_MS = 8000;
+  var BUSY_SLOW = ' still working…';
+  var LABELS = {
+    publish: 'Publishing…',
+    save: 'Saving…',
+    approve: 'Approving…',
+    confirm: 'Confirming…',
+    signup: 'Signing up…',
+    send: 'Sending…',
+    work: 'Working…',
+  };
+  var liveRegion = null;
+
+  /** Says text in the page's one polite live region (made on first use); '' empties it. */
+  function liveSay(text) {
+    try {
+      if (typeof document === 'undefined' || !document || !document.body || typeof document.createElement !== 'function') return;
+      if (!liveRegion || liveRegion.parentNode === null) {
+        liveRegion = document.createElement('div');
+        liveRegion.className = 'gp-sr';
+        liveRegion.setAttribute('role', 'status');
+        liveRegion.setAttribute('aria-live', 'polite');
+        document.body.appendChild(liveRegion);
+      }
+      liveRegion.textContent = text;
+    } catch (e) {
+      // the button still shows the wait; only the screen-reader line is missing
+    }
+  }
+
+  function spinner() {
+    var s = document.createElement('span');
+    s.className = 'gp-spin';
+    s.setAttribute('aria-hidden', 'true');
+    return s;
+  }
+
+  function hasTimers() {
+    return typeof setTimeout === 'function' && typeof clearTimeout === 'function';
+  }
+
+  /** True while a busy() on this control is not yet done. */
+  function isBusy(control) {
+    return !!(control && control._gpBusy);
+  }
+
+  /**
+   * Shows that control is waiting on the script; returns done(), which puts it back exactly as it
+   * was (its own label, disabled and aria-busy). done() may be called twice, or after the page
+   * replaced the control; a busy() on a control that is already busy gives a harmless done().
+   * Buttons show a spinner and the label; a checkbox, select or switch keeps its look, with a
+   * spinner beside it.
+   */
+  function busy(control, label) {
+    var noop = function () {};
+    if (!control || control._gpBusy) return noop;
+    label = label ? String(label) : LABELS.work;
+    var tag = String(control.tagName || '').toUpperCase();
+    var type = String(control.type || (typeof control.getAttribute === 'function' ? control.getAttribute('type') : '') || '').toLowerCase();
+    var role = typeof control.getAttribute === 'function' ? control.getAttribute('role') : null;
+    var inputButton = tag === 'INPUT' && (type === 'submit' || type === 'button');
+    var relabel = (tag === 'BUTTON' && role !== 'switch') || inputButton;
+    var st = {
+      disabled: !!control.disabled,
+      aria: typeof control.getAttribute === 'function' ? control.getAttribute('aria-busy') : null,
+      nodes: null,
+      text: '',
+      value: control.value,
+      labelNode: null,
+      side: null,
+      timer: null,
+      over: false,
+    };
+    control._gpBusy = st;
+
+    function show(text) {
+      if (inputButton) control.value = text;
+      else if (st.labelNode) st.labelNode.textContent = text;
+      liveSay(text);
+    }
+
+    try {
+      control.disabled = true;
+      control.setAttribute('aria-busy', 'true');
+      control.className = (control.className ? control.className + ' ' : '') + 'gp-busy';
+      if (relabel && !inputButton) {
+        var kids = control.childNodes || control.children || [];
+        st.nodes = Array.prototype.slice.call(kids);
+        st.text = control.textContent;
+        control.textContent = '';
+        st.labelNode = document.createElement('span');
+        control.appendChild(spinner());
+        control.appendChild(st.labelNode);
+      } else if (!relabel && control.parentNode && typeof control.parentNode.insertBefore === 'function') {
+        st.side = spinner();
+        control.parentNode.insertBefore(st.side, control.nextSibling || null);
+      }
+      show(label);
+      if (hasTimers()) {
+        st.timer = setTimeout(function () {
+          st.timer = null;
+          if (!st.over) show(label + BUSY_SLOW);
+        }, BUSY_SLOW_MS);
+      }
+    } catch (e) {
+      // a control the page can't relabel still counts as busy until done()
+    }
+
+    return function done() {
+      if (st.over) return;
+      st.over = true;
+      if (st.timer !== null && hasTimers()) clearTimeout(st.timer);
+      st.timer = null;
+      if (control._gpBusy === st) control._gpBusy = null;
+      try {
+        if (st.labelNode) {
+          control.textContent = '';
+          if (st.nodes && st.nodes.length) {
+            st.nodes.forEach(function (n) {
+              control.appendChild(n);
+            });
+          } else {
+            control.textContent = st.text;
+          }
+        }
+        if (inputButton) control.value = st.value;
+        if (st.side && st.side.parentNode && typeof st.side.parentNode.removeChild === 'function') st.side.parentNode.removeChild(st.side);
+        control.disabled = st.disabled;
+        if (st.aria !== null && st.aria !== undefined) control.setAttribute('aria-busy', st.aria);
+        else if (typeof control.removeAttribute === 'function') control.removeAttribute('aria-busy');
+        else control.setAttribute('aria-busy', 'false');
+        control.className = String(control.className || '')
+          .split(' ')
+          .filter(function (c) {
+            return c && c !== 'gp-busy';
+          })
+          .join(' ');
+        if (liveRegion && (liveRegion.textContent === label || liveRegion.textContent === label + BUSY_SLOW)) liveRegion.textContent = '';
+      } catch (e) {
+        // the control left the page; nothing to put back
+      }
+    };
+  }
+
+  /**
+   * busy(control, label) around promiseFn(): done() when it settles either way, passing its answer
+   * or error through. While control is busy, a second call returns at once (undefined) without
+   * calling promiseFn, so a second click or Enter sends nothing.
+   */
+  function busyCall(control, label, promiseFn) {
+    if (isBusy(control)) return Promise.resolve(undefined);
+    var done = busy(control, label);
+    var p;
+    try {
+      p = Promise.resolve(promiseFn());
+    } catch (e) {
+      done();
+      return Promise.reject(e);
+    }
+    return p.then(
+      function (v) {
+        done();
+        return v;
+      },
+      function (e) {
+        done();
+        throw e;
+      }
+    );
+  }
+
   // ---------- remembered on this device (2.8.2) ----------
 
   /**
@@ -610,6 +786,11 @@ var GP = (function () {
     init: init,
     config: config,
     call: call,
+    busy: busy,
+    busyCall: busyCall,
+    isBusy: isBusy,
+    BUSY_SLOW_MS: BUSY_SLOW_MS,
+    LABELS: LABELS,
     hash: hash,
     setHash: setHash,
     parseHash: parseHash,
