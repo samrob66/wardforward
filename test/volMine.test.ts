@@ -118,6 +118,38 @@ describe('My sign-ups', () => {
     expect(mails[0]!.to).toBe(a.email);
   });
 
+  it('/me/link: the rate-limit record holds a SHA-256 of the address, never the address; the limit still trips', async () => {
+    const fx = await fixture({ date: FUTURE });
+    const a = await memberVolunteer(fx, 'Rita Ratelimit', fx.bigRoleId);
+    const ask = (email: string) =>
+      SELF.fetch(`http://localhost/vol/${fx.prefix}/me/link`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ email, 'cf-turnstile-response': 'ok' }).toString(),
+      });
+    // Four asks in a day, two of them typed in another case: the same address, the same limit (3).
+    const typed = [a.email, a.email.toUpperCase(), a.email, ' ' + a.email.toUpperCase() + ' '];
+    const sent: number[] = [];
+    for (const e of typed) {
+      await (await ask(e)).text();
+      await settle();
+      sent.push(sentEmails().length);
+    }
+    expect(sent).toEqual([1, 2, 3, 3]);
+
+    const rows = await env.DB.prepare(`SELECT bucket FROM vol_rate_events WHERE ward_id = ?`).bind(fx.wardId).all<{ bucket: string }>();
+    const buckets = (rows.results ?? []).map((r) => r.bucket);
+    const local = a.email.split('@')[0]!.toLowerCase();
+    for (const b of buckets) {
+      expect(b.toLowerCase()).not.toContain(a.email.toLowerCase());
+      expect(b.toLowerCase()).not.toContain(local);
+    }
+    const access = buckets.filter((b) => b.startsWith('access:'));
+    expect(access).toHaveLength(4);
+    for (const b of access) expect(b).toMatch(/^access:[0-9a-f]{64}$/);
+    expect(new Set(access).size).toBe(1);
+  });
+
   it('a wardforward_vol cookie grants nothing on leader pages', async () => {
     const fx = await fixture({ date: FUTURE });
     const a = await memberVolunteer(fx, 'Alice Able', fx.bigRoleId);

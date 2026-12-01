@@ -19,7 +19,7 @@ import { canCreateInCategory, categoriesUserMayCreateIn, coveringCategories, loa
 import { categorySpaceIds, getCategory, parseAudiences, type CategoryFull, type CategoryRow } from './lib/serviceCategories';
 import { getWebhook } from './lib/serviceAdmin';
 import { postDiscordWebhook } from './lib/discord';
-import { hitLimit } from './lib/volRate';
+import { emailBucket, hitLimit } from './lib/volRate';
 import {
   accessUrl, approveVolunteer, cancelSignup, declineVolunteer, getSignup, getVolunteer, getVolunteerByEmail,
   listMySignups, normalizeEmail, removeSignup, revokeApproval, signupDateOver, signupSummary,
@@ -806,7 +806,7 @@ volRoutes.post('/vol/:prefix/me/link', async (c) => {
   const email = normalizeEmail(str(b.email));
   if (email) {
     const overIp = await hitLimit(c.env, ward.id, 'ip:' + (ip ?? 'unknown'), 20, 60, now);
-    const overAddr = await hitLimit(c.env, ward.id, 'access:' + email, 3, 1440, now);
+    const overAddr = await hitLimit(c.env, ward.id, await emailBucket('access:', email), 3, 1440, now);
     const v = await getVolunteerByEmail(c.env, ward.id, email);
     if (!overIp && !overAddr && v && v.email_verified_at && v.approval !== 'declined') {
       await sendLater(c, [accessLink({ to: v.email, wardName: ward.name, accessUrl: await accessUrl(c.env, ward.id, v.id, now) })]);

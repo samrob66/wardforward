@@ -261,6 +261,32 @@ describe('submitSignup / verify / approve', () => {
     expect(sent).toEqual([1, 1, 1, 1, 0]);
   });
 
+  it('the confirm-link cap records a SHA-256 of the address, never the address', async () => {
+    const fx = await fixture();
+    const email = uniqueEmail('hashcap');
+    const p2 = await createPost(env, fx.wardId, fx.spaces['elders-quorum']!, fx.eqPres, {
+      title: 'Second', public_note: null, private_details: null, cancel_cutoff_hours: 24,
+    });
+    const d2 = await addDate(env, fx.wardId, p2, '2026-12-07', null);
+    const roles = [fx.roleId, fx.bigRoleId];
+    for (let i = 0; i < 2; i++) roles.push(await addRole(env, fx.wardId, d2, { name: `H${i}`, needed: 3, start_time: null, end_time: null, note: null, bring_prompt: null }));
+    // Typed in two cases: both count in the one bucket.
+    for (let i = 0; i < 3; i++) {
+      const typed = i === 1 ? email.toUpperCase() : email;
+      await submitSignup(env, { wardId: fx.wardId, postId: i < 2 ? fx.postId : p2, roleId: roles[i]!, name: 'S', email: typed, bringing: null, now: later(i) });
+    }
+    const rows = await env.DB.prepare(`SELECT bucket FROM vol_rate_events WHERE ward_id = ?`).bind(fx.wardId).all<{ bucket: string }>();
+    const buckets = (rows.results ?? []).map((r) => r.bucket);
+    const local = email.split('@')[0]!.toLowerCase();
+    for (const b of buckets) {
+      expect(b.toLowerCase()).not.toContain(email.toLowerCase());
+      expect(b.toLowerCase()).not.toContain(local);
+    }
+    const pub = buckets.filter((b) => b.startsWith('pubmail:'));
+    expect(pub).toHaveLength(2); // the 1st link is free; the 2nd and 3rd count against the cap
+    for (const b of pub) expect(b).toBe('pubmail:' + (await sha256Hex(email.toLowerCase())));
+  });
+
   it('a role id from another post -> closed, nothing written', async () => {
     const fx = await fixture();
     const other = await fixture();

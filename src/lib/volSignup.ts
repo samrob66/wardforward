@@ -17,7 +17,7 @@ import {
   clearOverLimit, emailPost, getPost, isDateOver, isPostOver, listWardPosts, postIsFull, resetFullIfShort, roleLabel, roleStartTime,
   serverName, takesChildren, whenText, VolInputError, type PostFull, type DateFull, type RoleFull,
 } from './volPosts';
-import { hitLimit } from './volRate';
+import { emailBucket, hitLimit } from './volRate';
 import { makeLinkToken, sha256Hex } from './volSession';
 import { localToUtc } from './wardTime';
 
@@ -482,7 +482,7 @@ async function afterVolunteer(
   const { wardId, now } = o;
   const email = vol.email;
   const ep = emailPost(post, env.APP_URL);
-  const underCap = async (): Promise<boolean> => !(await hitLimit(env, wardId, 'pubmail:' + email, PUBLIC_MAIL_CAP, 1440, now));
+  const underCap = async (): Promise<boolean> => !(await hitLimit(env, wardId, await emailBucket('pubmail:', email), PUBLIC_MAIL_CAP, 1440, now));
   // A confirm link for an unconfirmed address: free when none is live; extra ones count against
   // the cap. Returns null when capped (their earlier links still work).
   const confirmLink = async (): Promise<string | null> => {
