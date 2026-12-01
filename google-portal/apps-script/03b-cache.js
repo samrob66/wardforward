@@ -90,8 +90,9 @@ function cacheGroupOf_(tabName) {
 
 /**
  * Called by table_ after a write to tabName. Outside the lock: bump now. Under the lock: bump at
- * the first write (this run then reads its own writes) and again after the lock is let go
- * (cacheBumpDirty_), when the writes are flushed.
+ * the first write and again after the lock is let go (cacheBumpDirty_), when the writes are
+ * flushed; until then this run reads that tab from the sheet, never from the cache
+ * (cacheDirty_), so it always sees its own later writes too.
  */
 function cacheWrote_(tabName) {
   var g = cacheGroupOf_(tabName);
@@ -103,6 +104,11 @@ function cacheWrote_(tabName) {
     GP_MEMO_.dirty[g] = true;
   }
   cacheBump_(g);
+}
+
+/** Whether this run has written the group under a lock not yet let go (read it from the sheet). */
+function cacheDirty_(group) {
+  return !!(GP_MEMO_.dirty && GP_MEMO_.dirty[group]);
 }
 
 /** After the lock is let go (withLock_): the second bump for every group written under it. */
@@ -141,6 +147,7 @@ function rowsParse_(json) {
  * CACHE_MAX_CHARS is never put in the cache (the tab is read on every call instead).
  */
 function cachedRows_(tabName) {
+  if (cacheDirty_(tabName)) return rowsParse_(rowsJson_(serviceTab_(tabName).rows()));
   var g = cacheGens_();
   var key = 'gp_rows_' + tabName + '_' + g.service + '_' + g[tabName];
   if (!GP_MEMO_.crows) GP_MEMO_.crows = {};
@@ -191,6 +198,7 @@ function categoryById_(id) {
  * revoked link fails on the very next call.
  */
 function tokenLookup_(hash) {
+  if (cacheDirty_(SYS_TAB.tokens)) return tokenRowByHash_(hash);
   var g = cacheGens_();
   var key = 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
   var hit = null;
@@ -203,14 +211,18 @@ function tokenLookup_(hash) {
     var o = JSON.parse(hit);
     return o.none ? null : o;
   }
-  var row = systemTab_(SYS_TAB.tokens).find('Hash', hash);
-  var val = row ? { kind: String(row.Kind), subject: String(row.Subject), expires: row.Expires } : null;
+  var val = tokenRowByHash_(hash);
   try {
     cache_().put(key, JSON.stringify(val || { none: true }), CACHE_DATA_SECONDS);
   } catch (e) {
     // look it up again next time
   }
   return val;
+}
+
+function tokenRowByHash_(hash) {
+  var row = systemTab_(SYS_TAB.tokens).find('Hash', hash);
+  return row ? { kind: String(row.Kind), subject: String(row.Subject), expires: row.Expires } : null;
 }
 
 /** Forgets every cached Service Sheet and System Sheet entry (Set up, Sync sharing, menus, upgrade). */

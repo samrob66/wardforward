@@ -179,7 +179,7 @@ function findPublicPost_(posts, publicId) {
 function apiPost_(publicId) {
   var id = String(publicId == null ? '' : publicId).trim();
   var key = '';
-  if (id && id.length <= 40 && /^[A-Za-z0-9_-]+$/.test(id)) {
+  if (id && id.length <= 40 && /^[A-Za-z0-9_-]+$/.test(id) && !cacheDirty_('posts')) {
     var g = cacheGens_();
     key = 'gp_post_' + id + '_' + g.service + '_' + g.posts + '_' + g.Settings + '_' + g.Categories;
     var hit = null;

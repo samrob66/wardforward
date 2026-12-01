@@ -140,6 +140,27 @@ describe('invalidation', () => {
   });
 });
 
+describe('two writes to one tab under one lock', () => {
+  it('the run reads its own second write (no cached copy is used while the tab is written)', () => {
+    const gp = setup();
+    gp.gpBegin_();
+    const names = gp.withLock_(() => {
+      const t = gp.serviceTab_('Categories');
+      t.update(t.find('Id', 'meals'), { Name: 'First' });
+      const a = gp.categoryById_('meals').Name;
+      t.update(gp.serviceTab_('Categories').find('Id', 'meals'), { Name: 'Second' });
+      const b = gp.categoryById_('meals').Name;
+      const tok = gp.issueToken_('leader', 'sister.example@example.test', '2027-01-01 00:00');
+      const first = !!gp.readToken_(tok, 'leader');
+      gp.revokeLeaderToken_(tok);
+      return [a, b, first, !!gp.readToken_(tok, 'leader')];
+    });
+    expect(names).toEqual(['First', 'Second', true, false]);
+    gp.gpBegin_();
+    expect(gp.categoryById_('meals').Name).toBe('Second');
+  });
+});
+
 describe('revoked link fails at once', () => {
   it('Sign out everywhere, with a warm cache', () => {
     const gp = setup();
