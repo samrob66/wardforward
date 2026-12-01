@@ -4,7 +4,7 @@ Renamed from Wardest to WardForward on 2026-11-22.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Status: Phase 0 + 1 + 2 + 3 COMPLETE, built & local-verified; built-in shortener retired (2026-10, short links are pasted `zippa.run` links). Volunteer sign-ups built & local-verified 2026-11-21 (IMPLEMENTATION.md §10 item 9; Turnstile + Discord owner steps pending). Renamed to WardForward and email moved to Cloudflare Email Service 2026-11-22. Service opportunities, requests, bulk invitations and portal sections built & local-verified 2026-11-22 (IMPLEMENTATION.md §10 item 10). Executive Secretary Start here track phase A (page, home card, setup_step, 14-step seed with placeholder how-tos) built & local-verified 2026-11-23 (IMPLEMENTATION.md §10 item 3; content phases B–D next). **DEPLOYED to production 2026-12-01** (wardforward.com, app., www.; runbook `docs/deploy-runbook-2026-12.md`; version 4aabd1b4 from main c5d099d, which includes the privacy follow-ups: no picture link kept, scrambled emails in volunteer rate-limit records; `db/ops/2026-12-clear-picture-links.sql` and `db/ops/2026-12-m44-owner.sql` run; all 7 secrets set; Google sign-in, invite email and Turnstile checked live; Google OAuth app published). Every later deploy: `npx wrangler deploy` from main, `wrangler d1 export` to `S:\Data\Backups\WardForward` before any schema change. Next: see IMPLEMENTATION.md §10 (roadmap)
+## Status: Phase 0 + 1 + 2 + 3 COMPLETE, built & local-verified; built-in shortener retired (2026-10, short links are pasted `zippa.run` links). Volunteer sign-ups built & local-verified 2026-11-21 (IMPLEMENTATION.md §10 item 9; Turnstile + Discord owner steps pending). Renamed to WardForward and email moved to Cloudflare Email Service 2026-11-22. Service opportunities, requests, bulk invitations and portal sections built & local-verified 2026-11-22 (IMPLEMENTATION.md §10 item 10). Executive Secretary Start here track phase A (page, home card, setup_step, 14-step seed with placeholder how-tos) built & local-verified 2026-11-23 (IMPLEMENTATION.md §10 item 3; content phases B–D next). **DEPLOYED to production 2026-12-01** (wardforward.com, app., www.; runbook `docs/deploy-runbook-2026-12.md`; version 4aabd1b4 from main c5d099d, which includes the privacy follow-ups: no picture link kept, scrambled emails in volunteer rate-limit records; `db/ops/2026-12-clear-picture-links.sql` and `db/ops/2026-12-m44-owner.sql` run; all 7 secrets set; Google sign-in, invite email and Turnstile checked live; Google OAuth app published). Per-ward themes built & local-verified 2026-12-01 (IMPLEMENTATION.md §10 item 11; not deployed: production needs `db/upgrade-2026-12-ward-themes.sql` then a deploy, runbook "Later deploys"). Every later deploy: `npx wrangler deploy` from main, `wrangler d1 export` to `S:\Data\Backups\WardForward` before any schema change. Next: see IMPLEMENTATION.md §10 (roadmap)
 
 Reading order: `BLUEPRINT.md` (what WardForward is) → `SCHEMA.md` + `db/schema.sql` (data model +
 canonical visibility rules) → `IMPLEMENTATION.md` (the execution playbook: stack decisions,
@@ -94,6 +94,20 @@ implementation tracker) and **Publish & Share** (portals).
   Opportunities and Service Requests sections (ward settings: short links, on/off), then the ward's
   `portal_sections`, then "Links". The hourly cron also sends fill warnings
   (`src/lib/serviceWarnings.ts`) and purges requests.
+- **Per-ward themes** (spec `docs/superpowers/specs/2026-12-01-wardforward-ward-themes-design.md`).
+  Ward superadmins set a band picture, accent colour, font pair and icon on `/w/:wardId/theme`
+  (save, preview of the real portal, reset). Nine nullable `wards.theme_*` columns, read with
+  the ward row each page already loads (`THEME_COLS`, `themeFor`, all in `src/lib/theme.ts`,
+  the only code that checks theme values); `src/views/theme.ts` renders them. The ward's public
+  pages pass `theme` to `layout()` / `renderPortal`; leader pages pass only `accent` (top bar);
+  landing, `/privacy`, operator, error and print pages never change, and a ward with no theme
+  renders byte-identically (`test/themeGolden.test.ts`; its `test/__golden__/` files are never
+  regenerated). Pictures: R2 `themes/<wardId>/<band|icon>-<hash>`, served by
+  `GET /theme/:wardId/:kind/:hash` (active wards only, nosniff, immutable; never SVG). Fonts:
+  self-hosted OFL woff2 in `public/assets/fonts/` (`LICENSES.md`), Workers static assets
+  (`[assets]`, `run_worker_first = true`) served by `GET /assets/fonts/:file` on the app host
+  only, so a themed page loads nothing from another site. No audit table: a change sets
+  `theme_updated_at/by` and logs one `{"audit":"ward.theme.update|reset"}` line.
 - **Independence disclaimer** (General Handbook 38.8.21.2). Every page shell (landing, `layout()`,
   portal, print, not-found) renders `siteFooter()` from `src/views/footer.ts`: "WardForward is an
   independent tool made by Church members. It is not an official product of, or sponsored by, The

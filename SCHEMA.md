@@ -56,7 +56,7 @@ erDiagram
 | `users` | Google-identified people; may belong to multiple wards |
 | `solutions` | Global catalog **and** the submission pipeline (one table, keyed by `status`). `setup_step` (1–99, NULL = not in the track) orders the Executive Secretary's Start here page (`/w/:wardId/start`): published solutions with a step, by step, then `position`, then title; operator-editable on the solution form |
 | `workspace_requests` | Request→approve gate: `create` a new ward (operator reviews) or `join` an existing one after unit-number dedupe (that ward's superadmins review) |
-| `wards` | The tenant; `unit_number` dedupes; `prefix` = the ward's zippa.run prefix (e.g. `m44`) |
+| `wards` | The tenant; `unit_number` dedupes; `prefix` = the ward's zippa.run prefix (e.g. `m44`). Theme (2026-12-01, all nullable, NULL = WardForward's look): `theme_accent` (`#rrggbb`, ≥ 4.5:1 on white), `theme_fonts` (font pair id), `theme_band_hash` / `theme_band_type` / `theme_band_position` / `theme_band_fade`, `theme_icon_hash` (pictures in R2 at `themes/<ward id>/band-<hash>` and `…/icon-<hash>`), `theme_updated_at` / `theme_updated_by_user_id`; set by superadmins on the Theme page, read with the ward row (`src/lib/theme.ts`) |
 | `ward_memberships` | user↔ward + ward role (`superadmin`/`member`) |
 | `spaces` | An audience (Public/Bishopric/Ward Council/org); the app-wide visibility primitive; also the portal (1:1); `archived` hides unused defaults; `share_url` = the portal's pasted short link |
 | `space_memberships` | user↔space + space role (`owner`/`member`) |
@@ -258,6 +258,7 @@ org editors; requests: owners of the owning spaces, else superadmins); a post's 
 
 - **Callings default template** as a reference table — `calling_title` is free text, with the
   standard LDS org set shipped as seed data.
-- **Audit log** of who-changed-what — `created_by`/timestamps only for now.
-- **Click analytics** on short links (zippa.run's concern now), **email/notification** records beyond `invites`,
-  **per-ward theming** of portals.
+- **Audit log** of who-changed-what — `created_by`/timestamps only for now (a ward theme change
+  also logs one structured `{"audit": "ward.theme.update"|"ward.theme.reset", …}` line to Workers Logs).
+- **Click analytics** on short links (zippa.run's concern now), **email/notification** records beyond `invites`.
+  (**Per-ward theming** of the public pages was added 2026-12-01: `wards.theme_*`.)

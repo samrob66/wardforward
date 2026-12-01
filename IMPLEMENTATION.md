@@ -537,3 +537,23 @@ Notion Master Tasks (Area `Wardest.com`) tracks the same list.
      1.5.1 + `vitest` 5.1.0 moved the lockfile to **wrangler 4.157.0** (miniflare
      5.20261103.0-beta, `@cloudflare/workers-types` 5.20261121.1); `package.json` still says
      `wrangler ^4.111.0`, which that satisfies.
+11. ✅ **BUILT 2026-12-01, local-verified — Per-ward themes** (spec
+   `docs/superpowers/specs/2026-12-01-wardforward-ward-themes-design.md`, plan
+   `docs/superpowers/plans/2026-12-01-wardforward-ward-themes.md`). Ward superadmins set a band
+   picture (JPEG/PNG/WebP, 2 MB; position top/center/bottom; fade 0–90%), an accent colour (hex,
+   at least 4.5:1 on white), one of five self-hosted OFL font pairs and a square PNG icon (512 KB)
+   on `/w/<wardId>/theme` (linked from the ward page), with a preview of the real portal and
+   Reset to WardForward's look. The ward's public pages wear the theme; leader pages get the
+   accent on the top bar only; landing, `/privacy`, operator, error and print pages never change.
+   Nine nullable `wards.theme_*` columns, read with the ward row each page already loads (no new
+   statement); production upgrade `db/upgrade-2026-12-ward-themes.sql` (run once, backup first:
+   runbook "Later deploys"). Pictures in R2 at `themes/<wardId>/<kind>-<hash>`, served by
+   `GET /theme/<wardId>/<band|icon>/<hash>` (active wards only, nosniff, immutable). Fonts are
+   Workers static assets (`[assets]`, `run_worker_first = true`), `GET /assets/fonts/<file>` on
+   the app host only. No audit table exists, so a change sets `theme_updated_at/by` and logs one
+   `{"audit":"ward.theme.update|reset",…}` line. No theme = every page byte-identical
+   (`test/themeGolden.test.ts`, golden files never regenerated). Local hand check 2026-12-01:
+   save (band, icon, Gelasio, green accent) → `/p/m44` and `/serve/m44` themed, fonts and band from
+   localhost only, leader page with the green bar; SVG-as-PNG and `#ffff00` refused; preview
+   showed the unsaved band as a data: URL and wrote nothing; reset cleared it and the old picture
+   URLs 404.

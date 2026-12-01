@@ -336,3 +336,35 @@ Please confirm you wish to continue with the rollback".
 - **Discord secrets** are set at this first deploy (step 4). If the Discord app isn't ready,
   you can skip those three `secret put` lines: volunteer email still works; Discord connect
   and DMs stay off until they're set.
+
+---
+
+## Later deploys
+
+Every deploy after the first is `npx wrangler deploy` from `main`. When a deploy carries a
+database upgrade file, run these in order (PowerShell, from the repo folder on `main`).
+
+### 2026-12 ward themes (`db/upgrade-2026-12-ward-themes.sql`)
+
+1. **Backup** (use that day's date):
+   ```powershell
+   npx wrangler d1 export wardforward-db --remote --output "S:\Data\Backups\WardForward\wardforward-db-<YYYY-MM-DD>.sql"
+   ```
+2. **Upgrade** the production database (once; it is not re-runnable: a second run fails with
+   "duplicate column name" and changes nothing):
+   ```powershell
+   npx wrangler d1 execute wardforward-db --remote --file=./db/upgrade-2026-12-ward-themes.sql
+   ```
+3. **Deploy** from `main`:
+   ```powershell
+   npx wrangler deploy
+   ```
+   This is the first deploy with `[assets]`: Wrangler uploads `public/` (the theme fonts) with
+   the Worker.
+4. **Checks** (browser or `curl -I`):
+   - `https://app.wardforward.com/p/m44` loads and looks exactly as before (no theme is set yet).
+   - `https://app.wardforward.com/assets/fonts/gelasio-400.woff2` → 200, `content-type: font/woff2`.
+   - `https://wardforward.com/assets/fonts/gelasio-400.woff2` → 404 (the landing never serves them).
+   - Signed in as an M44 superadmin, the ward page shows **Theme**, and `/w/wrd_m44/theme` opens.
+5. **Rollback** if something is wrong: `npx wrangler rollback` (step 9 above). The added columns
+   are all NULL and harmless to the previous version, so the database needs no change.
