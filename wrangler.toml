@@ -53,13 +53,13 @@ name = "EMAIL"
 allowed_sender_addresses = ["no-reply@send.wardforward.com", "invite@send.wardforward.com"]
 
 # --- D1 (structured data; source of truth) ---
-# Local dev keys storage by database_name and ignores database_id. The placeholder id below is
-# replaced with the id printed by `npx wrangler d1 create wardforward-db` (runbook step 1,
-# docs/deploy-runbook-2026-12.md) before the first deploy.
+# Local dev keys storage by database_name and ignores database_id. The id below is production
+# wardforward-db, created 2026-12-01 by `npx wrangler d1 create wardforward-db` (runbook step 1,
+# docs/deploy-runbook-2026-12.md).
 [[d1_databases]]
 binding = "DB"
 database_name = "wardforward-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "d6b60be3-4338-4df7-a597-05c5c7f061ae"
 
 # --- R2 (uploaded files/images for deliverables) ---
 # Local dev auto-creates local state. Production bucket: `npx wrangler r2 bucket create
