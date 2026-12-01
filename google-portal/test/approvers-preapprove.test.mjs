@@ -308,7 +308,8 @@ describe('volunteer status data (decision 24)', () => {
     expect(r.canSeeEmails).toBe(false);
     expect(r.canAct).toBe(false);
     for (const v of r.volunteers) {
-      expect(Object.keys(v).sort()).toEqual(['children', 'firstSignup', 'name', 'status', 'upcomingCount', 'vid']);
+      // 2.10.1: upcoming / past (their visible sign-ups) for every leader.
+      expect(Object.keys(v).sort()).toEqual(['children', 'firstSignup', 'name', 'past', 'status', 'upcoming', 'upcomingCount', 'vid']);
     }
     expect(JSON.stringify(r)).not.toContain('@example.test');
   });

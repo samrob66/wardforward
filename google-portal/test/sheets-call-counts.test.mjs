@@ -19,6 +19,9 @@ const MEASURED = {
   post: { total: 15, locks: 0 },
   'post again': { total: 0, locks: 0 },
   me: { total: 25, locks: 0 },
+  // Measured on 8e4270e before 2.10.1 (decision 35): the Volunteers tab now carries each
+  // volunteer's sign-ups, built from rows already read, so this must not grow at all.
+  listVolunteers: { total: 20, locks: 0 },
 };
 
 /**
@@ -54,7 +57,12 @@ describe('Sheets calls of the main actions (2.10 guard)', () => {
   }
 
   it('every action is cheaper than before 2.10', () => {
-    for (const action of ACTIONS) expect(MEASURED[action].total).toBeLessThan(BEFORE[action].total);
+    for (const action of ACTIONS.filter((a) => BEFORE[a])) expect(MEASURED[action].total).toBeLessThan(BEFORE[action].total);
+  });
+
+  it('listVolunteers does not grow in 2.10.1', () => {
+    expect(got.listVolunteers.total).toBeLessThanOrEqual(MEASURED.listVolunteers.total);
+    expect(got.listVolunteers.locks).toBe(0);
   });
 
   it('confirm sends nothing inline to the approvers (their notices wait in the Outbox)', () => {

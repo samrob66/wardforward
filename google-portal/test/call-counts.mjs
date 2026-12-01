@@ -8,7 +8,7 @@
 //   getLastColumn, getMaxRows, getSheetByName), formats (setNumberFormat), and locks (script lock
 //   takes). total = reads + writes + deletes + meta + formats.
 
-export const ACTIONS = ['leader load', 'listPosts', 'savePost publish', 'signup', 'confirm', 'decideVolunteer approve', 'post', 'post again', 'me'];
+export const ACTIONS = ['leader load', 'listPosts', 'savePost publish', 'signup', 'confirm', 'decideVolunteer approve', 'post', 'post again', 'me', 'listVolunteers'];
 
 function snapshot(gp) {
   const s = { reads: 0, writes: 0, deletes: 0, meta: 0, formats: 0 };
@@ -83,6 +83,8 @@ export function measureAll(loadPortal, seedPost) {
     ok(run('leader load', () => call('waiting', { k })), 'waiting');
   }
   ok(run('listPosts', () => call('listPosts', { k })), 'listPosts');
+  // 2.10.1 (decision 35): the Volunteers tab, as the bishopric (every post's sign-ups in hand).
+  ok(run('listVolunteers', () => call('listVolunteers', { k })), 'listVolunteers');
   ok(
     run('savePost publish', () =>
       call('savePost', {

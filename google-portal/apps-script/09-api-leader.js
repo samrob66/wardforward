@@ -940,9 +940,51 @@ function emailForVid_(vid) {
   return found;
 }
 
+/** A sign-up's status as the Volunteers tab names it (2.10.1); '' for an inactive one. */
+var VOLUNTEER_SIGNUP_WORD = { 'Confirmed': 'confirmed', 'Waiting-approval': 'waiting_approval', 'Waiting-email': 'waiting_email' };
+
+/**
+ * 2.10.1 (decision 35): one volunteer's sign-ups as the opened row shows them. Only active
+ * sign-ups whose post and slot exist, whose post is not Cancelled, and that canSee(postId) allows
+ * (fail closed). upcoming: from today, soonest first; past: earlier, most recent first, all of them
+ * (the page shows 10). Each entry is {title, date, start, role, status, child}: no address, name,
+ * id, Bringing or private details.
+ */
+function volunteerSignupLists_(signups, postsById, slotsById, canSee, today) {
+  var upcoming = [];
+  var past = [];
+  signups.forEach(function (su) {
+    var word = VOLUNTEER_SIGNUP_WORD.hasOwnProperty(su.Status) ? VOLUNTEER_SIGNUP_WORD[su.Status] : '';
+    if (!word || !isActiveSignup_(su.Status)) return;
+    var p = postsById[su['Post id']];
+    var sl = slotsById[su['Slot id']];
+    if (!p || !sl || sl['Post id'] !== p['Post id'] || p.Status === POST_STATUS.cancelled) return;
+    if (!canSee(p)) return;
+    var date = String(sl.Date == null ? '' : sl.Date);
+    var e = {
+      title: String(p.Title == null ? '' : p.Title),
+      date: date,
+      start: String(sl.Start == null ? '' : sl.Start),
+      role: String(sl.Role == null ? '' : sl.Role),
+      status: word,
+      child: String(su['Child first name'] || '').trim(),
+    };
+    (date >= today ? upcoming : past).push(e);
+  });
+  var asc = function (a, b) {
+    return cmpLocal(a.date, b.date) || cmpLocal(a.start, b.start) || cmpLocal(a.title, b.title);
+  };
+  upcoming.sort(asc);
+  past.sort(function (a, b) {
+    return asc(b, a);
+  });
+  return { upcoming: upcoming, past: past };
+}
+
 /**
  * Any leader: everyone who has signed up or is on the Volunteers tab, with a status word, how
- * many upcoming sign-ups, their first sign-up and the children they signed up. Addresses, who
+ * many upcoming sign-ups, their first sign-up and the children they signed up, and (2.10.1) their
+ * upcoming and past sign-ups on posts this leader can see (listPosts' rule). Addresses, who
  * decided, and the allowed actions only for the bishopric and approvers.
  */
 function apiListVolunteers_(data) {
@@ -960,6 +1002,13 @@ function apiListVolunteers_(data) {
     if (isEmail(l.Email)) leaderNames[normEmail(l.Email)] = l.Name;
   });
   var known = knownVolunteers_(d, serviceTab_(TAB.volunteers).rows());
+  // The same post rule as apiListPosts_, decided once per post.
+  var seen = {};
+  var canSee = function (p) {
+    var id = p['Post id'];
+    if (!seen.hasOwnProperty(id)) seen[id] = !!(canSeePost(lc.access, p) || canEditPost(lc.access, lc.email, p));
+    return seen[id];
+  };
   var list = Object.keys(known).map(function (e) {
     var k = known[e];
     var v = k.row;
@@ -1001,6 +1050,9 @@ function apiListVolunteers_(data) {
       firstSignup: firstSignup,
       children: children,
     };
+    var lists = volunteerSignupLists_(k.signups, postsById, slotsById, canSee, today);
+    item.upcoming = lists.upcoming;
+    item.past = lists.past;
     if (manager) {
       item.email = e;
       item.decidedBy = v ? String(v['Decided by'] || '') : '';
