@@ -14,7 +14,8 @@
 function log_(what, detail) {
   var line = null;
   try {
-    line = { At: nowLocal_(), What: String(what), Detail: clip(detail, 500) };
+    // 2.11: no Discord webhook address in any Log line (the patterns only: no Script Property read).
+    line = { At: nowLocal_(), What: String(what), Detail: clip(scrubDiscord_(detail, true), 500) };
     if (GP_LOG_) {
       GP_LOG_.lines.push(line);
       if (GP_LOCK_DEPTH_ > 0) GP_LOG_.locked = true;

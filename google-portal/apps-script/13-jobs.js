@@ -57,7 +57,8 @@ function runJobBody_(name, e, fn) {
     fn();
     setProp_('LAST_RAN_' + name, nowLocal_());
   } catch (err) {
-    var msg = clip(err && err.message ? err.message : err, 300);
+    // 2.11: a Discord webhook address never reaches the Log or the alert (scrubDiscord_).
+    var msg = clip(scrubDiscord_(err && err.message ? err.message : err), 300);
     log_('job error', name + ' | ' + msg);
     try {
       alertOncePerDay_(name, ['The ' + name + ' job failed: ' + msg]);
@@ -84,7 +85,7 @@ function runParts_(job, parts) {
         errors.push(p[0] + ': ' + TEXT.busy);
         return;
       }
-      var msg = clip(err && err.message ? err.message : err, 300);
+      var msg = clip(scrubDiscord_(err && err.message ? err.message : err), 300);
       // Before the sheet could be upgraded, a missing column is expected: skip. After, it is a real problem.
       if (!upgraded && /Missing column|is missing\. Run/.test(msg)) log_('job part skipped', job + ' / ' + p[0] + ' | ' + msg);
       else errors.push(p[0] + ': ' + msg);
