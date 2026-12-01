@@ -52,6 +52,23 @@ describe('/privacy', () => {
   });
 });
 
+describe('/privacy: the 2026-12-01 privacy follow-ups', () => {
+  // Sign-in no longer keeps the picture link; volunteer rate limits keep a scrambled email.
+  // The page writes apostrophes as ’ throughout, so the new sentence does too.
+  it('says the picture link is not kept and the typed email is scrambled; the old sentences are gone', async () => {
+    const { html } = await get('http://wardforward.com/privacy');
+    expect(html).toContain(
+      'We keep your name, email address and Google account ID, and the time you last signed in. We don’t keep the picture link.',
+    );
+    expect(html).toContain('For that we briefly record your IP address and a scrambled form of the email address typed in.');
+    expect(html).not.toContain('We keep those and the time you last signed in.');
+    expect(html).not.toContain('For that we briefly record your IP address and the email address typed in.');
+    // The surrounding approved sentences stay.
+    expect(html).toContain('Google sends us your name, email address, a Google account ID, and a link to your Google profile picture.');
+    expect(html).toContain('We delete these records after 48 hours.');
+  });
+});
+
 describe('landing page', () => {
   it('links to /privacy, has no Donate and no dead links', async () => {
     const { res, html } = await get('http://wardforward.com/');

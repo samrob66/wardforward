@@ -54,7 +54,7 @@ function sections(email: string): Section[] {
     {
       heading: 'Leaders who sign in with Google',
       blocks: [
-        'Leaders sign in with their Google account. We ask Google only for your basic profile. Google sends us your name, email address, a Google account ID, and a link to your Google profile picture. We keep those and the time you last signed in. We never see your Google password.',
+        'Leaders sign in with their Google account. We ask Google only for your basic profile. Google sends us your name, email address, a Google account ID, and a link to your Google profile picture. We keep your name, email address and Google account ID, and the time you last signed in. We don’t keep the picture link. We never see your Google password.',
       ],
     },
     {
@@ -129,7 +129,7 @@ function sections(email: string): Section[] {
     {
       heading: 'Stopping abuse',
       blocks: [
-        'Public forms send email, so we limit how often they can be used. For that we briefly record your IP address and the email address typed in. We delete these records after 48 hours.',
+        'Public forms send email, so we limit how often they can be used. For that we briefly record your IP address and a scrambled form of the email address typed in. We delete these records after 48 hours.',
       ],
     },
     {
