@@ -45,20 +45,22 @@ describe('spotsLine_ and discordEmbed_', () => {
   const s = gp.settings_();
   const sl = (Date, Needed, Filled) => ({ Date, Needed, Filled });
 
-  it('one date: N of M spots open; several dates: Spots open on X of Y dates; Full; no-limit slots', () => {
+  it('one date: N of M spots open; several dates: Spots open on X of Y dates; Full; blank or 0 Needed is full', () => {
     expect(gp.spotsLine_([sl('2026-12-09', 10, 4)])).toBe('6 of 10 spots open');
     expect(gp.spotsLine_([sl('2026-12-09', 6, 1), sl('2026-12-09', 4, 3)])).toBe('6 of 10 spots open');
     expect(gp.spotsLine_([sl('2026-12-09', 1, 0)])).toBe('1 of 1 spot open');
     expect(gp.spotsLine_([sl('2026-12-09', 10, 10)])).toBe('Full, thank you!');
     expect(gp.spotsLine_([sl('2026-12-09', 2, 5)])).toBe('Full, thank you!');
-    expect(gp.spotsLine_([sl('2026-12-09', '', 3)])).toBe('Spots open');
-    expect(gp.spotsLine_([sl('2026-12-09', 0, 0)])).toBe('Spots open');
-    expect(gp.spotsLine_([sl('2026-12-09', 2, 2), sl('2026-12-09', '', 0)])).toBe('Spots open');
+    // Blank or 0 Needed: full, as the post page and sign-up say (canSignUp, publicPost).
+    expect(gp.spotsLine_([sl('2026-12-09', '', 3)])).toBe('Full, thank you!');
+    expect(gp.spotsLine_([sl('2026-12-09', 0, 0)])).toBe('Full, thank you!');
+    expect(gp.spotsLine_([sl('2026-12-09', 2, 2), sl('2026-12-09', '', 0)])).toBe('Full, thank you!');
+    expect(gp.spotsLine_([sl('2026-12-09', 3, 1), sl('2026-12-09', '', 0)])).toBe('2 of 3 spots open');
     const many = [sl('2026-12-09', 2, 2), sl('2026-12-11', 2, 1), sl('2026-12-16', 2, 0), sl('2026-12-18', 1, 1), sl('2026-12-23', '', 0), sl('2027-01-03', 2, 2)];
-    expect(gp.spotsLine_(many)).toBe('Spots open on 3 of 6 dates');
+    expect(gp.spotsLine_(many)).toBe('Spots open on 2 of 6 dates');
     expect(gp.spotsLine_([sl('2026-12-09', 2, 2), sl('2026-12-11', 1, 1)])).toBe('Full, thank you!');
     expect(gp.spotsLine_([])).toBe('');
-    for (const x of [[sl('2026-12-09', 0, 0)], [sl('2026-12-09', '', '')]]) expect(gp.spotsLine_(x)).not.toMatch(/0 of 0/);
+    for (const x of [[sl('2026-12-09', 0, 0)], [sl('2026-12-09', '', '')]]) expect(gp.spotsLine_(x)).not.toMatch(/0 of 0|Spots open/);
   });
 
   it('the fixed live embed, never pinging, linked to the public page', () => {
@@ -158,13 +160,14 @@ describe('discordSync_', () => {
     expect(patches(gp)).toHaveLength(1);
   });
 
-  it('no POST when the switch is off, the box is unticked or no hook is saved', () => {
-    for (const opt of [{ discord: 'off' }, { box: false }, { hook: false }]) {
+  it('no POST when the switch is off, the box is unticked or no hook is saved (the first two: skipped)', () => {
+    for (const [opt, want] of [[{ discord: 'off' }, 'skipped'], [{ box: false }, 'skipped'], [{ hook: false }, null]]) {
       const gp = setup(opt);
       post(gp);
       run(gp);
       expect(discordFetches(gp)).toHaveLength(0);
-      expect(state(gp)).toBeNull();
+      if (want) expect(state(gp).state).toBe(want);
+      else expect(state(gp)).toBeNull();
     }
   });
 
@@ -294,7 +297,7 @@ describe('discordSync_', () => {
     expect(discordFetches(gp)).toHaveLength(1);
   });
 
-  it('404 on a PATCH: gone, DISCORD_ERR set, no more edits for that post', () => {
+  it('404 on a PATCH: gone, no more edits for that post, and not a category error (the message is gone, not the channel)', () => {
     const gp = setup();
     post(gp);
     run(gp);
@@ -303,7 +306,7 @@ describe('discordSync_', () => {
     gp.discordAnswer = () => ({ code: 404, text: '{"message":"Unknown Message","code":10008}' });
     run(gp);
     expect(state(gp).state).toBe('gone');
-    expect(gp.fakes.props.get('DISCORD_ERR_meals')).toMatch(/^404 /);
+    expect(gp.fakes.props.has('DISCORD_ERR_meals')).toBe(false);
     expect(logOf(gp).some((l) => l.What === 'discord gone' && l.Detail === 'cat=meals status=404')).toBe(true);
     slots.update(slots.rows()[0], { Filled: 6 });
     const n = gp.fakes.fetches.length;
@@ -344,7 +347,7 @@ describe('discordSync_', () => {
     expect(posts(gp)).toHaveLength(1);
   });
 
-  it('a stored category whose hook is gone: state unchanged, logged once per run', () => {
+  it('a stored category whose hook is gone: state unchanged, logged once a day', () => {
     const gp = setup();
     post(gp);
     post(gp, { 'Post id': 'p2', 'Public id': 'pub2' });
@@ -358,6 +361,165 @@ describe('discordSync_', () => {
     expect(gp.fakes.fetches.length).toBe(n);
     expect(state(gp).state).toBe('live');
     expect(logOf(gp).filter((l) => l.What === 'discord no channel')).toHaveLength(1);
+    run(gp);
+    gp.fakes.setNow('2026-12-01 23:50');
+    run(gp);
+    expect(logOf(gp).filter((l) => l.What === 'discord no channel')).toHaveLength(1);
+    gp.fakes.setNow('2026-12-02 08:00');
+    run(gp);
+    expect(logOf(gp).filter((l) => l.What === 'discord no channel')).toHaveLength(2);
+  });
+
+  // ---------- fix round 1 ----------
+
+  it('D1: an opportunity open while its category has a channel but is not ready is marked skipped and never posted', () => {
+    const cases = [
+      ['box off', (gp) => { const ct = gp.serviceTab_('Categories'); ct.update(ct.find('Id', 'meals'), { Discord: false }); }],
+      ['switch off', (gp) => setSetting(gp, 'discord', 'off')],
+      ['Archived', (gp) => { const ct = gp.serviceTab_('Categories'); ct.update(ct.find('Id', 'meals'), { Archived: true }); }],
+    ];
+    for (const [what, off] of cases) {
+      const gp = setup();
+      off(gp);
+      post(gp);
+      run(gp);
+      expect(discordFetches(gp), what).toHaveLength(0);
+      expect(state(gp), what).toMatchObject({ cat: 'meals', id: '', state: 'skipped' });
+      // Ready again (the next opportunity needs it): still never posted.
+      const ct = gp.serviceTab_('Categories');
+      ct.update(ct.find('Id', 'meals'), { Discord: true, Archived: false });
+      setSetting(gp, 'discord', 'on');
+      run(gp);
+      run(gp);
+      expect(discordFetches(gp), what).toHaveLength(0);
+      expect(state(gp).state, what).toBe('skipped');
+      // A new opportunity published now is posted.
+      post(gp, { 'Post id': 'p2', 'Public id': 'pub2' });
+      run(gp);
+      expect(posts(gp), what).toHaveLength(1);
+      expect(state(gp, 'p2').state, what).toBe('live');
+    }
+  });
+
+  it('D1: skipping makes no Discord call and does not count toward the 20 calls', () => {
+    const gp = setup();
+    gp.setDiscordHook_('activity', HOOK2, '#activities');
+    for (let i = 1; i <= 25; i++) post(gp, { 'Post id': 'a' + i, 'Public id': 'puba' + i, Category: 'activity' });
+    for (let i = 1; i <= 20; i++) post(gp, { 'Post id': 'p' + i, 'Public id': 'pub' + i });
+    run(gp);
+    for (let i = 1; i <= 25; i++) expect(state(gp, 'a' + i).state).toBe('skipped');
+    expect(posts(gp)).toHaveLength(20);
+  });
+
+  it('D1: a category with no channel saved marks nothing (and a hidden, Draft or past post is left too)', () => {
+    const gp = setup();
+    post(gp, { Category: 'activity' });
+    post(gp, { 'Post id': 'p2', 'Public id': 'pub2', 'Show on Serve': 'No' });
+    post(gp, { 'Post id': 'p3', 'Public id': 'pub3', Status: 'Draft' });
+    setSetting(gp, 'discord', 'off');
+    run(gp);
+    expect(state(gp)).toBeNull();
+    expect(state(gp, 'p2')).toBeNull();
+    expect(state(gp, 'p3')).toBeNull();
+  });
+
+  it('D1: a post that another run already claimed is not skipped over', () => {
+    const gp = setup({ box: false });
+    post(gp);
+    gp.gpBegin_();
+    const plan = gp.discordPlan_();
+    expect(plan.map((x) => x.kind)).toEqual(['skip']);
+    const pt = gp.serviceTab_('Posts');
+    pt.update(pt.rows()[0], { 'Discord message': JSON.stringify({ cat: 'meals', id: 'm5', fp: 'x', state: 'live' }) });
+    gp.discordRun_(plan);
+    expect(state(gp).state).toBe('live');
+  });
+
+  it('D2: a live post hidden from the Serve page gets one No longer available edit, without a link, then nothing', () => {
+    const gp = setup();
+    post(gp);
+    run(gp);
+    const pt = gp.serviceTab_('Posts');
+    pt.update(pt.rows()[0], { 'Show on Serve': 'No' });
+    run(gp);
+    expect(patches(gp)).toHaveLength(1);
+    const body = bodyOf(patches(gp)[0]);
+    expect(body.embeds[0].title).toBe('No longer available: Meals for a new mom');
+    expect(body.embeds[0].description).toBe('This opportunity is no longer available.');
+    expect(body.embeds[0].url).toBeUndefined();
+    expect(JSON.stringify(body)).not.toMatch(/https:\/\/hub\.example\.org|pub123/);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(state(gp)).toMatchObject({ cat: 'meals', id: 'm1', state: 'withdrawn' });
+    // Shown again: no repost, no edit.
+    pt.update(pt.rows()[0], { 'Show on Serve': 'Yes' });
+    const n = gp.fakes.fetches.length;
+    run(gp);
+    run(gp);
+    expect(gp.fakes.fetches.length).toBe(n);
+  });
+
+  it('D2: a live post moved back to Draft is withdrawn; published again: no call', () => {
+    const gp = setup();
+    post(gp);
+    run(gp);
+    const pt = gp.serviceTab_('Posts');
+    pt.update(pt.rows()[0], { Status: 'Draft' });
+    run(gp);
+    expect(patches(gp)).toHaveLength(1);
+    expect(bodyOf(patches(gp)[0]).embeds[0].title).toBe('No longer available: Meals for a new mom');
+    expect(state(gp).state).toBe('withdrawn');
+    pt.update(pt.rows()[0], { Status: 'Open' });
+    const n = gp.fakes.fetches.length;
+    run(gp);
+    expect(gp.fakes.fetches.length).toBe(n);
+  });
+
+  it('D2: cancelled and ended come before withdrawn', () => {
+    const gp = setup();
+    post(gp);
+    run(gp);
+    const pt = gp.serviceTab_('Posts');
+    pt.update(pt.rows()[0], { Status: 'Cancelled', 'Show on Serve': 'No' });
+    run(gp);
+    expect(state(gp).state).toBe('cancelled');
+    const gp2 = setup();
+    post(gp2);
+    run(gp2);
+    const pt2 = gp2.serviceTab_('Posts');
+    pt2.update(pt2.rows()[0], { 'Show on Serve': 'No' });
+    gp2.fakes.setNow('2026-12-10 08:00');
+    run(gp2);
+    expect(state(gp2).state).toBe('ended');
+  });
+
+  it('the posting claim: another run holding it (under 30 minutes) means no POST', () => {
+    const gp = setup();
+    post(gp, { 'Discord message': JSON.stringify({ cat: 'meals', id: '', fp: '', state: 'posting', at: '2026-12-01 09:45' }) });
+    run(gp);
+    expect(discordFetches(gp)).toHaveLength(0);
+    expect(state(gp).state).toBe('posting');
+  });
+
+  it('the posting claim: older than 30 minutes is taken again', () => {
+    const gp = setup();
+    post(gp, { 'Discord message': JSON.stringify({ cat: 'meals', id: '', fp: '', state: 'posting', at: '2026-12-01 09:20' }) });
+    run(gp);
+    expect(posts(gp)).toHaveLength(1);
+    expect(state(gp)).toMatchObject({ id: 'm1', state: 'live' });
+  });
+
+  it('the posting claim: a first POST whose fetch throws is cleared, so the next run tries again', () => {
+    const gp = setup();
+    post(gp);
+    gp.discordAnswer = () => {
+      throw new Error('Address unavailable');
+    };
+    gp.gpBegin_();
+    expect(() => gp.discordSync_()).toThrow(/Discord call failed \(category meals\)/);
+    expect(state(gp)).toBeNull();
+    gp.discordAnswer = () => ({ code: 200, text: '{"id":"m8"}' });
+    run(gp);
+    expect(state(gp).id).toBe('m8');
   });
 
   it('another run already took the post (under the lock): no second POST', () => {

@@ -46,13 +46,29 @@ function datesLine_(dates) {
 /**
  * Leader text made safe to paste into Discord: markdown characters are escaped with a backslash
  * (Discord shows them as typed) and @everyone / @here get a zero-width space after the @, so a
- * title never turns bold by accident or pings a whole server.
+ * title never turns bold by accident or pings a whole server. http(s) links are left exactly as
+ * they are: Discord links them before it reads escapes, so an escaped "_" or "#" would break them
+ * (and a link can't ping anyone).
  */
 function discordEscape_(text) {
-  return String(text == null ? '' : text)
+  var s = String(text == null ? '' : text);
+  var re = /https?:\/\/[^\s<>]+/gi;
+  var out = '';
+  var last = 0;
+  var m;
+  while ((m = re.exec(s))) {
+    out += discordEscapeText_(s.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + discordEscapeText_(s.slice(last));
+}
+
+/** discordEscape_ for text with no link in it. */
+function discordEscapeText_(text) {
+  return String(text)
     .replace(/[\\*_~|>`<\[\]#]/g, '\\$&')
     .replace(/^-/gm, '\\-')
-    .replace(/@(everyone|here)/gi, '@​$1');
+    .replace(/@(everyone|here)/gi, '@\u200b$1');
 }
 
 /** The opportunity's public page (the address the Service Opportunities page links to). */
@@ -68,16 +84,21 @@ function shareNote_(post, category) {
 }
 
 /**
- * {discord, email}: the two ready-made messages for a post. slots: the post's own Slots rows (every
- * date it still has: a cancelled date's slots are deleted).
+ * {discord, email}: the two ready-made messages for a post. slots: the post's own Slots rows; only
+ * dates from today on are listed, like the Discord message (none left: no When line).
  */
 function shareText_(s, post, slots, category) {
   var title = String(post.Title == null ? '' : post.Title).trim();
   var note = shareNote_(post, category);
+  var today = todayLocal_();
   var when = datesLine_(
-    (slots || []).map(function (sl) {
-      return sl.Date;
-    })
+    (slots || [])
+      .map(function (sl) {
+        return normDate(sl.Date);
+      })
+      .filter(function (d) {
+        return d && d >= today;
+      })
   );
   var url = publicPostUrl_(s, post);
   var d = [];

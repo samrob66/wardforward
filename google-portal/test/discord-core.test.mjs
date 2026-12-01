@@ -64,10 +64,21 @@ describe('hooks in Script Properties', () => {
     expect(gp.discordReady_({ discord: true }, { Id: 'meals', Discord: false })).toBe(false);
     expect(gp.discordReady_({ discord: true }, { Id: 'activity', Discord: true })).toBe(false);
     expect(gp.discordReady_({ discord: true }, null)).toBe(false);
+    expect(gp.discordReady_({ discord: true }, { Id: 'meals', Discord: true, Archived: true })).toBe(false);
     gp.fakes.props.set('DISCORD_ERR_meals', '404 2026-12-01 10:00');
     gp.clearDiscordHook_('meals');
     for (const k of ['DISCORD_HOOK_meals', 'DISCORD_NAME_meals', 'DISCORD_ERR_meals']) expect(gp.fakes.props.has(k)).toBe(false);
     expect(gp.discordHook_('meals')).toBe('');
+  });
+
+  it('a channel name that is really a webhook address is never kept', () => {
+    const gp = loadPortal({ seed: true });
+    for (const bad of [HOOK, 'https://example.test/x', 'discord.com/api/webhooks/1/abc', 'see webhooks/123/TESTtok']) {
+      gp.setDiscordHook_('meals', HOOK, bad);
+      expect(gp.fakes.props.has('DISCORD_NAME_meals')).toBe(false);
+    }
+    expect(gp.discordNameOk_('#relief-society')).toBe(true);
+    expect(gp.discordNameOk_(HOOK)).toBe(false);
   });
 
   it('a blank channel name is not kept', () => {
@@ -117,10 +128,13 @@ describe('discordCall_', () => {
     expect(gp.fakes.props.get('DISCORD_ERR_meals')).toBe('429 2026-12-01 10:00');
   });
 
-  it('404 records the error; a later 2xx clears it', () => {
+  it('404 on a post records the error; a later 2xx clears it; 404 on a patch (that message gone) is not recorded', () => {
     const gp = portal();
-    gp.fakes.state.fetch = () => ({ code: 404, text: '{"message":"Unknown Webhook","code":10015}' });
+    gp.fakes.state.fetch = () => ({ code: 404, text: '{"message":"Unknown Message","code":10008}' });
     expect(gp.discordCall_('meals', 'patch', 'm1', { embeds: [] }).code).toBe(404);
+    expect(gp.fakes.props.has('DISCORD_ERR_meals')).toBe(false);
+    gp.fakes.state.fetch = () => ({ code: 404, text: '{"message":"Unknown Webhook","code":10015}' });
+    expect(gp.discordCall_('meals', 'post', '', { embeds: [] }).code).toBe(404);
     expect(gp.fakes.props.get('DISCORD_ERR_meals')).toBe('404 2026-12-01 10:00');
     gp.fakes.state.fetch = () => ({ code: 200, text: '{"id":"m2"}' });
     gp.discordCall_('meals', 'post', '', { embeds: [] });

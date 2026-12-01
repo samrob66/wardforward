@@ -43,6 +43,7 @@ function discordChannelName_(catId) {
 function setDiscordHook_(catId, url, name) {
   setProp_(DISCORD_HOOK_PREFIX + catId, url);
   var n = clip(String(name == null ? '' : name).trim(), 100);
+  if (n && !discordNameOk_(n)) n = '';
   if (n) setProp_(DISCORD_NAME_PREFIX + catId, n);
   else if (prop_(DISCORD_NAME_PREFIX + catId) !== null) deleteProp_(DISCORD_NAME_PREFIX + catId);
   if (prop_(DISCORD_ERR_PREFIX + catId) !== null) deleteProp_(DISCORD_ERR_PREFIX + catId);
@@ -64,11 +65,20 @@ function anyDiscordHook_() {
 }
 
 /**
- * A category posts new opportunities to Discord only when all three hold: Settings discord on, its
- * Discord box ticked, and a webhook saved for it.
+ * A category posts new opportunities to Discord only when all of these hold: Settings discord on,
+ * its Discord box ticked, the row not Archived, and a webhook saved for it.
  */
 function discordReady_(s, category) {
-  return !!(s && s.discord && category && isTicked(category.Discord) && discordHook_(category.Id));
+  return !!(s && s.discord && category && isTicked(category.Discord) && !isTicked(category.Archived) && discordHook_(category.Id));
+}
+
+/**
+ * Whether a channel name as typed is safe to keep and show: never a webhook address (an easy
+ * double paste into the name box), nor anything that looks like an address.
+ */
+function discordNameOk_(name) {
+  var n = String(name == null ? '' : name).trim();
+  return !(/:\/\//.test(n) || /webhooks\//i.test(n) || /webhooks%2F/i.test(n) || normDiscordHook_(n));
 }
 
 /**
@@ -106,7 +116,8 @@ function discordErr_(catId, code) {
  * for Check health). payload: the message (post, patch); allowed_mentions is always {parse: []},
  * so a message never pings anyone. Returns {code, id, retryAfterMs}: only those two fields of
  * Discord's answer are read, never its text. For post and patch, a code of 400 or more is kept in
- * DISCORD_ERR_<cat> and a 2xx clears it (get, Check health's look, leaves it as it is). A fetch
+ * DISCORD_ERR_<cat> and a 2xx clears it (get, Check health's look, leaves it as it is; a 404 on a
+ * patch is that message gone, not the channel, so it is not kept either). A fetch
  * that throws (no network, no permission, Google's quota) is thrown again as "Discord call failed
  * (category <cat>): <message without the address>" (post and patch record it as 0);
  * err.gpDiscordAuth is set when it is a missing permission.
@@ -153,6 +164,7 @@ function discordCall_(catId, method, messageId, payload) {
     retryAfterMs = isFinite(ra) && ra > 0 ? Math.ceil(ra * 1000) : 0;
   }
   if (method === 'get') return { code: code, id: '', retryAfterMs: retryAfterMs };
+  if (method === 'patch' && code === 404) return { code: code, id: '', retryAfterMs: 0 };
   if (code >= 400 || code < 200) discordErr_(catId, code);
   else if (prop_(DISCORD_ERR_PREFIX + catId) !== null) deleteProp_(DISCORD_ERR_PREFIX + catId);
   return { code: code, id: id, retryAfterMs: retryAfterMs };
@@ -165,8 +177,11 @@ var DISCORD_CLAIM_MINUTES = 30;
 var DISCORD_AUTO_BY = 'Discord auto-post';
 
 /**
- * The Posts column Discord message, read: {cat, id, fp, state, at} (state live, cancelled, ended or
- * gone; posting while a run sends the first message), or null when blank or unreadable.
+ * The Posts column Discord message, read: {cat, id, fp, state, at}, or null when blank or
+ * unreadable. state: live (edited as spots fill); cancelled, ended, withdrawn (hidden or back to
+ * Draft) or gone (deleted in Discord, or no message id): never edited again; skipped (open while its
+ * category had a channel but was not ready): never posted; posting while a run sends the first
+ * message.
  */
 function discordState_(post) {
   var raw = String((post && post['Discord message']) == null ? '' : post['Discord message']).trim();
@@ -199,8 +214,8 @@ function discordStaleClaim_(st) {
 
 /**
  * The spots line of a message, from Slots rows (today or later; Filled is what the counts part
- * just wrote). One date: "6 of 10 spots open" (each role open = Needed - Filled, never below 0);
- * a role with blank or 0 Needed has no limit, so its date says "Spots open". Several dates:
+ * just wrote). One date: "6 of 10 spots open" (each role open = Needed - Filled, never below 0;
+ * a role with blank or 0 Needed is full, as on the post page and at sign-up). Several dates:
  * "Spots open on 4 of 6 dates". Nothing open: "Full, thank you!". No slots: ''.
  */
 function spotsLine_(slots) {
@@ -208,12 +223,8 @@ function spotsLine_(slots) {
   (slots || []).forEach(function (sl) {
     var d = normDate(sl.Date);
     if (!d) return;
-    var b = byDate[d] || (byDate[d] = { open: 0, needed: 0, unlimited: false });
-    var needed = Number(sl.Needed) || 0;
-    if (needed <= 0) {
-      b.unlimited = true;
-      return;
-    }
+    var b = byDate[d] || (byDate[d] = { open: 0, needed: 0 });
+    var needed = Math.max(0, Number(sl.Needed) || 0);
     b.needed += needed;
     b.open += Math.max(0, needed - (Number(sl.Filled) || 0));
   });
@@ -221,12 +232,11 @@ function spotsLine_(slots) {
   if (!dates.length) return '';
   if (dates.length === 1) {
     var one = byDate[dates[0]];
-    if (one.unlimited) return 'Spots open';
     if (!one.open) return 'Full, thank you!';
     return one.open + ' of ' + one.needed + (one.needed === 1 ? ' spot open' : ' spots open');
   }
   var open = dates.filter(function (d) {
-    return byDate[d].unlimited || byDate[d].open > 0;
+    return byDate[d].open > 0;
   }).length;
   return open ? 'Spots open on ' + open + ' of ' + dates.length + ' dates' : 'Full, thank you!';
 }
@@ -235,20 +245,26 @@ function spotsLine_(slots) {
  * The message for a post: one embed (title linked to the public page, description, the category
  * Picture when it is a safe https image) and allowed_mentions {parse: []}. mode 'live': the Public
  * note (or the category's name), then "When:" with the dates from today on and the spots line
- * ("Sign-ups are closed." when Closed); 'cancelled' and 'ended' say so. Only what the public post
- * page shows: never Private details, Family emails, Coordinate with, meal fields or names.
+ * ("Sign-ups are closed." when Closed); 'cancelled' and 'ended' say so; 'withdrawn' (hidden from
+ * the Serve page or back to Draft) says it is no longer available, with no link. Only what the
+ * public post page shows: never Private details, Family emails, Coordinate with, meal fields or names.
  */
 function discordEmbed_(s, post, slots, category, mode) {
   var title = String(post.Title == null ? '' : post.Title).trim();
   var embed = {};
   if (mode === 'cancelled') {
     embed.title = clip('Cancelled: ' + title, DISCORD_LIMITS.titleMax);
+  } else if (mode === 'withdrawn') {
+    embed.title = clip('No longer available: ' + title, DISCORD_LIMITS.titleMax);
   } else {
     embed.title = clip(title, DISCORD_LIMITS.titleMax);
   }
   var url = publicPostUrl_(s, post);
-  if (/^https:\/\//i.test(url)) embed.url = url;
-  if (mode === 'cancelled') {
+  // Withdrawn (hidden or back to Draft): no link to sign up.
+  if (mode !== 'withdrawn' && /^https:\/\//i.test(url)) embed.url = url;
+  if (mode === 'withdrawn') {
+    embed.description = 'This opportunity is no longer available.';
+  } else if (mode === 'cancelled') {
     embed.description = 'This opportunity was cancelled.';
   } else if (mode === 'ended') {
     embed.description = 'This opportunity has ended. Thank you!';
@@ -294,12 +310,14 @@ function discordEnded_(post, slots, today) {
 
 /**
  * What the discord part would do now, from one read of Posts and Slots (Categories cached), in
- * Posts order: [{kind: 'post'|'patch', postId, cat, id, payload, fp, state}].
+ * Posts order: [{kind: 'post'|'patch'|'skip', postId, cat, id, payload, fp, state}].
  *   post:  no Discord message yet, the category discordReady_, Status Open, Show on Serve on, a
  *          date today or later and an https public link;
  *   patch: a live message (through the hook of the category that posted it, whatever the switch,
  *          the box or the post's category say now) whose text would change, or that now says
- *          cancelled or ended (then no more edits).
+ *          cancelled, ended or no longer available (then no more edits);
+ *   skip:  no Discord message yet, open to members, its category has a channel saved but is not
+ *          ready (box unticked, switch off or Archived): marked skipped, never posted.
  */
 function discordPlan_() {
   var s = settings_();
@@ -318,14 +336,28 @@ function discordPlan_() {
         var upcoming = slots.some(function (sl) {
           return normDate(sl.Date) >= today;
         });
-        if (p.Status !== POST_STATUS.open || !isShownOnServe_(p) || !upcoming || !discordReady_(s, cat)) return;
+        if (p.Status !== POST_STATUS.open || !isShownOnServe_(p) || !upcoming || !cat) return;
+        if (!discordReady_(s, cat)) {
+          // D1 (Sam): open to members while its category has a channel but is switched off: marked
+          // skipped for good, so unticking a box before publishing keeps this one off Discord.
+          if (discordHook_(cat.Id)) plan.push({ kind: 'skip', postId: p['Post id'], cat: String(cat.Id) });
+          return;
+        }
         var payload = discordEmbed_(s, p, slots, cat, 'live');
         if (!payload.embeds[0].url) return;
         plan.push({ kind: 'post', postId: p['Post id'], cat: String(cat.Id), id: '', payload: payload, fp: discordFp_(payload), state: 'live' });
         return;
       }
       if (!st || st.state !== 'live' || !st.id || !st.cat) return;
-      var mode = p.Status === POST_STATUS.cancelled ? 'cancelled' : discordEnded_(p, slots, today) ? 'ended' : 'live';
+      // Cancelled first, then ended, then withdrawn (D2, Sam: hidden or back to Draft), then an edit.
+      var mode =
+        p.Status === POST_STATUS.cancelled
+          ? 'cancelled'
+          : discordEnded_(p, slots, today)
+            ? 'ended'
+            : !isShownOnServe_(p) || p.Status === POST_STATUS.draft
+              ? 'withdrawn'
+              : 'live';
       var next = discordEmbed_(s, p, slots, cat, mode);
       var fp = discordFp_(next);
       if (mode === 'live' && fp === st.fp) return;
@@ -375,13 +407,17 @@ function discordRun_(plan) {
   var slept = false;
   var noHookLogged = {};
   var deadCats = {};
+  // Skips first: no Discord call, so they never wait behind the call cap.
+  plan.forEach(function (x) {
+    if (x.kind === 'skip') discordSkip_(x);
+  });
   for (var i = 0; i < plan.length && calls < DISCORD_LIMITS.callsPerRun; i++) {
     var x = plan[i];
-    if (deadCats[x.cat]) continue;
+    if (x.kind === 'skip' || deadCats[x.cat]) continue;
     if (!discordHook_(x.cat)) {
       if (!noHookLogged[x.cat]) {
         noHookLogged[x.cat] = true;
-        log_('discord no channel', 'cat=' + x.cat);
+        discordNoChannelLog_(x.cat);
       }
       continue;
     }
@@ -404,6 +440,26 @@ function discordRun_(plan) {
     if (r.code === 429) break;
   }
   return calls;
+}
+
+/** Marks a post skipped (under the lock, from a fresh read): only while its cell is still empty. */
+function discordSkip_(x) {
+  discordWrite_(x.postId, function (row) {
+    var raw = String(row['Discord message'] == null ? '' : row['Discord message']).trim();
+    if (raw) return null;
+    return { 'Discord message': discordStateText_({ cat: x.cat, id: '', fp: '', state: 'skipped' }) };
+  });
+}
+
+/**
+ * "discord no channel" (a live message whose category's channel was removed) at most once a day
+ * per category (Script Property DISCORD_NOCH_<cat> = the day it was last logged).
+ */
+function discordNoChannelLog_(catId) {
+  var today = todayLocal_();
+  if (prop_('DISCORD_NOCH_' + catId) === today) return;
+  setProp_('DISCORD_NOCH_' + catId, today);
+  log_('discord no channel', 'cat=' + catId);
 }
 
 /** Claims a post for its first message (under the lock); false when another run has it. */

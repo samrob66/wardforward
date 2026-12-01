@@ -63,6 +63,15 @@ describe('discordEscape_', () => {
     expect(out).toContain('\\`z\\`');
     expect(out).toContain('\\\\');
   });
+
+  it('leaves http(s) links as they are (Discord links them before it reads escapes)', () => {
+    const link = 'https://docs.example.test/forms/d/e/1FAIpQL_ab_c/viewform?usp=pp_url#top';
+    const out = gp.discordEscape_('Sign up *here*: ' + link + ' or <http://example.test/a_b>');
+    expect(out).toContain(link);
+    expect(out).toContain('http://example.test/a_b');
+    expect(out).toContain('\\*here\\*');
+    expect(out.startsWith('Sign up')).toBe(true);
+  });
 });
 
 describe('shareText', () => {
@@ -72,6 +81,25 @@ describe('shareText', () => {
     expect(r.ok).toBe(true);
     expect(r.discord).toBe(DISCORD);
     expect(r.email).toBe(EMAIL);
+  });
+
+  it('only dates from today on; none left leaves out the When line', () => {
+    const gp = setup({}, ['2026-11-20', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03']);
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    expect(r.discord).toContain('When: Dec 1–3');
+    expect(r.email).toContain('When: Dec 1–3');
+    const gp2 = setup({}, ['2026-11-20', '2026-11-30']);
+    const r2 = gp2.dispatch_('shareText', { k: linkFor(gp2, EDITOR), postId: 'p1' });
+    expect(r2.discord).not.toContain('When:');
+    expect(r2.email).not.toContain('When:');
+    expect(r2.discord.split('\n')).toHaveLength(4);
+  });
+
+  it('a link in the Public note survives in the Discord text', () => {
+    const link = 'https://docs.example.test/forms/d/e/1FAIpQL_ab_c/viewform#top';
+    const gp = setup({ 'Public note': 'Questions? ' + link });
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    expect(r.discord).toContain(link);
   });
 
   it('a blank Public note uses the category Name; no slots leaves out the When line', () => {
