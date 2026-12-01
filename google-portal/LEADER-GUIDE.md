@@ -78,6 +78,15 @@ and **Email me a leader link**.
 
 ## The leader page
 
+### Help
+
+(2.12). Tap the **?** at the top of any screen (on the sign-in screen too) for this guide, inside
+the leader page. Type in **Search Help** to find a word (capital letters and accents don't
+matter); tap a heading to open or close it, or tap a name in the list at the top to go to it. A
+small **?** beside a control (Show on Service Opportunities page, the Discord line, Progress,
+Waiting, the Pre-approve list, the Forms tab) opens Help right at its part. The bishopric also
+see the Settings manual. **×** or Escape closes Help and takes you back where you were.
+
 ### Finding your way
 
 (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to

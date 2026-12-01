@@ -417,6 +417,37 @@ ignored, and Check health names it. The cell is plain text.
 **After a change:** run **Make hub files** and give the hub owner the new `leader.html`. The
 script's own page shows it at once.
 
+### leader_guide_url (from 2.12)
+
+Optional. The link to a PDF of the Leader Guide, for leaders who want to print it or keep a copy.
+Save the guide as a PDF in the Service Portal's Drive folder, share it with the leaders (or with
+anyone who has the link), then **Share > Copy link** and paste it here, e.g.
+`https://drive.google.com/file/d/EXAMPLE/view`.
+
+**Where it shows.** At the bottom of Help on the leader page: *Print or download: Leader Guide
+(PDF)*, for every leader.
+
+**Blank:** Help shows no PDF link (Help itself is always there).
+
+**A value the script can't use** (not `https://`, spaces or quotes in it, over 500 characters) is
+ignored, and Check health names it. The cell is plain text.
+
+**After a change:** run **Make hub files** and give the hub owner the new `leader.html`. The
+script's own page shows it at once.
+
+### settings_manual_url (from 2.12)
+
+Optional. The link to a PDF of this Settings manual, saved and shared the same way as
+**leader_guide_url**.
+
+**Where it shows.** At the bottom of Help on the leader page, *Settings manual (PDF)*, to the
+bishopric only (the people who edit the Service Sheet), like the manual itself in Help.
+
+**Blank:** no link. **A value the script can't use** is ignored, and Check health names it. The
+cell is plain text.
+
+**After a change:** run **Make hub files** and give the hub owner the new `leader.html`.
+
 ### theme_background_position (from 2.9.2)
 
 Optional. Which part of the **theme_background_url** picture shows in the top band. The band is

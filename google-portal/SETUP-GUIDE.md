@@ -39,6 +39,31 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.11.1**, 2.12 adds Help to the leader page: a **?** button at the top of
+> every screen (and on the sign-in screen) opens the Leader Guide inside the page, with a search
+> box, sections that open and close, and a list of contents; the bishopric also get this Settings
+> manual. Small **?** links beside Show on Service Opportunities page, the Discord line, Progress,
+> Waiting, the Pre-approve list and the Forms tab open Help at the right place. Help comes from
+> the guides themselves, so it always matches them. Do this once, signed in to the shared account
+> in a private window. Nothing you typed changes:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed, and the sign-in project is unchanged.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up** once. It adds two Settings rows, **leader_guide_url** and
+>    **settings_manual_url**, blank, as plain text, with their notes (hover the key). (The portal
+>    also does this by itself the next time a page or the ten-minute job asks the script for
+>    anything.)
+> 4. Optional: save the Leader Guide and this Settings manual as PDFs in the Service Portal's
+>    Drive folder, shared with leaders, and paste each file's link (**Share > Copy link**) into its
+>    row. Help then ends with *Print or download: Leader Guide (PDF)* and, for the bishopric,
+>    *Settings manual (PDF)*. Blank rows show no line. Run **Service Portal > Check health**: a
+>    *leader_guide_url* or *settings_manual_url* PROBLEM line means the link isn't a plain
+>    `https://` one.
+> 5. Run **Service Portal > Make hub files** and give the hub owner the new `leader.html` (the
+>    other pages are unchanged).
+> 6. Try it: open the leader page, tap **?** at the top, and search *Discord*.
+
 > **If you already run 2.11**, 2.11.1 can put a wide picture across the top of the leader page
 > (a new Settings row, **leader_banner_url**), and every hub page gets a small line at the top
 > back to the hub's home page, e.g. *Riverbend 1st Ward links › Service Opportunities* (it uses
