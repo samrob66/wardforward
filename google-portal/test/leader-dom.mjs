@@ -17,6 +17,7 @@ export class FakeNode {
   }
   appendChild(c) {
     this.children.push(c);
+    c.parentNode = this;
     return c;
   }
   setAttribute(k, v) {
@@ -27,19 +28,65 @@ export class FakeNode {
   getAttribute(k) {
     return k in this.attrs ? this.attrs[k] : null;
   }
+  // 2.12 (Help): enough of the DOM for the Help screen: node types, parents, clone, remove.
+  get nodeType() {
+    return this.tagName === '#text' ? 3 : 1;
+  }
+  get childNodes() {
+    return this.children;
+  }
+  hasAttribute(k) {
+    return k in this.attrs;
+  }
+  removeAttribute(k) {
+    delete this.attrs[k];
+    if (k === 'class') this.className = '';
+  }
+  removeChild(c) {
+    const i = this.children.indexOf(c);
+    if (i >= 0) this.children.splice(i, 1);
+    if (c.parentNode === this) c.parentNode = null;
+    return c;
+  }
+  cloneNode(deep) {
+    const n = new FakeNode(this.tagName, this.text);
+    for (const [k, v] of Object.entries(this.attrs)) n.setAttribute(k, v);
+    n.className = this.className;
+    if (deep) for (const c of this.children) n.appendChild(c.cloneNode(true));
+    return n;
+  }
+  contains(n) {
+    for (let x = n; x; x = x.parentNode) if (x === this) return true;
+    return false;
+  }
+  /** In the page: under a root (gp-main, gp-head, gp-footer or body) by its parents. */
+  get isConnected() {
+    for (let x = this; x; x = x.parentNode) if (x.root) return true;
+    return false;
+  }
+  scrollIntoView(opts) {
+    this.scrolledInto = opts || true;
+  }
   addEventListener(type, fn) {
     (this.listeners[type] = this.listeners[type] || []).push(fn);
   }
   querySelector() {
     return null;
   }
-  focus() {}
+  focus() {
+    // Opt-in (openLeader opts.focus): document.activeElement follows focus().
+    if (FakeNode.focusDoc) FakeNode.focusDoc.activeElement = this;
+  }
   set innerHTML(v) {
-    if (v === '') this.children = [];
+    if (v === '') this.dropChildren();
   }
   set textContent(v) {
-    this.children = [];
+    this.dropChildren();
     this.text = String(v);
+  }
+  dropChildren() {
+    for (const c of this.children) if (c.parentNode === this) c.parentNode = null;
+    this.children = [];
   }
   get textContent() {
     return this.text + this.children.map((c) => c.textContent).join('');
@@ -50,6 +97,44 @@ export class FakeNode {
   fire(type, ev = {}) {
     for (const fn of this.listeners[type] || []) fn({ preventDefault() {}, target: this, ...ev });
   }
+}
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"' };
+const decode = (s) => s.replace(/&(#\d+|[a-z]+);/g, (m, e) => (e[0] === '#' ? String.fromCharCode(Number(e.slice(1))) : ENTITIES[e] ?? m));
+
+/** Well-formed HTML (the Help markup) as FakeNodes: elements, attributes and text, entities decoded. */
+export function parseHtml(html) {
+  const top = new FakeNode('#fragment');
+  let cur = top;
+  for (const m of html.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[a-zA-Z-]+(?:="[^"]*")?)*)\s*>|([^<]+)/g)) {
+    if (m[4] !== undefined) {
+      cur.appendChild(new FakeNode('#text', decode(m[4])));
+    } else if (m[1]) {
+      cur = cur.parentNode || top;
+    } else {
+      const n = new FakeNode(m[2].toLowerCase());
+      for (const a of m[3].matchAll(/([a-zA-Z-]+)(?:="([^"]*)")?/g)) n.setAttribute(a[1], a[2] === undefined ? '' : decode(a[2]));
+      cur.appendChild(n);
+      if (!/^(br|hr|img|input|meta|link)$/.test(n.tagName)) cur = n;
+    }
+  }
+  for (const c of top.children) c.parentNode = null;
+  return top.children;
+}
+
+/** The element <div id="…" …>…</div> of a page as a FakeNode (its matching close found by depth), or null. */
+export function elementOf(html, id) {
+  const start = html.search(new RegExp('<div id="' + id + '"[^>]*>'));
+  if (start < 0) return null;
+  const re = /<(\/?)div\b[^>]*>/g;
+  re.lastIndex = start;
+  let depth = 0;
+  let m;
+  while ((m = re.exec(html))) {
+    depth += m[1] ? -1 : 1;
+    if (!depth) return parseHtml(html.slice(start, m.index + m[0].length))[0];
+  }
+  return null;
 }
 
 export const settle = async () => {
@@ -124,6 +209,15 @@ export const BOOT = (over = {}) => ({ ...WHOAMI, posts: [postOf()], waiting: 1, 
 export async function openLeader(answers, opts = {}) {
   const main = new FakeNode('div');
   const nodes = { 'gp-main': main, 'gp-footer': new FakeNode('footer'), 'gp-head': new FakeNode('header') };
+  const html = opts.html ?? buildPage('leader');
+  // 2.12: Help's source and its PDF links, as the page has them (looked up only when Help opens).
+  for (const id of ['gp-help-src', 'gp-help-pdfs']) {
+    const n = elementOf(html, id);
+    if (n) nodes[id] = n;
+  }
+  const body = new FakeNode('body');
+  for (const n of [main, nodes['gp-footer'], nodes['gp-head'], body]) n.root = true;
+  if (nodes['gp-help-src']) nodes['gp-help-src'].parentNode = body;
   const calls = [];
   const asked = new Set(); // every id the page looked up (2.11.1)
   const location = { hash: opts.hash ?? '', pathname: '/links/leader.html', search: '' };
@@ -150,9 +244,12 @@ export async function openLeader(answers, opts = {}) {
     addEventListener: () => {},
     visibilityState: 'visible',
     activeElement: null,
+    body,
+    documentElement: { contains: (n) => !!(n && n.isConnected) },
   };
+  FakeNode.focusDoc = opts.focus ? document : null;
   const ctx = vm.createContext({ document, window, console, setTimeout, Promise });
-  const scripts = [...(opts.html ?? buildPage('leader')).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) =>
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) =>
     m[1].replace(/\{\{FALLBACK\}\}/g, 'false').replace(/\{\{WEB_APP_URL\}\}/g, JSON.stringify(HUB)).replace(/\{\{[A-Z_]+\}\}/g, '"x"')
   );
   vm.runInContext(scripts[0], ctx);
@@ -173,6 +270,7 @@ export async function openLeader(answers, opts = {}) {
     all,
     text: () => main.textContent,
     names: () => calls.map((c) => c[0]),
+    body,
     button: (label) => all().find((n) => n.tagName === 'button' && n.textContent === label) || null,
     click: async (node) => {
       node.fire('click');

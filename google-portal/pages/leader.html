@@ -38,6 +38,68 @@
 .gp-askpost .gp-askbtns button { margin: 0; }
 .gp-discordnote { margin: -0.3rem 0 0.7rem; }
 </style>
+<style id="gp-help-css">
+/* 2.12 (decision 40): Help, built from the guides; full screen over the page, never printed with it. */
+#gp-help[hidden], #gp-help [hidden] { display: none !important; }
+#gp-help-src, #gp-help-pdfs { display: none !important; }
+body.gp-help-open { overflow: hidden; }
+.gp-help { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; overflow-y: auto; overscroll-behavior: contain; background: var(--gp-page); }
+.gp-help-panel { max-width: 560px; min-height: 100%; margin: 0 auto; background: var(--gp-paper); box-shadow: 0 1px 0 var(--gp-line), 0 18px 40px rgba(29, 53, 87, 0.08); }
+.gp-help-h { font-size: 1.25rem; font-weight: normal; margin: 0; border: 0; padding: 0; color: var(--gp-heading); }
+.gp-help-in { padding: 0.75rem 16px 2.5rem; overflow-wrap: anywhere; }
+.gp-help-search label { display: block; font-weight: 600; margin: 0 0 0.25rem; }
+.gp-help-search input { width: 100%; max-width: 100%; min-height: 44px; font: inherit; }
+.gp-help-empty { margin: 0.8rem 0; color: var(--gp-muted); }
+.gp-help-toc { margin: 1rem 0 0.5rem; }
+.gp-help-toch { margin: 0.6rem 0 0.2rem; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gp-muted); }
+.gp-help-toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.gp-help-toc button { margin: 0; min-height: 36px; padding: 0.3rem 0.7rem; font-size: 0.9rem; background: var(--gp-card); color: var(--gp-heading); border: 1px solid var(--gp-line-strong); border-radius: 999px; }
+.gp-hg { margin: 1.2rem 0 0; }
+.gp-hg-title { font-size: 1.1rem; margin: 1rem 0 0.3rem; }
+.gp-hg-intro { font-size: 0.95rem; }
+.gp-hs { scroll-margin-top: 72px; }
+.gp-hs-h { margin: 0; font-size: 1rem; font-weight: normal; border: 0; padding: 0; }
+.gp-hs2 > .gp-hs-h { border-top: 1px solid var(--gp-line); }
+.gp-hs-btn { display: flex; align-items: center; justify-content: flex-start; gap: 0.5rem; width: 100%; min-height: 44px; margin: 0; padding: 0.5rem 0.15rem; background: transparent; border: 0; border-radius: 0; color: var(--gp-heading); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.gp-hs2 > .gp-hs-h > .gp-hs-btn { font-weight: 600; }
+.gp-hs-btn::before { content: '\203A'; flex: none; width: 1em; text-align: center; color: var(--gp-muted); transition: transform 0.15s ease; }
+.gp-hs-btn[aria-expanded="true"]::before { transform: rotate(90deg); }
+.gp-hs-body { padding: 0 0 0.6rem 1.2rem; font-size: 0.95rem; }
+.gp-hs3 { border-left: 2px solid var(--gp-line); padding-left: 0.5rem; margin: 0.2rem 0; }
+.gp-hs-body p, .gp-hs-body li, .gp-hg-intro p { overflow-wrap: anywhere; }
+#gp-help code { font-size: 0.88em; background: var(--gp-soft); padding: 0 0.2em; border-radius: 3px; overflow-wrap: anywhere; white-space: normal; }
+#gp-help a { color: var(--gp-link); overflow-wrap: anywhere; }
+.gp-h-table { overflow-x: auto; max-width: 100%; margin: 0.5rem 0; }
+.gp-h-table table { border-collapse: collapse; font-size: 0.88rem; min-width: 32rem; }
+.gp-h-table th, .gp-h-table td { border: 1px solid var(--gp-line); padding: 0.3rem 0.45rem; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.gp-help-pdfs { margin: 1.5rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--gp-line); }
+/* The small "?" beside a control, and the sign-in header's Help button. */
+.gp-helplink { display: inline-grid; place-items: center; width: 32px; height: 32px; min-height: 32px; margin: 0 0 0 0.25rem; padding: 0; vertical-align: middle; border: 0; border-radius: 999px; background: transparent; color: var(--gp-link); }
+.gp-helplink:hover { background: var(--gp-soft); }
+.gp-helplink .gp-ic { width: 1.25em; height: 1.25em; }
+.gp-help-row { display: flex; align-items: center; gap: 0.25rem; }
+.gp-help-row > .gp-choice { flex: 1; min-width: 0; }
+.gp-help-hrow { display: flex; align-items: center; gap: 0.25rem; }
+.gp-help-hrow > h2 { margin-right: 0; }
+.gp-progwrap { position: relative; }
+.gp-progwrap > .gp-helplink { position: absolute; top: 6px; right: 0; }
+#gp-head { position: relative; }
+#gp-head > [data-help-btn] { position: absolute; top: 0; right: 0; }
+#gp-head.gp-head { padding-left: 44px; padding-right: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  #gp-help, #gp-help * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+@media print {
+  #gp-help { display: none !important; }
+  body.gp-help-open > * { display: none !important; }
+  body.gp-help-open > #gp-help { display: block !important; position: static; overflow: visible; background: #ffffff; }
+  body.gp-help-open { overflow: visible; }
+  #gp-help .gp-help-panel { max-width: none; box-shadow: none; }
+  #gp-help .gp-help-bar, #gp-help .gp-help-search, #gp-help .gp-help-toc, #gp-help .gp-help-empty, #gp-help .gp-help-pdfs { display: none !important; }
+  #gp-help .gp-hs-btn { display: block !important; min-height: 0; padding: 0.3rem 0 0; color: #000000; font-weight: 600; }
+  #gp-help .gp-hs-btn::before { content: none; }
+}
+</style>
 </head>
 <body>
 <main class="gp-wrap gp-app">
@@ -472,8 +534,429 @@ GP.footer();
         el('h1', {}, title),
         who ? el('p', { class: 'gp-who', id: 'gp-who' }, who) : null,
       ]),
+      helpButton(),
       more ? moreButton(more) : null,
     ]);
+  }
+
+  // ---------- Help (2.12, decision 40) ----------
+  //
+  // The guides (LEADER-GUIDE.md, SETTINGS-MANUAL.md) are built into #gp-help-src at gp:build as
+  // safe HTML. Help copies them into one overlay on <body>, outside #gp-main, so a redraw of the
+  // page behind never touches it. Help never calls the portal.
+
+  /** The guide sections the small "?" links open: ids from the guide headings (a test checks each). */
+  var HELP_ANCHORS = { signin: 'lg-getting-in', showOnServe: 'lg-show-on-service-opportunities-page', discord: 'lg-copy-for-discord-and-copy-for-email', approvers: 'lg-who-gets-the-approval-emails', preapprove: 'lg-pre-approving-members', forms: 'lg-request-forms-the-forms-tab', progress: 'lg-progress' };
+  var help = { root: null, inner: null, src: null, mode: '', opener: null, q: null, toc: null, empty: null, secs: [], guides: [], intros: [], saved: null, locked: [] };
+
+  /** The "?" icon, an inline SVG built node by node (gp.js has no help icon). */
+  function helpIcon() {
+    var mk = function (tag) {
+      return document.createElementNS ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
+    };
+    var svg = mk('svg');
+    var attrs = { class: 'gp-ic', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' };
+    Object.keys(attrs).forEach(function (k) {
+      svg.setAttribute(k, attrs[k]);
+    });
+    var c = mk('circle');
+    c.setAttribute('cx', '12');
+    c.setAttribute('cy', '12');
+    c.setAttribute('r', '8.5');
+    var p = mk('path');
+    p.setAttribute('d', 'M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.4v.5M12 16.6v.3');
+    svg.appendChild(c);
+    svg.appendChild(p);
+    return svg;
+  }
+
+  /** The Help button in an app bar or the sign-in header. */
+  function helpButton() {
+    var b = el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'Help', 'data-help-btn': '', onclick: function () { openHelp('', b); } }, [helpIcon()]);
+    return b;
+  }
+
+  /** A small "?" beside a tricky control: opens Help at that control's section. */
+  function helpLink(key, label) {
+    var b = el('button', { type: 'button', class: 'gp-helplink', 'aria-label': 'Help: ' + label, onclick: function () { openHelp(HELP_ANCHORS[key], b); } }, [helpIcon()]);
+    return b;
+  }
+
+  /** Element children (the same in every browser and in the tests' small DOM). */
+  function kids(n) {
+    var out = [];
+    var c = n ? n.childNodes : null;
+    for (var i = 0; c && i < c.length; i++) if (c[i].nodeType === 1) out.push(c[i]);
+    return out;
+  }
+
+  function classOf(n) {
+    return typeof n.className === 'string' ? n.className : String((n.getAttribute && n.getAttribute('class')) || '');
+  }
+
+  function hasClass(n, c) {
+    return (' ' + classOf(n) + ' ').indexOf(' ' + c + ' ') >= 0;
+  }
+
+  function findAll(root, test, out) {
+    out = out || [];
+    kids(root).forEach(function (k) {
+      if (test(k)) out.push(k);
+      findAll(k, test, out);
+    });
+    return out;
+  }
+
+  function attrOf(n, k) {
+    return n && n.getAttribute ? n.getAttribute(k) : null;
+  }
+
+  /** Lower case, no accents: "Café" and "CAFE" both read "cafe". */
+  function fold(s) {
+    var t = String(s || '').toLowerCase();
+    return t.normalize ? t.normalize('NFD').replace(/[̀-ͯ]/g, '') : t;
+  }
+
+  /** A section's own words: its heading and its text, without the sections inside it. */
+  function ownText(n) {
+    var t = '';
+    var c = n.childNodes || [];
+    for (var i = 0; i < c.length; i++) {
+      if (c[i].nodeType === 3) t += c[i].textContent + ' ';
+      else if (c[i].nodeType === 1 && !hasClass(c[i], 'gp-hs')) t += ownText(c[i]) + ' ';
+    }
+    return t;
+  }
+
+  function setHidden(n, hidden) {
+    if (!n) return;
+    if (hidden) n.setAttribute('hidden', '');
+    else n.removeAttribute('hidden');
+  }
+
+  function isHidden(n) {
+    return !!(n && n.hasAttribute && n.hasAttribute('hidden'));
+  }
+
+  function setSecOpen(s, open) {
+    s.btn.setAttribute('aria-expanded', String(!!open));
+    setHidden(s.body, !open);
+  }
+
+  function secIsOpen(s) {
+    return s.btn.getAttribute('aria-expanded') === 'true';
+  }
+
+  /** Opens a section and every section around it (shown, in case a search hid them). */
+  function openTo(s) {
+    for (var p = s; p; p = p.parent) {
+      setHidden(p.node, false);
+      setSecOpen(p, true);
+    }
+  }
+
+  function helpModeNow() {
+    if (!me) return 'out';
+    return me.access && me.access.isBishopric === true ? 'bishopric' : 'leader';
+  }
+
+  /** The https PDF addresses the page carries (Settings leader_guide_url / settings_manual_url). */
+  function helpPdfs() {
+    var n = document.getElementById('gp-help-pdfs');
+    var ok = function (v) {
+      v = String(v || '');
+      return /^https:\/\/[^\s"'<>\\{}]+$/i.test(v) ? v : '';
+    };
+    return { leader: ok(attrOf(n, 'data-leader')), settings: ok(attrOf(n, 'data-settings')) };
+  }
+
+  /** The overlay, made once on <body>: an app bar (Help, Close Help) and a scrolling body. */
+  function helpRoot() {
+    if (help.root) return help.root;
+    help.inner = el('div', { class: 'gp-help-in' });
+    help.root = el('div', {
+      id: 'gp-help',
+      class: 'gp-help',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'gp-help-title',
+      hidden: '',
+      onkeydown: helpKey,
+    }, [
+      el('div', { class: 'gp-help-panel' }, [
+        el('header', { class: 'gp-appbar gp-help-bar' }, [
+          el('div', { class: 'gp-appbar-t' }, [el('p', { class: 'gp-ward' }, GP.config().wardName), el('h2', { id: 'gp-help-title', class: 'gp-help-h' }, 'Help')]),
+          el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'Close Help', onclick: closeHelp }, [GP.icon('x')]),
+        ]),
+        help.inner,
+      ]),
+    ]);
+    document.body.appendChild(help.root);
+    return help.root;
+  }
+
+  /**
+   * Fills the overlay for who is looking: signed out, only Getting in; a leader, the Leader Guide;
+   * the bishopric, both guides (the Settings manual is left out of the page, not hidden, so a
+   * search can't find it). The source leaves the page the first time, so no id is there twice.
+   */
+  function buildHelp(mode) {
+    if (!help.src) {
+      help.src = document.getElementById('gp-help-src');
+      if (help.src && help.src.parentNode) help.src.parentNode.removeChild(help.src);
+    }
+    help.mode = mode;
+    help.secs = [];
+    help.guides = [];
+    help.intros = [];
+    help.saved = null;
+    help.q = null;
+    help.toc = null;
+    help.empty = null;
+    var content = el('div', { class: 'gp-help-guides' });
+    kids(help.src).forEach(function (g) {
+      var guide = attrOf(g, 'data-guide');
+      if (guide === 'settings' && mode !== 'bishopric') return;
+      if (mode === 'out' && guide !== 'leader') return;
+      content.appendChild(g.cloneNode(true));
+    });
+    // Every section once: its button, body, the section around it, its guide and its own words.
+    var walk = function (n, parent, guide) {
+      kids(n).forEach(function (k) {
+        if (hasClass(k, 'gp-hs')) {
+          var s = { node: k, btn: kids(kids(k)[0])[0], body: kids(k)[1], parent: parent, guide: guide, text: fold(ownText(k)), show: false };
+          help.secs.push(s);
+          walk(s.body, s, guide);
+        } else if (hasClass(k, 'gp-hg')) {
+          var g = { node: k, title: '', secs: [] };
+          kids(k).forEach(function (x) {
+            if (hasClass(x, 'gp-hg-title')) g.title = x.textContent;
+            if (hasClass(x, 'gp-hg-intro')) help.intros.push(x);
+          });
+          help.guides.push(g);
+          walk(k, null, g);
+        } else {
+          walk(k, parent, guide);
+        }
+      });
+    };
+    walk(content, null, null);
+    help.secs.forEach(function (s) {
+      if (s.guide && !s.parent) s.guide.secs.push(s);
+      s.btn.addEventListener('click', function () {
+        setSecOpen(s, !secIsOpen(s));
+      });
+    });
+    var parts = [];
+    if (mode === 'out') {
+      // Signed out: Getting in and the heading above it, opened; nothing else.
+      var keep = secById(HELP_ANCHORS.signin);
+      var top = keep ? keep.parent : null;
+      help.secs.forEach(function (s) {
+        if (s === keep || s === top || !s.node.parentNode) return;
+        s.node.parentNode.removeChild(s.node);
+      });
+      if (top) {
+        kids(top.body).forEach(function (x) {
+          if (x !== keep.node) top.body.removeChild(x);
+        });
+      }
+      help.intros.forEach(function (x) {
+        if (x.parentNode) x.parentNode.removeChild(x);
+      });
+      help.secs = [top, keep].filter(Boolean);
+      help.intros = [];
+      if (keep) openTo(keep);
+      parts.push(content);
+    } else {
+      help.q = el('input', { type: 'search', id: 'gp-help-q', autocomplete: 'off', spellcheck: 'false' });
+      help.q.addEventListener('input', function () {
+        helpSearch(help.q.value);
+      });
+      help.empty = el('p', { class: 'gp-help-empty', role: 'status', hidden: '' });
+      help.toc = el('nav', { class: 'gp-help-toc', 'aria-label': 'Contents' }, help.guides.map(function (g) {
+        return el('div', { class: 'gp-help-tocg' }, [
+          el('p', { class: 'gp-help-toch' }, g.title),
+          el('ul', {}, g.secs.map(function (s) {
+            return el('li', {}, [el('button', { type: 'button', onclick: function () { showSection(s); } }, s.btn.textContent)]);
+          })),
+        ]);
+      }));
+      parts.push(el('div', { class: 'gp-help-search' }, [el('label', { for: 'gp-help-q' }, 'Search Help'), help.q]), help.empty, help.toc, content);
+      var pdf = helpPdfs();
+      var links = [];
+      if (pdf.leader) links.push(el('a', { href: pdf.leader, target: '_blank', rel: 'noopener noreferrer' }, 'Leader Guide (PDF)'));
+      if (pdf.settings && mode === 'bishopric') {
+        if (links.length) links.push(' · ');
+        links.push(el('a', { href: pdf.settings, target: '_blank', rel: 'noopener noreferrer' }, 'Settings manual (PDF)'));
+      }
+      if (links.length) parts.push(el('p', { class: 'gp-help-pdfs' }, ['Print or download: '].concat(links)));
+    }
+    GP.show(help.inner, parts);
+  }
+
+  function secById(id) {
+    for (var i = 0; i < help.secs.length; i++) if (attrOf(help.secs[i].node, 'id') === id) return help.secs[i];
+    return null;
+  }
+
+  /** Opens a section, brings it to the top and gives its button focus. */
+  function showSection(s) {
+    openTo(s);
+    if (typeof s.node.scrollIntoView === 'function') s.node.scrollIntoView({ block: 'start', behavior: 'auto' });
+    if (typeof s.btn.focus === 'function') s.btn.focus();
+  }
+
+  function trim(s) {
+    return String(s || '').replace(/^\s+|\s+$/g, '');
+  }
+
+  /**
+   * Search (case and accents ignored): a section shows, opened, when its own words or a section
+   * inside it match; the contents and the guides' first lines hide. An empty search puts back the
+   * contents and every section open or closed as it was before the search began.
+   */
+  function helpSearch(raw) {
+    var q = trim(fold(raw));
+    if (!q) {
+      if (help.saved) {
+        help.secs.forEach(function (s, i) {
+          setHidden(s.node, false);
+          setSecOpen(s, help.saved[i]);
+        });
+      }
+      help.saved = null;
+      help.guides.forEach(function (g) {
+        setHidden(g.node, false);
+      });
+      help.intros.forEach(function (x) {
+        setHidden(x, false);
+      });
+      setHidden(help.toc, false);
+      setHidden(help.empty, true);
+      return;
+    }
+    if (!help.saved) help.saved = help.secs.map(secIsOpen);
+    help.secs.forEach(function (s) {
+      s.show = false;
+    });
+    help.secs.forEach(function (s) {
+      if (s.text.indexOf(q) < 0) return;
+      for (var p = s; p; p = p.parent) p.show = true;
+    });
+    var any = false;
+    help.secs.forEach(function (s) {
+      setHidden(s.node, !s.show);
+      if (s.show) {
+        setSecOpen(s, true);
+        any = true;
+      }
+    });
+    help.guides.forEach(function (g) {
+      setHidden(g.node, !help.secs.some(function (s) { return s.guide === g && s.show; }));
+    });
+    help.intros.forEach(function (x) {
+      setHidden(x, true);
+    });
+    setHidden(help.toc, true);
+    // Text only: what was typed is never read as markup.
+    help.empty.textContent = any ? '' : 'No help matches “' + trim(raw) + '”.';
+    setHidden(help.empty, any);
+  }
+
+  function helpIsOpen() {
+    return !!help.root && !isHidden(help.root);
+  }
+
+  /**
+   * Opens Help, at anchorId's section when given (a search is cleared first). opener gets focus
+   * back on close if it is still on the page; otherwise the current screen's Help button does.
+   */
+  function openHelp(anchorId, opener) {
+    if (!document.body) return;
+    var root = helpRoot();
+    var mode = helpModeNow();
+    if (help.mode !== mode) buildHelp(mode);
+    help.opener = opener || null;
+    if (!helpIsOpen()) {
+      setHidden(root, false);
+      document.body.className = trim(classOf(document.body) + ' gp-help-open');
+      // The page behind can't be reached while Help is open.
+      help.locked = kids(document.body).filter(function (n) {
+        var tag = String(n.tagName || '').toLowerCase();
+        return n !== root && tag !== 'script' && tag !== 'style' && !n.hasAttribute('inert');
+      });
+      help.locked.forEach(function (n) {
+        n.setAttribute('inert', '');
+      });
+    }
+    var target = anchorId ? secById(anchorId) : null;
+    if (target && help.q && help.q.value) {
+      help.q.value = '';
+      helpSearch('');
+    }
+    if (target) return showSection(target);
+    if (help.q) return help.q.focus();
+    var last = help.secs[help.secs.length - 1];
+    if (last) last.btn.focus();
+  }
+
+  function closeHelp() {
+    if (!helpIsOpen()) return;
+    setHidden(help.root, true);
+    document.body.className = trim((' ' + classOf(document.body) + ' ').replace(' gp-help-open ', ' '));
+    help.locked.forEach(function (n) {
+      n.removeAttribute('inert');
+    });
+    help.locked = [];
+    var o = help.opener;
+    help.opener = null;
+    if (!o || !inPage(o)) o = currentHelpButton();
+    if (o && typeof o.focus === 'function') o.focus();
+  }
+
+  function inPage(n) {
+    if (typeof n.isConnected === 'boolean') return n.isConnected;
+    var d = document.documentElement;
+    return d && typeof d.contains === 'function' ? d.contains(n) : true;
+  }
+
+  /** The Help button of the screen showing now (signed in: its app bar; signed out: the header). */
+  function currentHelpButton() {
+    var isBtn = function (n) {
+      return attrOf(n, 'data-help-btn') !== null;
+    };
+    return (me ? findAll(main, isBtn)[0] : null) || findAll(GP.$('gp-head'), isBtn)[0] || null;
+  }
+
+  /** The controls Tab may reach in Help: shown and not disabled. */
+  function helpFocusables() {
+    return findAll(help.root, function (n) {
+      var tag = String(n.tagName || '').toLowerCase();
+      if (!(tag === 'button' || tag === 'input' || (tag === 'a' && attrOf(n, 'href')) || attrOf(n, 'tabindex') === '0')) return false;
+      if (n.disabled) return false;
+      for (var x = n; x && x !== help.root; x = x.parentNode) if (isHidden(x)) return false;
+      return true;
+    });
+  }
+
+  /** Escape closes Help; Tab and Shift+Tab stay inside it. */
+  function helpKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      return closeHelp();
+    }
+    if (e.key !== 'Tab') return;
+    var f = helpFocusables();
+    if (!f.length) return;
+    var a = document.activeElement;
+    if (e.shiftKey && (a === f[0] || f.indexOf(a) < 0)) {
+      e.preventDefault();
+      f[f.length - 1].focus();
+    } else if (!e.shiftKey && (a === f[f.length - 1] || f.indexOf(a) < 0)) {
+      e.preventDefault();
+      f[0].focus();
+    }
   }
 
   function go(tab) {
@@ -824,7 +1307,7 @@ GP.footer();
       state.waitingCount = res.volunteers.length;
       fillPip();
       var parts = [
-        el('p', { class: 'gp-meta' }, 'People who confirmed their email and wait for a leader. Check the ward directory, then approve or decline. Approval counts for the whole ward; you and the time are recorded.'),
+        el('p', { class: 'gp-meta' }, ['People who confirmed their email and wait for a leader. Check the ward directory, then approve or decline. Approval counts for the whole ward; you and the time are recorded.', helpLink('approvers', 'Who gets the approval emails')]),
       ];
       if (!res.volunteers.length) parts.push(el('p', { class: 'gp-muted' }, 'Nobody is waiting for you.'));
       res.volunteers.forEach(function (v) {
@@ -889,7 +1372,7 @@ GP.footer();
       forms.forEach(function (f) {
         parts.push(formRow(f));
       });
-      parts.push(el('p', { class: 'gp-meta gp-forms-hint' }, FORMS_HINT));
+      parts.push(el('p', { class: 'gp-meta gp-forms-hint' }, [FORMS_HINT, helpLink('forms', 'Request forms')]));
       GP.show(body, parts);
     }, function (e) { failed(e, body); });
   }
@@ -1301,7 +1784,7 @@ GP.footer();
       },
     }, 'Clear the list');
     GP.show(box, [
-      el('h2', { id: 'gp-pre-h' }, 'Pre-approve list'),
+      el('div', { class: 'gp-help-hrow' }, [el('h2', { id: 'gp-pre-h' }, 'Pre-approve list'), helpLink('preapprove', 'Pre-approve list')]),
       el('p', { class: 'gp-meta' }, 'Addresses on this list are approved the moment they sign up (they still confirm their email). Declined or revoked people are never approved this way. The list is kept as fingerprints, so addresses can’t be shown again.'),
       total,
       el('label', { for: 'gp-pre-paste' }, 'Add addresses'),
@@ -1792,7 +2275,7 @@ GP.footer();
   }
 
   function discordNote(text) {
-    return text ? el('p', { class: 'gp-hint gp-discordnote' }, text) : null;
+    return text ? el('p', { class: 'gp-hint gp-discordnote' }, [text, helpLink('discord', 'Discord')]) : null;
   }
 
   /**
@@ -1838,7 +2321,7 @@ GP.footer();
       },
     });
     return el('div', {}, [
-      el('div', { class: 'gp-showrow' }, [el('span', { id: labId }, 'Show on Service Opportunities page'), sw]),
+      el('div', { class: 'gp-showrow' }, [el('span', {}, [el('span', { id: labId }, 'Show on Service Opportunities page'), helpLink('showOnServe', 'Show on Service Opportunities page')]), sw]),
       showMeaning('margin:-0.4rem 0 0.6rem'),
       // A Draft needs publishing too, so only an Open post's switch says it will post.
       discordNote(discordNoteText(p.discord, p.status === 'Open')),
@@ -1904,7 +2387,8 @@ GP.footer();
     }
     draw();
     var node = el('details', { class: 'gp-progress', open: p.isMeal ? true : null }, [el('summary', {}, 'Progress'), rowsHost, msg]);
-    return { node: node, redraw: draw };
+    // 2.12: the "?" sits beside the summary, outside the details, so it never opens or closes them.
+    return { node: el('div', { class: 'gp-progwrap' }, [node, helpLink('progress', 'Progress')]), redraw: draw };
   }
 
   /**
@@ -2254,6 +2738,7 @@ GP.footer();
     var bar = el('header', { class: 'gp-appbar' }, [
       el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'Close the form', onclick: leaveForm }, [GP.icon('x')]),
       el('div', { class: 'gp-appbar-t' }, [el('p', { class: 'gp-ward' }, GP.config().wardName), el('h1', {}, f.postId ? 'Edit opportunity' : 'New opportunity')]),
+      helpButton(),
     ]);
     var orgs = orgsFor(f);
     if (!orgs.length) {
@@ -2393,7 +2878,7 @@ GP.footer();
           drawFormDiscord(f, noteHost);
         },
       });
-      parts.push(el('label', { class: 'gp-choice', for: 'gp-show' }, [show, 'Show on Service Opportunities page']));
+      parts.push(el('div', { class: 'gp-help-row' }, [el('label', { class: 'gp-choice', for: 'gp-show' }, [show, 'Show on Service Opportunities page']), helpLink('showOnServe', 'Show on Service Opportunities page')]));
       parts.push(showMeaning('margin:-0.2rem 0 0.8rem'));
       parts.push(noteHost);
       drawFormDiscord(f, noteHost);
@@ -2900,6 +3385,16 @@ GP.footer();
     // A dead remembered link: the normal no-link screen, never an error page and never again.
     if (opts.stored) return showRequest(opts.error || '');
     return showRequest(res.error);
+  }
+
+  // 2.12: Help in the sign-in header (signed in, each app bar has its own).
+  var signinHead = GP.$('gp-head');
+  if (signinHead) signinHead.appendChild(helpButton());
+  // Escape closes Help even when nothing inside it has focus (Help's own keydown handles the rest).
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && helpIsOpen() && !help.root.contains(e.target)) closeHelp();
+    });
   }
 
   GP.hash().then(function (h) {
