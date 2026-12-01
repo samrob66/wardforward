@@ -3,8 +3,9 @@
   Where to paste: open the hub's index.html and paste everything from "BEGIN" to "END" near the
   top of the page's links, before the ward's own sections (for example before "Ward Links"),
   in place of any older Service Portal part.
-  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any
-  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.
+  The pages it links (serve.html, and leader.html from the small Leader sign-in link at its foot,
+  2.10) sit next to index.html in the hub. There is no help.html any more (2.7): request forms are
+  shared by leaders from the leader page, so delete an old help.html.
   Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,
   main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with
   .gp-svc, so nothing else on the hub page changes.
@@ -29,6 +30,8 @@
   .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }
   .gp-svc [hidden] { display: none !important; }
   .gp-svc .link-icon svg { width: 22px; height: 22px; }
+  .gp-svc .gp-leader-in-wrap { margin: 0.6rem 0 0; font-size: 0.8rem; }
+  .gp-svc .gp-leader-in { color: inherit; opacity: 0.65; text-decoration: underline; }
   .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }
   .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }
   .gp-svc .gp-festive .main-link { color: #8b1e1e; }
@@ -97,6 +100,7 @@
       </script>
       <!-- END Christmas card -->
     </div>
+    <p class="gp-leader-in-wrap"><a class="gp-leader-in" href="leader.html">Leader sign-in</a></p>
   </div>
 </div>
 <!-- END Service Portal sections -->

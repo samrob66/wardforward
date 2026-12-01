@@ -277,6 +277,9 @@ button.gp-pcard { display: block; width: 100%; text-align: left; font-size: 1rem
 /* 2.10: the list this device kept, shown while the page updates (nothing on it can be pressed). */
 div.gp-pcard.gp-stale { display: block; color: var(--gp-ink); border-top: 1px solid var(--gp-line); padding: 0.85rem 0; opacity: 0.7; }
 .gp-updating { color: var(--gp-muted); font-size: 0.9rem; margin: 0 0 0.4rem; }
+/* 2.10: the quiet Leader sign-in link at the foot of the Service Opportunities page. */
+.gp-leader-in-wrap { text-align: center; font-size: 0.85rem; margin: 1.6rem 0 0; }
+.gp-leader-in { color: var(--gp-muted); }
 button.gp-pcard:hover { background: rgba(29, 53, 87, 0.03); }
 .gp-pcard-h { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
 .gp-pcard-h strong { font-weight: normal; color: var(--gp-heading); font-size: 1.03rem; }

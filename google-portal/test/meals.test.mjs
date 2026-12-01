@@ -483,7 +483,8 @@ describe('task 4: Make opportunity makes a meal draft', () => {
       Audiences: 'Sisters',
       Status: 'Draft',
       Title: 'Meals for the Sample family',
-      'Public note': 'Meals start: 3 days after baby comes. How often: Every other day.',
+      // 2.10 (spec 5.4): the Public note stays blank; the schedule stays in the request sheet.
+      'Public note': '',
       'Show on Serve': 'No',
       Allergies: 'No peanuts',
       'Food likes': 'Soups, Mexican',
@@ -520,7 +521,7 @@ describe('task 4: Make opportunity makes a meal draft', () => {
       'Show on Serve': 'No',
     });
     expect(p['Private details']).toBe('Address: 9 Sample Court\nCarla: 555-0102\nOther contact: Dana Helper, 555-0104');
-    expect(p['Public note']).toBe('How often: Daily.');
+    expect(p['Public note']).toBe(''); // 2.10
   });
 
   it('title: different last names give "Meals for Anna and Ben"; only Mom ticked gives only her email and phone', () => {
@@ -541,7 +542,7 @@ describe('task 4: Make opportunity makes a meal draft', () => {
     const q = draftFrom(gp, { ...HARDSHIP_ANSWERS, 'Your name': '' });
     expect(q.Title).toBe('Meals for a family');
     const r = draftFrom(gp, { ...BABY_ANSWERS, 'When should meals start?': 'Right away.', 'How often?': 'Specific dates', 'Which dates? (only for specific dates)': 'Jan 18, 20 and 22' });
-    expect(r['Public note']).toBe('Meals start: Right away. How often: Specific dates (Jan 18, 20 and 22).');
+    expect(r['Public note']).toBe(''); // 2.10: the schedule stays in the request sheet
   });
 
   it('decision 19 is unchanged for other request kinds (Moving keeps a blank public draft with one date)', () => {
@@ -770,7 +771,7 @@ describe('task 9: Categories Picture on serve, post, listPosts and getPost', () 
     const pub = plain(gp.apiPost_(p['Public id'])).post;
     expect(pub.picture).toBe(PIC);
     expect(pub.meal).toEqual({ allergies: 'No peanuts', likes: 'Soups, Mexican', serves: '2 adults, 3 kids', dropoffWindow: '5:30-6:30 pm', dropoff: 'Quiet', coordinateWith: 'Anna and Ben' });
-    expect(pub.publicNote).toBe('Meals start: 3 days after baby comes. How often: Every other day.');
+    expect(pub.publicNote).toBe(''); // 2.10: a meals draft's Public note is blank
     const json = JSON.stringify(pub);
     for (const bad of ['Example Lane', '555-01', 'anna.sample@', 'Family']) expect(json).not.toContain(bad);
     expect(plain(gp.apiListPosts_({ k })).posts.find((x) => x.postId === p['Post id']).picture).toBe(PIC);

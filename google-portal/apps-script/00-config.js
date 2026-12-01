@@ -7,7 +7,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.9.2';
+var GP_VERSION = 'phase-2.10';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -236,6 +236,7 @@ var SETTINGS_ROWS = [
   ['discord', 'off', 'Discord announcements (phase 2). Leave off.'],
   ['theme_background_url', '', 'Optional background picture for every portal page: a full https address, e.g. the hub\'s own background image. Blank: plain background.'],
   ['theme_background_position', '', 'Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom), e.g. 85%. Blank: the middle.'],
+  ['theme_background_fade', '', 'Optional: how washed out the band picture is, with a veil of the page colour over it: a percent from 0% (as it is) to 90%, e.g. 50%. Blank: as it is.'],
   ['theme_accent', '', 'Optional accent colour as #rrggbb, e.g. #2f5d50. Blank: the standard colours.'],
   ['theme_font', '', 'Optional Google Fonts family name for the pages, e.g. Lora. Blank: the standard font.'],
   ['theme_heading_font', '', 'Optional Google Fonts family name for headings. Blank: the same as theme_font.'],
@@ -247,7 +248,7 @@ var SETTINGS_ROWS = [
 /** Month-day Settings (2.9): written as plain text; empty means off, not the default. */
 var MONTH_DAY_SETTINGS = ['christmas_card_from', 'christmas_card_to'];
 /** Settings rows written as plain text when added (2.9.2), so Sheets never turns 85% into 0.85. */
-var TEXT_SETTINGS = MONTH_DAY_SETTINGS.concat(['theme_background_position']);
+var TEXT_SETTINGS = MONTH_DAY_SETTINGS.concat(['theme_background_position', 'theme_background_fade']);
 var NUMBER_SETTINGS = ['reminder_hour', 'default_cancel_cutoff_hours', 'email_reserve', 'signup_limit_per_day', 'confirm_limit_per_day'];
 
 /**
@@ -279,6 +280,7 @@ var FIELD_NOTES = {
     discord: ['Discord announcements. Not used yet.', 'Leave off.', 'Example: off'],
     theme_background_url: ['Optional picture for the band across the top of every page (https).', 'Blank: plain band.', 'Example: https://rb1.example.test/background.png'],
     theme_background_position: ['Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom).', 'Blank: the middle (center). A bad value: Check health says so and the middle is used.', 'Example: bottom, or 85%'],
+    theme_background_fade: ['Optional (2.10): washes out the band picture with a pale veil of the page colour, so text over it reads easily. A percent from 0% (the picture as it is) to 90% (nearly white); the % is optional.', 'Blank or 0: the picture as it is. A bad value: Check health says so and the picture stays as it is.', 'Example: 50%'],
     theme_accent: ['Optional accent colour, # and six letters or digits.', 'Blank: the standard colours.', 'Example: #2f5d50'],
     theme_font: ['Optional Google Fonts family name for the pages.', 'Blank: the standard font.', 'Example: Lora'],
     theme_heading_font: ['Optional Google Fonts family name for headings.', 'Blank: the same as theme_font.', 'Example: Lora'],
@@ -342,7 +344,12 @@ var FIELD_NOTES = {
       'Created at': ['When it was made (ward time).', 'Example: 2026-11-30 09:15'],
       'Last changed by': ['The leader who last changed it.', 'Example: Sister Example'],
       'Last changed at': ['When it was last changed (ward time).', 'Example: 2026-12-01 18:40'],
-      'Show on Serve': ['Yes: listed on the Service Opportunities page (and Other ways to serve, Needs help soon). No: hidden there; its own link still works.', 'Blank: shown. New meal posts start at No.', 'Example: No'],
+      'Show on Serve': [
+        "No (turned OFF): members can't see it yet unless we send them the link directly (this lets us hold off sign-ups until the parents have approved, the baby has arrived, and the ministering circle has had the chance to sign up).",
+        'Yes (turned ON): the rest of the members see it in the Service Portal (the Service Opportunities page, Other ways to serve, Needs help soon), but we still send out the link by Discord and email.',
+        'Blank: shown. New meal posts start at No.',
+        'Example: No',
+      ],
       Allergies: ['Meals: allergies, restrictions or dislikes, shown first on the post.', 'Blank: none.', 'Example: No peanuts'],
       'Food likes': ['Meals: favorite foods or cuisines, public.', 'Blank: none.', 'Example: Soups, Mexican'],
       Serves: ['Meals: how many the meals feed, public.', 'Blank: not given.', 'Example: 2 adults, 3 kids'],

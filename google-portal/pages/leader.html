@@ -1584,6 +1584,14 @@ GP.footer();
     return when;
   }
 
+  /** What Show on Serve means, in Sam's words (2.10, spec 5.2): two short lines, Off then On. */
+  var SHOW_OFF = "Turned OFF: Members can't see it yet unless we send them the link directly (this lets us hold off sign-ups until the parents have approved, the baby has arrived, and the ministering circle has had the chance to sign up).";
+  var SHOW_ON = 'Turned ON: The rest of the members see it in the Service Portal (but we still want to send out the link via Discord and email).';
+
+  function showMeaning(style) {
+    return el('div', { class: 'gp-hint gp-showmean', style: style }, [el('p', { style: 'margin:0' }, SHOW_OFF), el('p', { style: 'margin:0.2rem 0 0' }, SHOW_ON)]);
+  }
+
   /**
    * The switch: off keeps the post off the Service Opportunities page, Other ways to serve and
    * Needs help soon (its own link still works). A refused or failed answer puts it back.
@@ -1628,7 +1636,7 @@ GP.footer();
     });
     return el('div', {}, [
       el('div', { class: 'gp-showrow' }, [el('span', { id: labId }, 'Show on Service Opportunities page'), sw]),
-      el('p', { class: 'gp-hint', style: 'margin:-0.4rem 0 0.6rem' }, 'Off: only people with the link see it. It stays off the Service Opportunities page, Other ways to serve and Needs help soon.'),
+      showMeaning('margin:-0.4rem 0 0.6rem'),
       msg,
     ]);
   }
@@ -1792,7 +1800,8 @@ GP.footer();
       publicNote: '',
       privateDetails: '',
       cutoffHours: '',
-      how: 'once',
+      // 2.10 (spec 5.3): a new opportunity's When starts on Pick days.
+      how: 'days',
       one: '',
       picked: [],
       days: [],
@@ -2176,7 +2185,7 @@ GP.footer();
         },
       });
       parts.push(el('label', { class: 'gp-choice', for: 'gp-show' }, [show, 'Show on Service Opportunities page']));
-      parts.push(el('p', { class: 'gp-hint', style: 'margin:-0.2rem 0 0.8rem' }, 'Off: only people with the link see it.'));
+      parts.push(showMeaning('margin:-0.2rem 0 0.8rem'));
     }
     if (f.hasFamily) {
       var fam = bindText(el('input', { type: 'text', id: 'gp-family', maxlength: '500', value: f.familyEmails, placeholder: 'e.g. name@example.com, other@example.com', autocomplete: 'off' }), f, 'familyEmails');

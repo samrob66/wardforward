@@ -685,7 +685,8 @@ function familyName_(names) {
  * A meals draft (2.6, decision 28; changes decision 19 for meals only, by Sam's choice: "Go ahead
  * and include their names"). Public: the title (mealTitle_), allergies, food
  * likes, how many it feeds, the drop-off window and kind, and the first names to coordinate
- * with, and the schedule they asked for in the Public note (editable). Private: the address, the
+ * with; the Public note stays blank (2.10, spec 5.4: when meals start and how often stay in the
+ * request sheet). Private: the address, the
  * phones of the people ticked to coordinate with and the Other contact. Family emails: the addresses of the people ticked (or all
  * given, when nobody is ticked). No dates (the coordinator adds them once baby is here) and
  * Show on Serve = No (ministering sisters first). Never anything about ministering assignments.
@@ -732,15 +733,8 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   if (ticks.indexOf('Other') >= 0 && (v('Other contact name') || v('Other contact phone'))) {
     lines.push('Other contact: ' + [v('Other contact name'), v('Other contact phone')].filter(String).join(', '));
   }
-  // The schedule they asked for goes in the Public note, plain and editable (2.6 contract):
-  // "Meals start: 3 days after baby comes. How often: Every other day."
-  var bare = function (t) {
-    return String(t).replace(/[.\s]+$/, '');
-  };
-  var hint = [];
-  if (v('Meals start')) hint.push('Meals start: ' + bare(v('Meals start')) + '.');
-  if (v('How often')) hint.push('How often: ' + bare(v('How often')) + (v('Specific dates') ? ' (' + bare(v('Specific dates')) + ')' : '') + '.');
-  else if (v('Specific dates')) hint.push('Dates: ' + bare(v('Specific dates')) + '.');
+  // 2.10 (spec 5.4, Sam): the Public note stays blank; when meals start and how often stay in
+  // the request sheet.
   var postId = newId_('p');
   return {
     post: {
@@ -750,7 +744,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
       Category: String(oc.Id),
       Title: clip(title, 100),
       Audiences: (audiencesOf_(oc['Default audiences']).length ? audiencesOf_(oc['Default audiences']) : ['Sisters']).join(', '),
-      'Public note': clip(hint.join(' '), 2000),
+      'Public note': '',
       'Private details': clip(lines.join('\n'), 1000),
       'Cancel cutoff hours': s.default_cancel_cutoff_hours,
       Status: POST_STATUS.draft,

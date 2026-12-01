@@ -625,7 +625,10 @@ describe('leader page: a stale link', () => {
     const page = await openLeader(answers);
     answers.whoami = RELINK;
     // 2.10: asked when no call with the link worked in the last minute (see speed-pages.test.mjs).
-    vm.runInContext('(function () { var R = Date; Date = function () { return new R(R.now() + 61000); }; Date.now = function () { return R.now() + 61000; }; })();', page.ctx);
+    vm.runInContext(
+      '(function () { var R = Date; function D() { if (!arguments.length) return new R(R.now() + 61000); return new (Function.prototype.bind.apply(R, [null].concat([].slice.call(arguments))))(); } D.now = function () { return R.now() + 61000; }; D.UTC = R.UTC; D.parse = R.parse; D.prototype = R.prototype; Date = D; })();',
+      page.ctx
+    );
     await page.click(page.tab('New'));
     const box = page.find((n) => n.id === 'gp-relink');
     expect(box).toBeTruthy();

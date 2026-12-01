@@ -18,6 +18,7 @@
     <h1>{{PAGE_TITLE}}</h1>
   </header>
   <div id="gp-main"><p class="gp-loading">Loading…</p></div>
+  <p class="gp-leader-in-wrap"><a class="gp-leader-in" id="gp-leader-in" href="leader.html">Leader sign-in</a></p>
 </main>
 <footer class="gp-footer" id="gp-footer">
   <p>This page is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.</p>
@@ -30,6 +31,9 @@ GP.footer();
 (function () {
   var el = GP.el;
   var main = GP.$('gp-main');
+  // 2.10: the small Leader sign-in link goes where the other links go (the hub, or the web app).
+  var leaderIn = GP.$('gp-leader-in');
+  if (leaderIn) leaderIn.setAttribute('href', GP.pageUrl('leader'));
   var FILTERS = ['All', 'Everyone'].concat(GP.AUDIENCES);
   var res = null;
   var filter = 'All';

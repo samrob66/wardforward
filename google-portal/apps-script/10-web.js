@@ -328,8 +328,24 @@ function themeBandPosition_(v) {
   return '';
 }
 
+/**
+ * theme_background_fade (2.10, spec 5.5): a percent from 0 to 90 (whole or decimal, the % sign
+ * optional), how strong the veil of the page colour over the band picture is. Blank is 0 (the
+ * picture as it is); anything else is null (ignored, named by Check health).
+ */
+function themeBandFade_(v) {
+  var p = String(v == null ? '' : v).trim();
+  if (!p) return 0;
+  var m = /^(\d{1,2}(?:\.\d{1,3})?)\s*%?$/.exec(p);
+  if (!m || Number(m[1]) > 90) return null;
+  return Number(m[1]);
+}
+
+/** The page colour (gp.css --gp-page, #eef0ed) as r, g, b: the veil over the band picture. */
+var THEME_VEIL_RGB = '238, 240, 237';
+
 function themeOf_(s) {
-  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', problems: [] };
+  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, problems: [] };
   var val = function (k) {
     return String(s[k] == null ? '' : s[k]).trim();
   };
@@ -342,6 +358,12 @@ function themeOf_(s) {
   if (pos) {
     t.backgroundPosition = themeBandPosition_(pos);
     if (!t.backgroundPosition) t.problems.push('theme_background_position must be top, center, bottom or a percent from 0% to 100%; it is ignored.');
+  }
+  var fade = val('theme_background_fade');
+  if (fade) {
+    var f = themeBandFade_(fade);
+    if (f === null) t.problems.push('theme_background_fade must be a percent from 0% to 90%; it is ignored.');
+    else t.fade = f;
   }
   var accent = val('theme_accent');
   if (accent) {
@@ -391,6 +413,11 @@ function themeHead_(t) {
     : '';
   // 2.9.2: which part of the ward's picture the band shows (only with a picture; blank: the middle).
   var band = t.bg && t.backgroundPosition ? 'body::before { background-position: center ' + t.backgroundPosition + '; }\n' : '';
+  // 2.10: a pale veil of the page colour over the ward's picture (theme_background_fade).
+  if (t.bg && t.fade > 0) {
+    var veil = 'rgba(' + THEME_VEIL_RGB + ', ' + Number((t.fade / 100).toFixed(5)) + ')';
+    band += 'body::before { background-image: linear-gradient(' + veil + ', ' + veil + '), url("' + t.bg + '"); }\n';
+  }
   return link + '<style id="gp-theme">\n:root {\n  ' + vars.join(';\n  ') + ';\n}\n' + band + '</style>\n';
 }
 

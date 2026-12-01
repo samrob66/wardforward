@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadPortal, setSetting } from './harness.mjs';
+import { loadPortal, setSetting, versionAtLeast } from './harness.mjs';
 import { GP_DIR, PAGE_NAMES } from '../build.mjs';
 
 const BG = 'https://example.github.io/rb1links/background.png';
@@ -230,8 +230,8 @@ describe('theme_background_position (2.9.2)', () => {
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.9');
     gp.gpBegin_();
     gp.ensureUpgraded_();
-    expect(gp.GP_VERSION).toBe('phase-2.9.2');
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.9.2');
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.9.2')).toBe(true);
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');
     const i = rows.findIndex((r) => r.Key === 'theme_background_position');
