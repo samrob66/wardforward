@@ -20,6 +20,12 @@ declare module '*.example?raw' {
   export default text;
 }
 
+// Golden pages (test/__golden__/*.html, test/themeViews.test.ts).
+declare module '*.html?raw' {
+  const text: string;
+  export default text;
+}
+
 // public/assets/fonts/LICENSES.md (test/themeFonts.test.ts).
 declare module '*.md?raw' {
   const text: string;

@@ -1,13 +1,28 @@
 import { esc } from '../lib/html';
 import { siteFooter } from './footer';
+import type { WardTheme } from '../lib/theme';
+import { accentBarCss, bandHtml, themeHead } from './theme';
 
 // Shared shell for authenticated / app pages.
 // `head`: extra trusted markup for <head> (built by our own views, e.g. Open Graph tags).
 // `nav`: replaces the right side of the top bar (public volunteer pages show no sign-in link).
-export function layout(o: { title: string; body: string; userEmail?: string | null; head?: string; nav?: string }): string {
+// `theme`: the ward's full theme (the ward's public pages only); `accent`: the ward's accent on
+// the top bar only (leader pages; ignored when `theme` is given). Neither set = the page as it
+// always was, byte for byte.
+export function layout(o: {
+  title: string;
+  body: string;
+  userEmail?: string | null;
+  head?: string;
+  nav?: string;
+  theme?: WardTheme | null;
+  accent?: string | null;
+}): string {
   const nav = o.nav !== undefined ? o.nav : o.userEmail
     ? `<span class="who">${esc(o.userEmail)}</span> · <a href="/auth/logout">Sign out</a>`
     : `<a href="/auth/login">Sign in</a>`;
+  const themed = o.theme ? themeHead(o.theme, 'layout') : o.accent ? accentBarCss(o.accent) : '';
+  const band = o.theme ? bandHtml(o.theme) : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -50,10 +65,10 @@ export function layout(o: { title: string; body: string; userEmail?: string | nu
   form.inline label{margin:0}
   code{font-family:'Courier New',monospace;color:#4a6fa5}
 </style>
-${o.head ?? ''}
+${o.head ?? ''}${themed ? `\n${themed}` : ''}
 </head>
 <body>
-  <div class="nav"><a class="brand" href="/">WardForward</a><span>${nav}</span></div>
+  <div class="nav"><a class="brand" href="/">WardForward</a><span>${nav}</span></div>${band ? `\n  ${band}` : ''}
   <main>${o.body}</main>
   ${siteFooter()}
 </body>

@@ -3,6 +3,7 @@ import { siteFooter } from './footer';
 import { esc } from '../lib/html';
 import { safeHref, displayUrl } from '../lib/urls';
 import { qrSvg } from '../lib/qr';
+import { bandHtml, themeHead } from './theme';
 
 const CHEVRON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
@@ -72,6 +73,9 @@ export function renderPortal(data: PortalData): string {
   const next = () => n++;
   const groups = portalSectionGroups(data);
   const cards = sectionsHtml(groups.service, next) + sectionsHtml(groups.ward, next);
+  // The ward's theme (none = the page exactly as before).
+  const themed = data.theme ? themeHead(data.theme, 'portal') : '';
+  const band = data.theme ? bandHtml(data.theme) : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -140,9 +144,9 @@ export function renderPortal(data: PortalData): string {
   .modal-close{display:inline-block;margin-top:1.1rem;padding:.45rem 1.4rem;border-radius:20px;
     border:1.5px solid #c2cfe0;color:#4a6fa5;text-decoration:none;font-size:.85rem}
   .modal-close:hover{background:#f0f4fb}
-</style>
+</style>${themed ? `\n${themed}` : ''}
 </head>
-<body>
+<body>${band ? `\n  ${band}` : ''}
   <header class="header">
     <div class="ward-name">${esc(data.wardName)}</div>
     <div class="ward-sub">${DISCLAIMER}</div>

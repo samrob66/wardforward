@@ -1,3 +1,5 @@
+import type { WardTheme } from './lib/theme';
+
 export interface Env {
   DB: D1Database;
   FILES: R2Bucket;
@@ -68,4 +70,6 @@ export interface PortalData {
   // (each absent when turned off in ward settings). Without sections, cards render as one list.
   sections?: PortalSection[];
   service?: { serve?: PortalCard; help?: PortalCard };
+  // The ward's theme (renderPortal only; the print page stays plain). Absent/null = default look.
+  theme?: WardTheme | null;
 }
