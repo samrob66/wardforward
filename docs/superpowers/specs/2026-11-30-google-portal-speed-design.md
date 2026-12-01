@@ -40,8 +40,8 @@ already hold. The floor is ~1–1.5 s per /exec round trip.
 - Anything else the audit lists as low risk with no GP_VERSION bump and no Sam step beyond the
   usual paste, deploy and Make hub files.
 
-Not in this version (waiting on Sam, see §4): leader notices through the Outbox, caching Settings /
-Leaders / Categories / tokens across calls, the device keeping the last list.
+Also in this version (approved by Sam, see §4): leader notices through the Outbox, caching
+Settings / Leaders / Categories / tokens across calls, the device keeping the last list.
 
 ## 3. Tests and docs
 
@@ -52,11 +52,36 @@ Leaders / Categories / tokens across calls, the device keeping the last list.
 - The build lists DRAFT-11 rows (timings Sam can compare in Apps Script > Executions) and Sam's
   steps after the merge.
 
-## 4. Open for Sam (a later 2.10.x)
+## 4. Added to 2.10 (Sam, 2026-11-30: "yes, yes, and yes", then "start 2.10")
 
-1. Leader notices (e.g. "waiting for approval") through the Outbox, arriving up to 10 minutes
-   later; emails a volunteer is waiting for stay immediate.
-2. Cache Settings, Leaders, Categories and tokens across calls, cleared on hand edits; a rare
-   hand change could lag ~2 minutes.
-3. The leader page shows the last list from the device at once (titles, dates and counts only;
-   cleared by Sign out on this device).
+Sam approved all three before the build started, so they are part of this version, not a later
+2.10.x. §2's "Not in this version" line no longer applies.
+
+1. **Leader notices through the Outbox.** Emails to leaders, approvers, category coordinators and
+   Sign-up notices to / family addresses that a public or leader call causes today (e.g. "waiting
+   for approval", new sign-up, cancellation notices) are queued in the Outbox and sent by the
+   ten-minute job, arriving up to 10 minutes later. Emails the person in front of the page is
+   waiting for stay immediate: confirm-your-address, leader links, the volunteer's own
+   confirmation, cancellation and approval-result emails. The build lists which template goes
+   which way in its report. Test mode (`test_mail_only`) still applies, since the Outbox drains
+   through `sendMailNow_`; an Outbox failure is retried and reported as today.
+2. **Cache Settings, Leaders, Categories and tokens across calls** (CacheService script cache).
+   Cleared by the script's own writes to those tabs and on hand edits to the Service Sheet or
+   System Sheet (the build chooses how: an edit trigger, a version stamp, or both); a short
+   expiry (about 2 minutes) is the backstop, so a rare hand change may lag that long. Revoking a
+   leader link (Sign out everywhere, Sign out on this device, a 6th device) takes effect at once
+   because it is the script's own write. Never cache raw tokens, passes, nonces, the sign-in
+   secret or the salt; tokens only in the hashed form the Tokens tab already stores. A cached
+   value too large for one entry falls back to reading the tab. If a trigger is added, Install
+   triggers and Check health's trigger count include it, GP_VERSION is bumped if the upgrade must
+   do anything, and Sam's steps say to run Install triggers.
+3. **The leader page shows the last list from the device at once**, marked as updating until the
+   boot call answers, then replaced. Kept in `localStorage` beside the device link (same per-web-app
+   key scheme, every access in try/catch): titles, dates and counts only, never names, emails,
+   phones, addresses, notes or private details. Cleared by Sign out on this device, by a link
+   that no longer works, and when a different leader signs in on that device.
+
+Tests for these: which templates queue and which send at once (incl. test mode through the
+Outbox); cache hit, invalidation by own write, by hand edit, by expiry, revocation immediate,
+nothing secret in the cache; device list holds only the allowed fields and is cleared in each
+case above. DRAFT-11 rows cover the 10-minute delay and a hand edit showing up.
