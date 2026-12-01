@@ -39,6 +39,35 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.11**, 2.11.1 can put a wide picture across the top of the leader page
+> (a new Settings row, **leader_banner_url**), and every hub page gets a small line at the top
+> back to the hub's home page, e.g. *Riverbend 1st Ward links › Service Opportunities* (it uses
+> Settings **hub_url**, which you already have). Both are drawn only when their setting is set: with
+> **leader_banner_url** blank and no **hub_url**, every page is exactly as before. Do this once,
+> signed in to the shared account in a private window. Nothing you typed changes, and the sign-in
+> project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up** once. It adds the **leader_banner_url** row, blank, as plain
+>    text at the bottom of the Settings tab, with its note (hover the key). (The portal also does
+>    this by itself the next time a page or the ten-minute job asks the script for anything.)
+> 4. For the banner: make a 4:1 picture (2400 × 600 or 1600 × 400 pixels; the whole picture
+>    shows, so words may sit anywhere), have the hub owner put it in the hub's `pictures/` folder,
+>    and paste its full address into Settings **leader_banner_url**, e.g.
+>    `https://rb1.example.test/links/pictures/leaders.png`. Run **Service Portal > Check health**:
+>    a *leader_banner_url* PROBLEM line means the address isn't a plain `https://` one.
+> 5. Run **Service Portal > Make hub files** and give the hub owner the five page files
+>    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
+> 6. Try it: open the hub's leader page; the picture is across the top. Open Service
+>    Opportunities from the hub; the top line reads *<ward> links › Service Opportunities*, and
+>    tapping its first part goes back to the hub's home page.
+>
+> Coming from before 2.11: do the 2.11 box (below) first; its steps 1–2 cover steps 1–2 here,
+> and its Make hub files step can wait for step 5 here.
+
 > **If you already run 2.10.3**, 2.11 adds **Copy for Discord** and **Copy for email** to an
 > opportunity's **•••** menu on the leader page: a ready-made message to paste into an
 > organization's Discord channel or a ward email, then *Did you post it?* ticks the post's
@@ -656,6 +685,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | discord | `on` posts each new opportunity of a category with a Discord channel to that channel (section 13). Leave `off` for now | `off` |
    | theme_background_url | Optional background picture for every portal page (section 6, step 8) | `https://example.github.io/rb1links/background.png` |
    | theme_icon_url | Optional page icon for the browser tab and a phone's home screen: a square PNG at least 180 × 180 with a solid background (section 6, step 8) | (blank for now) |
+   | leader_banner_url | Optional wide picture across the top of the leader page: 4:1, 2400 × 600 or 1600 × 400 (section 6, step 8) | (blank for now) |
    | theme_background_position | Optional: which part of that picture the top band shows: `top`, `center`, `bottom` or a percent (blank: the middle) | (blank) |
    | theme_accent | Optional accent colour, as `#` and six letters or digits | `#2f5d50` |
    | theme_font | Optional Google Fonts family name for the pages | `Lora` |
@@ -955,6 +985,12 @@ pages. The hub belongs to the ward; its owner adds the files.
      The hub's copies of the pages get both; the script's own pages get the browser-tab icon
      only. Blank: no icon. Anything else is ignored (Check health says so). Run **Make hub
      files** again after changing it.
+   - **leader_banner_url** (2.11.1): a wide picture across the top of the leader page, above its
+     title, on the sign-in screen and every tab (not printed). The full `https://` address of a
+     4:1 picture, like the Categories pictures (2400 × 600 or 1600 × 400 pixels; the whole
+     picture shows, so words may sit anywhere), e.g. a file in the hub's `pictures/` folder:
+     `https://rb1.example.test/links/pictures/leaders.png`. Blank: no picture. Anything else is
+     ignored (Check health says so). Run **Make hub files** again after changing it.
    - **theme_accent**: the hub's main colour as `#` and six letters or digits, e.g. `#2f5d50`.
      It colours the heading lines and fill bars; a dark enough colour also colours links and
      buttons (a light one would be hard to read, so it is left off them).
@@ -1037,7 +1073,8 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | Email left today | Today's 100 emails are nearly used. Wait a day; queued mail goes out by itself. |
 | Outbox failed | Open the System Sheet's Outbox tab and read the Error column (often a mistyped address). |
 | Time zone | Do what the line says (Project Settings, or File > Settings in the Sheet). |
-| theme_background_url / theme_icon_url / theme_background_position / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
+| theme_background_url / theme_icon_url / leader_banner_url / theme_background_position / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
+| hub_url must be a full https address … the breadcrumb is left out | Settings **hub_url** has something other than a plain `https://` folder address (a space, a quote, `http://`). Fix it (section 6); until then the hub pages show no breadcrumb back to the hub. |
 | form_template_url … | Paste the branded form's **edit** link from the form editor's address bar (section 6, step 8), or empty the cell. |
 | Settings admin_alerts_to: "…" is not an email address | Alerts go to the Executive Secretary until you fix or remove that entry in Settings **admin_alerts_to**. |
 | Google sign-in not set up (optional) / Google sign-in set up | Always OK. Google sign-in is optional (section 12). |

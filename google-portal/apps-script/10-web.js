@@ -495,7 +495,7 @@ var CRUMB_HERE = { serve: 'Service Opportunities', me: 'My sign-ups', leader: 'L
 /**
  * The breadcrumb back to the hub (2.11.1, decision 39) for a hub page, or '' when there is no
  * safe hub_url. Every value goes through esc. On post, the last part starts as the page's own
- * title and its inline script (crumbsScript_) keeps it equal to #gp-title by textContent.
+ * title and its inline script (CRUMBS_POST_SCRIPT) keeps it equal to #gp-title by textContent.
  */
 function crumbsHtml_(name, s) {
   var c = crumbsOf_(s);

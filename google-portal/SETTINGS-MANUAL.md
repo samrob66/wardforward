@@ -131,6 +131,13 @@ if it can't (the hub owner hasn't uploaded the pages yet, or the address is wron
 SETUP-GUIDE says when). Emails then use the script's own pages, which are always current. Put it
 back once the hub owner has uploaded the new files.
 
+**The breadcrumb (from 2.11.1).** When set, every page the portal makes for the hub (Service
+Opportunities, an opportunity, My sign-ups, Your Sign-up and the leader page) shows a small line
+at the top, e.g. *Riverbend 1st Ward links › Service Opportunities*, whose first part goes back to
+the hub's home page. It needs a plain `https://` address (letters, digits, dots, dashes and
+slashes); anything else shows no breadcrumb, and Check health says PROBLEM *hub_url must be a full
+https address …*.
+
 **Common mistake:** pasting the address of a page (`…/index.html` or `…/serve.html`) instead of
 the folder.
 
@@ -387,6 +394,28 @@ ignored, and Check health names it. The cell is plain text.
 
 **After a change:** run **Make hub files** and give the hub owner the new files. The script's own
 pages show it at once.
+
+### leader_banner_url (from 2.11.1)
+
+Optional. A wide picture across the top of the leader page, the full width of the page, above
+the page's title, on the sign-in screen and every tab. A full `https://` address of a picture,
+e.g. `https://rb1.example.test/links/pictures/leaders.png` (put it in the hub's `pictures/`
+folder, next to the Categories pictures).
+
+**The picture:** 4:1, like the Categories pictures: 2400 × 600 or 1600 × 400 pixels. The whole
+picture shows (nothing is cut off), so words may sit anywhere on it. Screen readers read it as
+*<ward name> leaders*; the page's own title stays the heading.
+
+**Where it shows.** The leader page only: the hub's copy (from **Make hub files**) and the
+script's own page (`…/exec?page=leader`) alike. It is not printed.
+
+**Blank:** no picture: the leader page is exactly as before.
+
+**A value the script can't use** (not `https://`, spaces or quotes in it, over 500 characters) is
+ignored, and Check health names it. The cell is plain text.
+
+**After a change:** run **Make hub files** and give the hub owner the new `leader.html`. The
+script's own page shows it at once.
 
 ### theme_background_position (from 2.9.2)
 
