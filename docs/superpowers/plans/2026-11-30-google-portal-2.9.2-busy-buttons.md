@@ -206,3 +206,50 @@ Which calls get it (from `grep -n "call(" pages/*.html` at 0e2d263; re-check lin
   comes it returns (or the page moves on)", plus one reduced-motion row and one "wait over 8
   seconds: still working…" row; (b) Sam's steps after merge (paste Code.gs, new deployment
   version, Make hub files, update hub pages).
+
+### Task 4 (scope addition, coordinator 2026-11-30): `theme_background_position`
+
+Sam: "the background image on the leader portal needs to be moved down so you can see the
+lambs". The band (`body::before` in `gp.css`, `background-position: center`, `cover`) shows only
+the picture's middle. This task changes the Global Constraints above for itself only: it adds a
+Settings row, so **GP_VERSION goes from `phase-2.9` to `phase-2.9.2`** and `ensureUpgraded_` adds
+the row (as 2.9 did for the christmas_card_* rows).
+
+**Files:**
+- Modify: `google-portal/apps-script/00-config.js` (GP_VERSION; Settings default row
+  `['theme_background_position', '', '<note>']` after `theme_background_url`; FIELD_NOTES entry:
+  'Optional: which part of the background picture shows in the top band.', 'Blank: the middle
+  (center).', 'Example: bottom, top, center or a percent such as 85%' — wording may be tightened)
+- Modify: `google-portal/apps-script/10-web.js` (`themeOf_` reads and checks it; `themeHead_`
+  emits it), `08-api-public.js` (wherever theme is handed to hub pages, so the hub copies get it
+  too), `12-setup.js` (upgrade adds the row as plain text; Check health already lists
+  `themeOf_(s).problems`), `pages/gp.css` / `gp.js` only if the hub path applies the theme
+  client-side.
+- Test: a new or the existing theme test file (`google-portal/test/theme.test.mjs`).
+
+**Interfaces:**
+- `themeOf_(s)` gains `t.backgroundPosition` (string, `''` when blank or bad). Accepted
+  (trimmed, case-insensitive for words): `top`, `center`, `bottom`, or a whole or decimal percent
+  0–100 followed by `%` (`0%`, `85%`, `100%`, `12.5%`). Anything else → `''` and the problem
+  line `theme_background_position must be top, center, bottom or a percent from 0% to 100%; it
+  is ignored.`
+- Applied value: `background-position: center <value>` on the band, on every page (exec pages
+  and hub pages), only when a picture is set; blank → no rule (today's `center`).
+
+- [ ] **Step 1: Failing tests:** `bottom` → head CSS contains `background-position: center
+  bottom`; `85%` → `center 85%`; blank → no `background-position` override; `101%`, `-5%`,
+  `left`, `bottom; color:red`, `85` (no %), `</style>` → ignored with the problem line (and
+  nothing of the bad value in the page); hub page data carries it the same way; upgrade from a
+  `phase-2.9` sheet adds the row (plain text) with its FIELD_NOTES note and keeps existing rows;
+  Check health shows the problem line for a bad value.
+- [ ] **Step 2:** Run `npm run gp:test` — new tests fail.
+- [ ] **Step 3:** Implement as above.
+- [ ] **Step 4:** `npm run gp:test` — pass; `npm run gp:build`.
+- [ ] **Step 5:** Docs: SETUP-GUIDE 2.9.2 upgrade box gains "set theme_background_position to
+  bottom to show the bottom of your picture" and the box says Set up / the upgrade adds the row;
+  the Settings reference (where theme_* rows are documented) gets the row; CLAUDE.md 2.9.2 note
+  mentions it and the GP_VERSION bump; decision 33 record mentions it. Report gains a DRAFT-11
+  row: "Settings theme_background_position = bottom: the top band shows the bottom of the
+  picture on the leader page and the public pages; a bad value is ignored and Check health names
+  it".
+- [ ] **Step 6: Commit** `google-portal 2.9.2: theme_background_position for the top band`.
