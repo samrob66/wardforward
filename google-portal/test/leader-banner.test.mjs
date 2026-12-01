@@ -157,3 +157,58 @@ describe('leader_banner_url (2.11.1)', () => {
     expect(note).toContain('Example: https://rb1.example.test/links/pictures/leaders.png');
   });
 });
+
+// ---------- Task 3: the leader page's screens (sign-in and signed in) ----------
+
+/** The elements open at index i of html (outermost first): [{tag, attrs}]. Scripts, styles and comments skipped. */
+function ancestorsAt(html, i) {
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const src = html
+    .slice(0, i)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const stack = [];
+  for (const m of src.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g)) {
+    const tag = m[2].toLowerCase();
+    if (m[1]) {
+      const at = stack.map((e) => e.tag).lastIndexOf(tag);
+      if (at >= 0) stack.length = at;
+    } else if (!VOID.has(tag) && !m[3].endsWith('/')) stack.push({ tag, attrs: m[3] });
+  }
+  return stack;
+}
+
+describe('the leader page screens keep the banner and the breadcrumb (2.11.1)', () => {
+  it('sign-in screen and signed-in tabs: both stay outside the header the page hides and outside #gp-main', async () => {
+    const { openLeader, storage, BOOT, OLD } = await import('./leader-dom.mjs');
+    const gp = loadPortal({ seed: true });
+    const html = gp.renderPage_('leader', base(gp, { hub_url: 'https://rb1.example.test/links/', leader_banner_url: BANNER }), false);
+    for (const marker of ['<nav class="gp-crumbs"', '<img class="gp-leader-banner"']) {
+      const at = html.indexOf(marker);
+      expect(at).toBeGreaterThan(-1);
+      const anc = ancestorsAt(html, at);
+      expect(anc.map((e) => e.tag)).toEqual(['html', 'body', 'main']);
+      // No ancestor has an id or the hidden class, so nothing the page looks up by id can hide them.
+      for (const e of anc) {
+        expect(e.attrs).not.toMatch(/\bid=/);
+        expect(e.attrs).not.toContain('gp-hidden');
+      }
+    }
+
+    // The sign-in screen (no link on this device).
+    const signin = await openLeader({ signinInfo: { ok: true, signinUrl: '', chooserUrl: '' } }, { html, store: storage() });
+    expect(signin.nodes['gp-head'].className).toBe('gp-head gp-signin');
+    expect(signin.names()).toEqual(['signinInfo']);
+    expect(signin.text()).toMatch(/\S/);
+    // Signed in, on the main tabs: the header is hidden, the banner and the breadcrumb are not in it.
+    const tabs = await openLeader({ boot: BOOT(), listPosts: { ok: true, posts: BOOT().posts } }, { html, hash: '#k=' + OLD, store: storage() });
+    expect(tabs.nodes['gp-head'].className).toBe('gp-head gp-signin gp-hidden');
+    expect(tabs.names()).toContain('boot');
+    // The page reaches elements only by these ids; none of them holds the banner or the breadcrumb.
+    for (const page of [signin, tabs]) {
+      for (const id of page.asked) {
+        expect(['gp-main', 'gp-head', 'gp-footer']).toContain(id);
+      }
+    }
+  });
+});

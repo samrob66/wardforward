@@ -117,11 +117,15 @@ export function postOf(over = {}) {
 }
 export const BOOT = (over = {}) => ({ ...WHOAMI, posts: [postOf()], waiting: 1, who: WHO_A, ...over });
 
-/** leader.html on a fake DOM with a fake localStorage. answers: {action: answer | (data) => answer}. */
+/**
+ * leader.html on a fake DOM with a fake localStorage. answers: {action: answer | (data) => answer}.
+ * opts.html: a rendered page (renderPage_) to run instead of the built template (2.11.1).
+ */
 export async function openLeader(answers, opts = {}) {
   const main = new FakeNode('div');
   const nodes = { 'gp-main': main, 'gp-footer': new FakeNode('footer'), 'gp-head': new FakeNode('header') };
   const calls = [];
+  const asked = new Set(); // every id the page looked up (2.11.1)
   const location = { hash: opts.hash ?? '', pathname: '/links/leader.html', search: '' };
   const window = {
     location,
@@ -139,13 +143,16 @@ export async function openLeader(answers, opts = {}) {
   const document = {
     createElement: (tag) => new FakeNode(tag),
     createTextNode: (t) => new FakeNode('#text', t),
-    getElementById: (id) => nodes[id] || null,
+    getElementById: (id) => {
+      asked.add(id);
+      return nodes[id] || null;
+    },
     addEventListener: () => {},
     visibilityState: 'visible',
     activeElement: null,
   };
   const ctx = vm.createContext({ document, window, console, setTimeout, Promise });
-  const scripts = [...buildPage('leader').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) =>
+  const scripts = [...(opts.html ?? buildPage('leader')).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) =>
     m[1].replace(/\{\{FALLBACK\}\}/g, 'false').replace(/\{\{WEB_APP_URL\}\}/g, JSON.stringify(HUB)).replace(/\{\{[A-Z_]+\}\}/g, '"x"')
   );
   vm.runInContext(scripts[0], ctx);
@@ -161,6 +168,8 @@ export async function openLeader(answers, opts = {}) {
     main,
     calls,
     ctx,
+    nodes,
+    asked,
     all,
     text: () => main.textContent,
     names: () => calls.map((c) => c[0]),
