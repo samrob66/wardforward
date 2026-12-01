@@ -168,6 +168,8 @@ so that concern doesn't apply.)*
 - `workspace_requests`: `ward_name` required when `kind='create'`; `target_ward_id` when `'join'`.
 - Re-invites UPDATE the existing `invites` row (UNIQUE(ward_id, email)).
 - On login, refresh `users.email`/`name` from Google claims keyed on `google_sub`.
+  `users.avatar_url` is unused and always NULL since 2026-12-01 (the picture link is never kept;
+  the column stays so no migration is needed).
 - Pasted links (`deliverables.url`, `short_url`, `spaces.share_url`): http(s) only, normalized
   on write and guarded on render (`src/lib/urls.ts`).
 

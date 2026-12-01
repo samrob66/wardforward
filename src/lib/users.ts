@@ -12,23 +12,24 @@ export interface GoogleProfile {
   sub: string;
   email: string;
   name?: string | null;
-  picture?: string | null;
 }
 
-// Upsert on the stable google_sub, refreshing email/name/avatar on every login.
+// Upsert on the stable google_sub, refreshing email/name on every login. The Google profile
+// picture link is never kept: avatar_url is always written NULL (and an old link is cleared on
+// the next sign-in); the column stays only so no migration is needed (privacy, 2026-12-01).
 // Returns the canonical user id (the existing one on conflict).
 export async function upsertGoogleUser(env: Env, p: GoogleProfile): Promise<string> {
   const row = await env.DB.prepare(
     `INSERT INTO users (id, google_sub, email, name, avatar_url, last_login_at)
-     VALUES (?, ?, ?, ?, ?, datetime('now'))
+     VALUES (?, ?, ?, ?, NULL, datetime('now'))
      ON CONFLICT(google_sub) DO UPDATE SET
        email = excluded.email,
        name = excluded.name,
-       avatar_url = excluded.avatar_url,
+       avatar_url = NULL,
        last_login_at = datetime('now')
      RETURNING id`,
   )
-    .bind(newId('usr'), p.sub, p.email.toLowerCase(), p.name ?? null, p.picture ?? null)
+    .bind(newId('usr'), p.sub, p.email.toLowerCase(), p.name ?? null)
     .first<{ id: string }>();
   if (!row) throw new Error('upsertGoogleUser: no id returned');
   return row.id;

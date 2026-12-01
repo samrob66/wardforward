@@ -22,7 +22,6 @@ interface GoogleIdToken {
   email: string;
   email_verified?: boolean;
   name?: string;
-  picture?: string;
   aud?: string;
   iss?: string;
   nonce?: string;
@@ -116,7 +115,6 @@ authRoutes.get('/callback', async (c) => {
     sub: claims.sub,
     email: claims.email,
     name: claims.name ?? null,
-    picture: claims.picture ?? null,
   });
   await setSession(c, userId);
   return c.redirect(tx.returnTo, 302);
