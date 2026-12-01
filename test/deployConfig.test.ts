@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import wranglerToml from '../wrangler.toml?raw';
 import devVarsExample from '../.dev.vars.example?raw';
+import seedM44 from '../db/seed-m44.sql?raw';
 
 // The committed wrangler.toml is the production config (spec 2026-12-01 deploy prep). Local dev
 // overrides it from .dev.vars; tests override it from vitest.config.ts miniflare.bindings.
@@ -63,5 +64,13 @@ describe('production config', () => {
 
   it('.dev.vars.example pins the Turnstile test site key for local dev', () => {
     expect(devVarsExample).toMatch(/^TURNSTILE_SITE_KEY=1x00000000000000000000AA(\s|$)/m);
+  });
+});
+
+describe('M44 seed', () => {
+  it('carries the real unit number, not the placeholder', () => {
+    expect(seedM44).toMatch(/INSERT OR IGNORE INTO wards[^;]*'wrd_m44', 'Mapleton 44th Ward', '2331349', 'm44'/);
+    expect(seedM44).not.toContain('TBD-M44');
+    expect(seedM44).not.toContain('NOTE (O2)');
   });
 });

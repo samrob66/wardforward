@@ -5,15 +5,13 @@
 -- Short links are M44's real zippa.run links (as on its live hub, m44ward.github.io/m44links),
 -- pasted in as deliverables.short_url. The public space has no share_url: M44's master link
 -- zippa.run/m44Links points at the ward's own GitHub hub, not at this portal.
---
--- NOTE (O2): unit_number is a placeholder 'TBD-M44' until the owner supplies the real number.
 
 -- System user (owns seed rows; deliverables.created_by is NOT NULL). Real users arrive in Phase 1.
 INSERT OR IGNORE INTO users (id, google_sub, email, name)
 VALUES ('usr_system', 'system', 'system@wardforward.com', 'WardForward System');
 
 INSERT OR IGNORE INTO wards (id, name, unit_number, prefix, status, created_by_user_id)
-VALUES ('wrd_m44', 'Mapleton 44th Ward', 'TBD-M44', 'm44', 'active', 'usr_system');
+VALUES ('wrd_m44', 'Mapleton 44th Ward', '2331349', 'm44', 'active', 'usr_system');
 
 -- Default space set. Public portal is published; the rest await Phase 1+ membership.
 INSERT OR IGNORE INTO spaces (id, ward_id, kind, name, slug, portal_title, portal_published, position) VALUES
