@@ -422,6 +422,18 @@ function auditTheme(action: 'ward.theme.update' | 'ward.theme.reset', wardId: st
   console.log(JSON.stringify({ audit: action, wardId, userId }));
 }
 
+const THEME_RACE = 'Someone else changed the theme while you were saving. Please check it and save again.';
+
+// Clean-up after the row is saved: a failed delete is logged (the key names only the ward and a
+// hash), never turned into an error page for a change that was saved.
+async function deleteThemeObject(env: AppEnv['Bindings'], key: string): Promise<void> {
+  try {
+    await env.FILES.delete(key);
+  } catch (e) {
+    console.error(`[theme] could not delete ${key}: ${(e as Error).message}`);
+  }
+}
+
 appSite.get('/w/:wardId/theme', requireAuth(), async (c) => {
   const ctx = await themeCtx(c);
   if (ctx instanceof Response) return ctx;
@@ -446,6 +458,7 @@ appSite.post('/w/:wardId/theme', requireAuth(), async (c) => {
   const band = next(ch.band, ward.theme_band_hash, ward.theme_band_type);
   const icon = next(ch.icon, ward.theme_icon_hash, 'image/png');
   const added: string[] = []; // new objects (not one the row already points at)
+  let changed = 0;
   try {
     for (const [kind, p] of [['band', ch.band], ['icon', ch.icon]] as const) {
       if (p.kind !== 'new') continue;
@@ -454,27 +467,42 @@ appSite.post('/w/:wardId/theme', requireAuth(), async (c) => {
       await c.env.FILES.put(key, p.bytes, { httpMetadata: { contentType: p.type } });
       if (!had) added.push(key);
     }
-    await c.env.DB.prepare(
+    // Guarded: only if the pictures are still the ones read above. Another save in between would
+    // otherwise get its picture overwritten (or this one written back after it was deleted).
+    const res = await c.env.DB.prepare(
       `UPDATE wards SET theme_accent = ?, theme_fonts = ?, theme_band_hash = ?, theme_band_type = ?, theme_band_position = ?,
               theme_band_fade = ?, theme_icon_hash = ?, theme_updated_at = datetime('now'), theme_updated_by_user_id = ?,
               updated_at = datetime('now')
-        WHERE id = ?`,
+        WHERE id = ? AND theme_band_hash IS ? AND theme_icon_hash IS ?`,
     )
-      .bind(ch.accent, ch.fonts, band.hash, band.type, ch.position, ch.fade, icon.hash, user.id, ward.id)
+      .bind(ch.accent, ch.fonts, band.hash, band.type, ch.position, ch.fade, icon.hash, user.id, ward.id, ward.theme_band_hash, ward.theme_icon_hash)
       .run();
+    changed = res.meta.changes ?? 0;
   } catch (e) {
     // Don't leave a new picture behind that no row points at.
-    for (const k of added) await c.env.FILES.delete(k).catch(() => undefined);
+    for (const k of added) await deleteThemeObject(c.env, k);
     throw e;
   }
+  if (!changed) {
+    // Lost the race: remove what this save uploaded, unless the row now points at it after all.
+    const now = await c.env.DB.prepare(`SELECT theme_band_hash, theme_icon_hash FROM wards WHERE id = ?`)
+      .bind(ward.id)
+      .first<{ theme_band_hash: string | null; theme_icon_hash: string | null }>();
+    const live = new Set(
+      [now?.theme_band_hash && themeObjectKey(ward.id, 'band', now.theme_band_hash), now?.theme_icon_hash && themeObjectKey(ward.id, 'icon', now.theme_icon_hash)].filter(Boolean),
+    );
+    for (const k of added) if (!live.has(k)) await deleteThemeObject(c.env, k);
+    return c.redirect(`${back}?err=${encodeURIComponent(THEME_RACE)}`, 302);
+  }
+  // The change is saved: it is in the audit trail whatever happens to the clean-up below.
+  auditTheme('ward.theme.update', ward.id, user.id);
   // Only after the row points at the new pictures: delete the replaced / removed ones.
   if (ward.theme_band_hash && ward.theme_band_hash !== band.hash) {
-    await c.env.FILES.delete(themeObjectKey(ward.id, 'band', ward.theme_band_hash));
+    await deleteThemeObject(c.env, themeObjectKey(ward.id, 'band', ward.theme_band_hash));
   }
   if (ward.theme_icon_hash && ward.theme_icon_hash !== icon.hash) {
-    await c.env.FILES.delete(themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
+    await deleteThemeObject(c.env, themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
   }
-  auditTheme('ward.theme.update', ward.id, user.id);
   return c.redirect(`${back}?ok=1`, 302);
 });
 
@@ -482,17 +510,19 @@ appSite.post('/w/:wardId/theme/reset', requireAuth(), async (c) => {
   const ctx = await themeCtx(c);
   if (ctx instanceof Response) return ctx;
   const { ward, user } = ctx;
-  await c.env.DB.prepare(
+  // Guarded like Save: it clears (and then deletes) exactly the pictures read above.
+  const res = await c.env.DB.prepare(
     `UPDATE wards SET theme_accent = NULL, theme_fonts = NULL, theme_band_hash = NULL, theme_band_type = NULL,
             theme_band_position = NULL, theme_band_fade = NULL, theme_icon_hash = NULL, theme_updated_at = datetime('now'),
             theme_updated_by_user_id = ?, updated_at = datetime('now')
-      WHERE id = ?`,
+      WHERE id = ? AND theme_band_hash IS ? AND theme_icon_hash IS ?`,
   )
-    .bind(user.id, ward.id)
+    .bind(user.id, ward.id, ward.theme_band_hash, ward.theme_icon_hash)
     .run();
-  if (ward.theme_band_hash) await c.env.FILES.delete(themeObjectKey(ward.id, 'band', ward.theme_band_hash));
-  if (ward.theme_icon_hash) await c.env.FILES.delete(themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
+  if (!res.meta.changes) return c.redirect(`/w/${ward.id}/theme?err=${encodeURIComponent(THEME_RACE)}`, 302);
   auditTheme('ward.theme.reset', ward.id, user.id);
+  if (ward.theme_band_hash) await deleteThemeObject(c.env, themeObjectKey(ward.id, 'band', ward.theme_band_hash));
+  if (ward.theme_icon_hash) await deleteThemeObject(c.env, themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
   return c.redirect(`/w/${ward.id}/theme?ok=1`, 302);
 });
 

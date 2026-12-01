@@ -5,7 +5,7 @@
 import type { SessionUser } from '../types';
 import type { WardRow } from '../lib/wards';
 import { esc } from '../lib/html';
-import { BAND_POSITIONS, FADE_MAX, FONT_PAIRS, FONT_PAIR_IDS, clampFade, type WardTheme } from '../lib/theme';
+import { BAND_POSITIONS, FADE_MAX, FONT_PAIRS, FONT_PAIR_IDS, clampFade, wardAccent, type WardTheme } from '../lib/theme';
 import { layout } from './layout';
 
 const CSS = `<style>
@@ -113,6 +113,7 @@ export function renderThemePreviewError(o: { user: SessionUser; ward: WardRow; e
   return layout({
     title: 'Theme preview',
     userEmail: o.user.email,
+    accent: wardAccent(o.ward),
     body: `<h1>Theme preview</h1><div class="err">${esc(o.err)}</div>
       <p><a href="/w/${esc(o.ward.id)}/theme">Back to Theme</a></p>`,
   });

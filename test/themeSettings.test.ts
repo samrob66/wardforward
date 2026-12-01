@@ -2,7 +2,7 @@
 // 2026-12-01-wardforward-ward-themes, Task 8). Names and addresses are invented.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SELF } from 'cloudflare:test';
-import { asUser, env, makeLeader, makeWard, uniqueEmail } from './helpers';
+import { asUser, env, interceptDb, makeLeader, makeWard, uniqueEmail } from './helpers';
 import { file, jpegBytes, pngBytes, SVG_BYTES, HTML_BYTES, webpBytes } from './themeFixtures';
 import { BAND_MAX_BYTES, ACCENT_TOO_LIGHT } from '../src/lib/theme';
 
@@ -188,7 +188,112 @@ describe('Theme page: reset', () => {
   });
 });
 
+// Review round 1: a save or reset racing another change, and R2 failing after the row is saved.
+const RACE_MSG = 'Someone else changed the theme while you were saving. Please check it and save again.';
+
+// Runs `fn` with the DB binding wrapped so that `meanwhile` runs just before the first statement
+// containing `marker` (the route's guarded UPDATE): another save landing in between.
+async function withRace(marker: string, meanwhile: () => Promise<void>, fn: () => Promise<Response>): Promise<Response> {
+  const e = env as unknown as { DB: D1Database };
+  const original = e.DB;
+  e.DB = interceptDb(original, marker, { before: meanwhile });
+  try {
+    return await fn();
+  } finally {
+    e.DB = original;
+  }
+}
+
+// Every R2 delete throws (the row is already saved by then).
+async function withFailingDeletes<T>(fn: () => Promise<T>): Promise<T> {
+  const e = env as unknown as { FILES: R2Bucket };
+  const original = e.FILES;
+  e.FILES = new Proxy(original, {
+    get(t, p) {
+      if (p === 'delete') return async () => { throw new Error('r2 unavailable'); };
+      const v = Reflect.get(t, p, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  try {
+    return await fn();
+  } finally {
+    e.FILES = original;
+  }
+}
+
+describe('Theme page: saves that race, and R2 failing after the save', () => {
+  it('a save whose pictures changed under it writes nothing, removes what it uploaded and says so', async () => {
+    const w = await setup();
+    await send(`/w/${w.wardId}/theme`, w.superCookie, { band: file(jpegBytes(400), 'a.jpg', 'image/jpeg') });
+    const h1 = (await row(w.wardId)).theme_band_hash as string;
+    // Meanwhile another save replaces the band with h2 (and its object).
+    const h2 = 'abababababababab';
+    const res = await withRace('theme_accent = ?,', async () => {
+      await env.FILES.put(`themes/${w.wardId}/band-${h2}`, jpegBytes(500), { httpMetadata: { contentType: 'image/jpeg' } });
+      await env.DB.prepare(`UPDATE wards SET theme_band_hash = ? WHERE id = ?`).bind(h2, w.wardId).run();
+      await env.FILES.delete(`themes/${w.wardId}/band-${h1}`);
+    }, () => send(`/w/${w.wardId}/theme`, w.superCookie, { accent: '#1d5c3a', icon: file(pngBytes(8, 8), 'i.png', 'image/png') }));
+    expect(res.status).toBe(302);
+    expect(decodeURIComponent(res.headers.get('location')!.split('?err=')[1] ?? '')).toBe(RACE_MSG);
+    const r = await row(w.wardId);
+    expect(r.theme_band_hash).toBe(h2); // the other save stands; h1 was not written back
+    expect(r.theme_accent).toBeNull();
+    expect(r.theme_icon_hash).toBeNull();
+    // The icon this save uploaded is gone again; the other save's band is untouched.
+    expect(await r2Keys(w.wardId)).toEqual([`themes/${w.wardId}/band-${h2}`]);
+    const band = await SELF.fetch(`http://localhost/theme/${w.wardId}/band/${h2}`);
+    expect(band.status).toBe(200);
+    await band.arrayBuffer();
+  });
+
+  it('a reset racing a new picture leaves the new picture alone and says so', async () => {
+    const w = await setup();
+    await send(`/w/${w.wardId}/theme`, w.superCookie, { accent: '#1d5c3a', band: file(jpegBytes(400), 'a.jpg', 'image/jpeg') });
+    const h1 = (await row(w.wardId)).theme_band_hash as string;
+    const h2 = 'cdcdcdcdcdcdcdcd';
+    const res = await withRace('theme_accent = NULL', async () => {
+      await env.FILES.put(`themes/${w.wardId}/band-${h2}`, jpegBytes(500), { httpMetadata: { contentType: 'image/jpeg' } });
+      await env.DB.prepare(`UPDATE wards SET theme_band_hash = ? WHERE id = ?`).bind(h2, w.wardId).run();
+      await env.FILES.delete(`themes/${w.wardId}/band-${h1}`);
+    }, () => send(`/w/${w.wardId}/theme/reset`, w.superCookie));
+    expect(decodeURIComponent(res.headers.get('location')!.split('?err=')[1] ?? '')).toBe(RACE_MSG);
+    const r = await row(w.wardId);
+    expect(r.theme_band_hash).toBe(h2);
+    expect(r.theme_accent).toBe('#1d5c3a');
+    expect(await r2Keys(w.wardId)).toEqual([`themes/${w.wardId}/band-${h2}`]);
+  });
+
+  it('a failed R2 delete after the save still answers Saved and logs the audit line', async () => {
+    const w = await setup();
+    await send(`/w/${w.wardId}/theme`, w.superCookie, { band: file(jpegBytes(400), 'a.jpg', 'image/jpeg') });
+    const log = vi.spyOn(console, 'log');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const saved = await withFailingDeletes(() =>
+      send(`/w/${w.wardId}/theme`, w.superCookie, { band: file(webpBytes(400), 'b.webp', 'image/webp') }),
+    );
+    expect(saved.status).toBe(302);
+    expect(saved.headers.get('location')).toBe(`/w/${w.wardId}/theme?ok=1`);
+    expect((await row(w.wardId)).theme_band_type).toBe('image/webp');
+    const reset = await withFailingDeletes(() => send(`/w/${w.wardId}/theme/reset`, w.superCookie));
+    expect(reset.headers.get('location')).toBe(`/w/${w.wardId}/theme?ok=1`);
+    expect((await row(w.wardId)).theme_band_hash).toBeNull();
+    const audits = log.mock.calls.map((c) => String(c[0])).filter((s) => s.includes('"audit"')).map((s) => JSON.parse(s).audit);
+    expect(audits).toEqual(['ward.theme.update', 'ward.theme.reset']);
+    // Each failed delete is logged by key (no secrets in a key).
+    expect(err.mock.calls.map((c) => String(c[0])).filter((s) => s.includes('[theme] could not delete'))).toHaveLength(2);
+  });
+});
+
 describe('Theme page: preview', () => {
+  it('its error page keeps the ward’s accent on the top bar', async () => {
+    const w = await setup();
+    await send(`/w/${w.wardId}/theme`, w.superCookie, { accent: '#1d5c3a' });
+    const res = await send(`/w/${w.wardId}/theme/preview`, w.superCookie, { accent: '#1d5c3a', band: file(SVG_BYTES, 'x.png', 'image/png') });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('<style id="wf-accent">.nav{background:#1d5c3a;');
+  });
+
   it('renders the real portal with the unsaved choices (a new band as a data: URL) and writes nothing', async () => {
     const w = await setup();
     await send(`/w/${w.wardId}/theme`, w.superCookie, { icon: file(pngBytes(16, 16), 'i.png', 'image/png') });
