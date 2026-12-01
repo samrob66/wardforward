@@ -994,8 +994,20 @@ function gpMenuDiscordSet() {
     ui.alert('That is not a Discord webhook address. One starts with https://discord.com/api and comes from Copy Webhook URL in Discord (Edit Channel > Integrations > Webhooks). Nothing was saved.');
     return;
   }
-  var channel = promptText_(ui, 'The channel\'s name as people know it, e.g. #relief-society. Leaders see it beside Show on Serve. It may be blank.');
-  if (channel === null) return;
+  // The name is shown to every leader: a webhook address pasted here again (an easy double paste)
+  // is refused and asked for again, at most three times.
+  var ask = 'The channel\'s name as people know it, e.g. #relief-society. Leaders see it beside Show on Serve. It may be blank.';
+  var channel = null;
+  for (var tries = 0; tries < 3; tries++) {
+    channel = promptText_(ui, tries ? 'That looks like the webhook address, not the channel\'s name. ' + ask : ask);
+    if (channel === null) return;
+    if (discordNameOk_(channel)) break;
+    channel = null;
+  }
+  if (channel === null) {
+    ui.alert('That still looks like the webhook address, not the channel\'s name. Nothing was saved. Run Discord: set a category\'s channel… again.');
+    return;
+  }
   setDiscordHook_(id, hook, channel);
   log_('discord channel set', 'cat=' + id);
   var lines = ['Saved the Discord channel for ' + name + (discordChannelName_(id) ? ' (' + discordChannelName_(id) + ')' : '') + '.'];
@@ -1014,6 +1026,14 @@ function gpMenuDiscordSet() {
   if (isTicked(cat.Archived)) lines.push('Note: ' + name + ' is Archived, so nothing new is posted from it.');
   if (!isTicked(cat.Discord)) lines.push("Note: its Discord box is not ticked (Categories tab), so nothing new is posted until you tick it.");
   if (!s.discord) lines.push('Note: Settings discord is off, so nothing new is posted until you set it to on.');
+  // Review 1, D1 (Sam): while a channel is saved and the category is not ready, opportunities open
+  // to members are marked not posted for good.
+  if (!isTicked(cat.Discord) || !s.discord) {
+    lines.push(
+      'Tick its Discord box and set Settings discord to on right away: while this channel is saved and either is off, every ' + name +
+        ' opportunity that is open on the Service Opportunities page is marked not posted within 10 minutes and is never posted, even after you turn them on.'
+    );
+  }
   ui.alert(lines.join('\n\n'));
 }
 

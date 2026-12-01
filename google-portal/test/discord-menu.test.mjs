@@ -6,6 +6,8 @@ import { loadPortal, setSetting } from './harness.mjs';
 const HOOK = 'https://discord.com/api/webhooks/123456789012345678/TESTtokenNotReal_abcDEF-123';
 const TOKEN = 'TESTtokenNotReal_abcDEF-123';
 const TEST_TEXT = 'WardForward Service Portal is connected to this channel for Meals.';
+const REMINDER =
+  'Tick its Discord box and set Settings discord to on right away: while this channel is saved and either is off, every Meals opportunity that is open on the Service Opportunities page is marked not posted within 10 minutes and is never posted, even after you turn them on.';
 
 function setup({ discord = 'on', box = true } = {}) {
   const gp = loadPortal({ seed: true });
@@ -106,6 +108,32 @@ describe('Discord: set a category\'s channel…', () => {
     expect(a).toMatch(/Archived/);
     expect(a).toMatch(/Discord box is not ticked/);
     expect(a).toMatch(/Settings discord is off/);
+    expect(a).toContain(REMINDER);
+  });
+
+  it('D1: the reminder shows when the box or the switch is off, and not when both are on', () => {
+    for (const [opt, want] of [[{ box: false }, true], [{ discord: 'off' }, true], [{}, false]]) {
+      const gp = setup(opt);
+      setMenu(gp, 'meals', HOOK, '#rs-test');
+      expect(lastAlert(gp).includes(REMINDER)).toBe(want);
+    }
+  });
+
+  it('a channel name that is the webhook address again: refused and asked again', () => {
+    const gp = setup();
+    setMenu(gp, 'meals', HOOK, HOOK, '#rs-test');
+    expect(gp.fakes.prompts).toHaveLength(4);
+    expect(gp.fakes.prompts[3]).toMatch(/^Discord: set a category's channel \| That looks like the webhook address, not the channel's name\./);
+    expect(gp.fakes.props.get('DISCORD_NAME_meals')).toBe('#rs-test');
+    expect(lastAlert(gp)).not.toContain('TESTtoken');
+  });
+
+  it('three times the address as the name: nothing saved', () => {
+    const gp = setup();
+    setMenu(gp, 'meals', HOOK, HOOK, 'https://example.test/x', 'webhooks/1/abc');
+    expect([...gp.fakes.props.keys()].some((k) => k.startsWith('DISCORD_'))).toBe(false);
+    expect(discordFetches(gp)).toHaveLength(0);
+    expect(lastAlert(gp)).toMatch(/Nothing was saved/);
   });
 
   it('Discord answers an error: saved, and says the code', () => {

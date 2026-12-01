@@ -223,17 +223,23 @@ function withPostExtras_(o, p, canEdit, catsById) {
 }
 
 /**
- * 2.11 (§4c): for the line by Show on Serve, {will, posted, channel} or null (neither). will: its
- * category would post it (discordReady_) and it has no Discord message yet; posted: a message id is
- * kept. channel: the channel's name as people know it (never the address).
+ * 2.11 (§4c): for the line by Show on Serve, {will, posted, channel} or null. will: its category
+ * would post it (discordReady_) and its Discord message cell is empty; posted: its message is live
+ * (still updated as spots fill). Present whenever the cell is not empty (review 1, D5): then
+ * will is false, so the page never says it will post (skipped, gone, withdrawn, a claim…).
+ * channel: the channel's name as people know it (never the address). null: empty cell and a
+ * category that won't post.
  */
 function discordInfo_(p, category) {
   var st = discordState_(p);
   var raw = String(p['Discord message'] == null ? '' : p['Discord message']).trim();
-  var posted = !!(st && st.id);
-  var will = !raw && discordReady_(settings_(), category);
-  if (!will && !posted) return null;
-  return { will: will, posted: posted, channel: discordChannelName_(posted ? st.cat : category.Id) };
+  if (raw) {
+    var posted = !!(st && st.state === 'live' && st.id);
+    var catId = st && st.cat ? st.cat : category ? category.Id : '';
+    return { will: false, posted: posted, channel: catId ? discordChannelName_(catId) : '' };
+  }
+  if (!discordReady_(settings_(), category)) return null;
+  return { will: true, posted: false, channel: discordChannelName_(category.Id) };
 }
 
 function postForEdit_(p, slots, counts, catsById) {

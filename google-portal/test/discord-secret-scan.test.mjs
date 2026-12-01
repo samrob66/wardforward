@@ -28,11 +28,23 @@ describe('the webhook address never leaves Script Properties', () => {
     };
 
     // The menus: a bad address (echoes nothing), the real one, the list.
-    gp.fakes.state.promptAnswers = [HOOK, 'meals', 'nope ' + HOOK.replace('https', 'http'), 'meals', HOOK + '?thread=1', '#rs-test'];
+    gp.fakes.state.promptAnswers = [
+      HOOK,
+      'meals', 'nope ' + HOOK.replace('https', 'http'),
+      'meals', HOOK, HOOK, HOOK, HOOK,
+      'meals', HOOK + '?thread=1', HOOK, '#rs-test',
+    ];
     gp.gpMenuDiscordSet(); // the address typed where the category goes: "no category" (scrubbed)
     gp.gpMenuDiscordSet(); // a refused address
-    gp.gpMenuDiscordSet(); // saved, test message sent
+    gp.gpMenuDiscordSet(); // the address pasted as the channel name three times: nothing saved
+    expect(gp.fakes.props.has('DISCORD_HOOK_meals')).toBe(false);
+    gp.gpMenuDiscordSet(); // pasted twice (as the name too): asked again, saved with the real name
     expect(gp.fakes.props.get('DISCORD_HOOK_meals')).toBe(HOOK);
+    expect(gp.fakes.props.get('DISCORD_NAME_meals')).toBe('#rs-test');
+    // Even when set directly, a name that is the address is never kept.
+    gp.setDiscordHook_('activity', HOOK, HOOK);
+    expect(gp.fakes.props.has('DISCORD_NAME_activity')).toBe(false);
+    gp.clearDiscordHook_('activity');
     gp.gpMenuDiscordList();
 
     // Posts to share and to auto-post.

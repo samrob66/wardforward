@@ -52,6 +52,26 @@ describe('listPosts carries where a post goes on Discord, never the address', ()
     expect(res.posts.find((p) => p.postId === 'p1').discord).toBeUndefined();
     expect(res.posts.find((p) => p.postId === 'p2').discord.posted).toBe(true);
   });
+
+  it('D5: posted only while live; any other state (posting, skipped, gone, ended, cancelled, withdrawn) is neither, but marked as set', () => {
+    for (const state of ['posting', 'skipped', 'gone', 'ended', 'cancelled', 'withdrawn']) {
+      const gp = portal();
+      const pt = gp.serviceTab_('Posts');
+      pt.update(pt.find('Post id', 'p2'), { 'Discord message': JSON.stringify({ cat: 'meals', id: state === 'skipped' ? '' : 'm1', fp: 'x', state }) });
+      gp.gpBegin_();
+      const res = JSON.parse(JSON.stringify(gp.dispatch_('listPosts', { k: linkFor(gp, 'sister.example@example.test') })));
+      expect(res.posts.find((p) => p.postId === 'p2').discord, state).toEqual({ will: false, posted: false, channel: '#rs-test' });
+    }
+  });
+
+  it('D6: an Archived category will not post', () => {
+    const gp = portal();
+    const ct = gp.serviceTab_('Categories');
+    ct.update(ct.find('Id', 'meals'), { Archived: true });
+    gp.gpBegin_();
+    const res = JSON.parse(JSON.stringify(gp.dispatch_('listPosts', { k: linkFor(gp, 'sister.example@example.test') })));
+    expect(res.posts.find((p) => p.postId === 'p1').discord).toBeUndefined();
+  });
 });
 
 /** The leader page with a fake clipboard. copy: 'ok' | 'refuse'. */
@@ -203,5 +223,21 @@ describe('the Discord line by Show on Serve (§4c)', () => {
     await openCard(page);
     await page.menu('Edit');
     expect(page.text()).toContain(POSTED);
+  });
+
+  it('D5: a post whose cell is set but not live (skipped, gone, withdrawn…) shows neither line, even in a ready category', async () => {
+    const cats = [{ id: 'meals', name: 'Meals', icon: '', audiences: [], discord: { channel: '#rs-test' } }];
+    const one = postOf({ showOnServe: true, discord: { will: false, posted: false, channel: '#rs-test' } });
+    const page = await openLeader(
+      {
+        boot: BOOT({ posts: [one], categories: cats, access: { ...WHOAMI.access, catOrgs: { meals: ['Relief Society'] } } }),
+        getPost: { ok: true, post: { ...one, publicNote: '', privateDetails: '', cutoffHours: 24 } },
+      },
+      { hash: '#k=' + OLD, store: storage() }
+    );
+    await openCard(page);
+    expect(page.text()).not.toMatch(/Turning this on also posts|Posted to Discord/);
+    await page.menu('Edit');
+    expect(page.text()).not.toMatch(/Turning this on also posts|Posted to Discord/);
   });
 });

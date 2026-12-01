@@ -2405,16 +2405,17 @@ GP.footer();
   }
 
   /**
-   * 2.11 (section 4c): the form's Discord line. A post already on Discord says so; otherwise, with
-   * Show on Serve ticked, a category that posts to Discord says it will once published (its channel
-   * from whoami's categories; a post being edited in a category this leader can't create in uses
-   * the portal's answer for the post).
+   * 2.11 (section 4c): the form's Discord line. A post whose message is live says so. A post the
+   * portal already decided about (its answer has discord with will false: skipped, gone,
+   * withdrawn…) says nothing. Otherwise, with Show on Serve ticked, a category that posts to
+   * Discord says it will once published (its channel from whoami's categories; a post being edited
+   * in a category this leader can't create in uses the portal's answer for the post).
    */
   function drawFormDiscord(f, host) {
     var d = f.postId ? f.discord : null;
     var text = '';
-    if (d && d.posted) {
-      text = discordNoteText(d, false);
+    if (d && !d.will) {
+      text = d.posted ? discordNoteText(d, false) : '';
     } else if (f.showOnServe) {
       var c = categoryById(f.category);
       if (c && c.discord) text = discordNoteText({ will: true, channel: c.discord.channel }, true);
