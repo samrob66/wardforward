@@ -4,7 +4,7 @@ import type { AppEnv, PortalData } from './types';
 import { normalizeSlug } from './lib/slug';
 import { getWardByPrefix, getPublicSpace, getPortalCards } from './lib/db';
 import { normalizeHttpUrl } from './lib/urls';
-import { themeFor } from './lib/theme';
+import { isBandType, isThemeHash, themeFor, themeObjectKey } from './lib/theme';
 import { renderPortal } from './views/portal';
 import { renderPortalPrint, isPrintSize, type PrintSize } from './views/portalprint';
 import { notFoundPage } from './views/notfound';
@@ -146,6 +146,33 @@ appSite.get('/assets/fonts/:file', async (c) => {
       'Content-Type': 'font/woff2',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
+// A ward's theme pictures (spec builder-check 3). Public, but only for an active ward and only at
+// the version (hash) the ward row holds now, so a replaced or removed picture's URL 404s.
+// Content-Type comes from the stored, checked type (icons are always PNG), never from the R2
+// object; never SVG. One D1 read, before the session middleware.
+appSite.get('/theme/:wardId/:kind/:version', async (c) => {
+  const { wardId, kind, version } = c.req.param();
+  const gone = () => c.html(notFoundPage('picture'), 404);
+  if ((kind !== 'band' && kind !== 'icon') || !isThemeHash(version)) return gone();
+  const w = await c.env.DB.prepare(`SELECT status, theme_band_hash, theme_band_type, theme_icon_hash FROM wards WHERE id = ?`)
+    .bind(wardId)
+    .first<{ status: string; theme_band_hash: string | null; theme_band_type: string | null; theme_icon_hash: string | null }>();
+  if (!w || w.status !== 'active') return gone();
+  const type = kind === 'band' ? (isBandType(w.theme_band_type) ? w.theme_band_type : null) : 'image/png';
+  const stored = kind === 'band' ? w.theme_band_hash : w.theme_icon_hash;
+  if (!type || stored !== version) return gone();
+  const obj = await c.env.FILES.get(themeObjectKey(wardId, kind, version));
+  if (!obj) return gone();
+  return new Response(obj.body, {
+    headers: {
+      'Content-Type': type,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Robots-Tag': 'noindex',
     },
   });
 });

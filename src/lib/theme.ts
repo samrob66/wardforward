@@ -67,6 +67,11 @@ export function clampFade(v: unknown): number {
   return Math.min(FADE_MAX, Math.max(0, Math.round(n)));
 }
 
+// The R2 key of a ward's theme picture: always under the ward's own prefix.
+export function themeObjectKey(wardId: string, kind: 'band' | 'icon', hash: string): string {
+  return `themes/${wardId}/${kind}-${hash}`;
+}
+
 export function themeFileUrl(wardId: string, kind: 'band' | 'icon', hash: string): string {
   return `/theme/${encodeURIComponent(wardId)}/${kind}/${hash}`;
 }
