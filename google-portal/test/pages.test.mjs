@@ -129,6 +129,14 @@ describe('page files', () => {
     expect(css).toMatch(/\.gp-pic img\s*\{[^}]*object-fit:\s*cover/);
   });
 
+  it('the Serve thumbnail square is cut 20% across, where the drawing is; the strip is unchanged (2.10.2)', () => {
+    const css = read('gp.css');
+    expect(css).toMatch(/\.gp-pic-thumb\s+img\s*\{[^}]*object-position:\s*20%\s+center\s*;?[^}]*\}/);
+    expect(css).toMatch(/\.gp-pic-top\s*\{[^}]*aspect-ratio:\s*4 \/ 1;/);
+    expect(css).not.toMatch(/\.gp-pic-top\s+img\s*\{[^}]*object-position/);
+    expect(css).toMatch(/\.gp-pic img\s*\{[^}]*object-fit:\s*cover/);
+  });
+
   it('the hub section snippet links serve.html with a QR button, no PNGs, and no Service Requests card (2.7)', () => {
     const html = read('hub-sections.html');
     for (const s of ['Service Opportunities', 'serve.html', '{{SERVE_SHORT_LINK}}', '{{WARD_NAME}}']) {
