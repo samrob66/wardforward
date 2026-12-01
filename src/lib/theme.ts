@@ -74,7 +74,8 @@ export function themeFileUrl(wardId: string, kind: 'band' | 'icon', hash: string
 // A ward row's theme, or null when nothing (valid) is set. A bad stored value is ignored, never
 // thrown: the page falls back to WardForward's look for that part.
 export function themeFor(w: { id: string } & Partial<ThemeCols>): WardTheme | null {
-  const accent = typeof w.theme_accent === 'string' && HEX6.test(w.theme_accent) ? w.theme_accent : null;
+  const accent =
+    typeof w.theme_accent === 'string' && HEX6.test(w.theme_accent) && accentError(w.theme_accent) === null ? w.theme_accent : null;
   const fonts = isFontPairId(w.theme_fonts) ? w.theme_fonts : null;
   const band =
     isThemeHash(w.theme_band_hash) && isBandType(w.theme_band_type)
@@ -109,4 +110,157 @@ export function omitTheme<T extends Partial<ThemeCols>>(row: T): Omit<T, keyof T
   const out: Record<string, unknown> = { ...row };
   for (const c of COL_NAMES) delete out[c];
   return out as Omit<T, keyof ThemeCols>;
+}
+
+// ---------------------------------------------------------------- colour
+
+// '#rgb', 'rgb', '#rrggbb' or 'rrggbb' (any case, trimmed) -> '#rrggbb' lowercase; else null.
+// The only way a typed colour reaches the database (and so CSS).
+export function parseHexColor(input: string): string | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(input ?? '').trim());
+  if (!m) return null;
+  const h = m[1]!.toLowerCase();
+  return '#' + (h.length === 3 ? h.split('').map((c) => c + c).join('') : h);
+}
+
+function luminance(hex: string): number {
+  const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = ch.map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+// WCAG 2.x contrast ratio of two '#rrggbb' colours (1 to 21).
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export const ACCENT_MIN_CONTRAST = 4.5;
+export const ACCENT_TOO_LIGHT = 'That colour is too light to read on white. Pick a darker one (it needs 4.5:1 contrast).';
+
+// The accent is used for links and headings on white cards, so it must read on white.
+export function accentError(hex: string): string | null {
+  return contrastRatio(hex, '#ffffff') >= ACCENT_MIN_CONTRAST ? null : ACCENT_TOO_LIGHT;
+}
+
+// Text on an accent background (buttons, the top bar): white or near-black, whichever reads better.
+export function readableOn(hex: string): '#ffffff' | '#1a1a1a' {
+  return contrastRatio('#ffffff', hex) >= contrastRatio('#1a1a1a', hex) ? '#ffffff' : '#1a1a1a';
+}
+
+// ---------------------------------------------------------------- fonts
+
+// Self-hosted woff2 files in public/assets/fonts/ (all SIL OFL 1.1, latin subset, from the
+// @fontsource packages; public/assets/fonts/LICENSES.md). No page loads a font from any other site.
+export interface FontPair {
+  label: string;
+  heading: { family: string; file: string; weight: number };
+  body: { family: string; files: { file: string; weight: number }[] };
+  fallback: string;
+}
+
+const SERIF = 'Georgia, serif';
+const SANS = 'system-ui, sans-serif';
+
+export const FONT_PAIRS: Record<FontPairId, FontPair> = {
+  classic: {
+    label: 'Classic (Gelasio, close to Georgia)',
+    heading: { family: 'Gelasio', file: 'gelasio-700.woff2', weight: 700 },
+    body: { family: 'Gelasio', files: [{ file: 'gelasio-400.woff2', weight: 400 }, { file: 'gelasio-700.woff2', weight: 700 }] },
+    fallback: SERIF,
+  },
+  elegant: {
+    label: 'Elegant (Playfair Display headings, Source Serif text)',
+    heading: { family: 'Playfair Display', file: 'playfair-display-700.woff2', weight: 700 },
+    body: {
+      family: 'Source Serif 4',
+      files: [{ file: 'source-serif-4-400.woff2', weight: 400 }, { file: 'source-serif-4-700.woff2', weight: 700 }],
+    },
+    fallback: SERIF,
+  },
+  garamond: {
+    label: 'Garamond (Cormorant Garamond headings, EB Garamond text)',
+    heading: { family: 'Cormorant Garamond', file: 'cormorant-garamond-700.woff2', weight: 700 },
+    body: {
+      family: 'EB Garamond',
+      files: [{ file: 'eb-garamond-400.woff2', weight: 400 }, { file: 'eb-garamond-700.woff2', weight: 700 }],
+    },
+    fallback: SERIF,
+  },
+  modern: {
+    label: 'Modern (Montserrat headings, Inter text)',
+    heading: { family: 'Montserrat', file: 'montserrat-700.woff2', weight: 700 },
+    body: { family: 'Inter', files: [{ file: 'inter-400.woff2', weight: 400 }, { file: 'inter-700.woff2', weight: 700 }] },
+    fallback: SANS,
+  },
+  friendly: {
+    label: 'Friendly (Nunito headings, Nunito Sans text)',
+    heading: { family: 'Nunito', file: 'nunito-800.woff2', weight: 800 },
+    body: {
+      family: 'Nunito Sans',
+      files: [{ file: 'nunito-sans-400.woff2', weight: 400 }, { file: 'nunito-sans-700.woff2', weight: 700 }],
+    },
+    fallback: SANS,
+  },
+};
+
+// Every font file name the pairs use (each must exist in public/assets/fonts/).
+export function fontFiles(): string[] {
+  const out = new Set<string>();
+  for (const p of Object.values(FONT_PAIRS)) {
+    out.add(p.heading.file);
+    for (const f of p.body.files) out.add(f.file);
+  }
+  return [...out].sort();
+}
+
+// ---------------------------------------------------------------- uploads
+
+export const BAND_MAX_BYTES = 2 * 1024 * 1024;
+export const ICON_MAX_BYTES = 512 * 1024;
+
+// The type, decided by the file's own first bytes (never its name or declared type). SVG, GIF,
+// HTML and everything else: null.
+export function sniffImage(bytes: Uint8Array): 'image/png' | 'image/jpeg' | 'image/webp' | null {
+  const at = (i: number, sig: number[]) => sig.every((b, k) => bytes[i + k] === b);
+  if (bytes.length >= 8 && at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (bytes.length >= 3 && at(0, [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  // RIFF <size> WEBP
+  if (bytes.length >= 12 && at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return 'image/webp';
+  return null;
+}
+
+// A PNG's size from its IHDR chunk (always the first chunk); null when it isn't one.
+export function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
+  if (sniffImage(bytes) !== 'image/png' || bytes.length < 24) return null;
+  if (!(bytes[12] === 0x49 && bytes[13] === 0x48 && bytes[14] === 0x44 && bytes[15] === 0x52)) return null;
+  const u32 = (i: number) => ((bytes[i]! << 24) | (bytes[i + 1]! << 16) | (bytes[i + 2]! << 8) | bytes[i + 3]!) >>> 0;
+  return { width: u32(16), height: u32(20) };
+}
+
+export type UploadCheck = { ok: true; type: string; bytes: Uint8Array; hash: string } | { ok: false; error: string };
+
+async function shortHash(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...d.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// A band picture (JPEG/PNG/WebP, 2 MB) or an icon (square PNG, 512 KB). The type comes from the
+// magic bytes and must agree with the declared one; `hash` (16 hex of SHA-256) is the R2 key
+// part and the URL version.
+export async function checkUpload(kind: 'band' | 'icon', file: File): Promise<UploadCheck> {
+  if (kind === 'band') {
+    if (file.size > BAND_MAX_BYTES) return { ok: false, error: 'The band picture must be 2 MB or smaller.' };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImage(bytes);
+    if (!type || file.type !== type) return { ok: false, error: 'The band picture must be a JPEG, PNG or WebP file.' };
+    return { ok: true, type, bytes, hash: await shortHash(bytes) };
+  }
+  if (file.size > ICON_MAX_BYTES) return { ok: false, error: 'The icon must be 512 KB or smaller.' };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (sniffImage(bytes) !== 'image/png' || file.type !== 'image/png') return { ok: false, error: 'The icon must be a PNG file.' };
+  const size = pngSize(bytes);
+  if (!size || size.width !== size.height || size.width === 0) return { ok: false, error: 'The icon must be square.' };
+  return { ok: true, type: 'image/png', bytes, hash: await shortHash(bytes) };
 }
