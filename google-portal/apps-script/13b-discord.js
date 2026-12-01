@@ -105,9 +105,10 @@ function discordErr_(catId, code) {
  * comes back), 'patch' (edit message messageId: <hook>/messages/<id>) or 'get' (the webhook itself,
  * for Check health). payload: the message (post, patch); allowed_mentions is always {parse: []},
  * so a message never pings anyone. Returns {code, id, retryAfterMs}: only those two fields of
- * Discord's answer are read, never its text. A code of 400 or more is kept in DISCORD_ERR_<cat>; a
- * 2xx clears it. A fetch that throws (no network, no permission, Google's quota) is thrown again
- * as "Discord call failed (category <cat>): <message without the address>" and recorded as 0;
+ * Discord's answer are read, never its text. For post and patch, a code of 400 or more is kept in
+ * DISCORD_ERR_<cat> and a 2xx clears it (get, Check health's look, leaves it as it is). A fetch
+ * that throws (no network, no permission, Google's quota) is thrown again as "Discord call failed
+ * (category <cat>): <message without the address>" (post and patch record it as 0);
  * err.gpDiscordAuth is set when it is a missing permission.
  */
 function discordCall_(catId, method, messageId, payload) {
@@ -130,7 +131,7 @@ function discordCall_(catId, method, messageId, payload) {
   } catch (e) {
     var raw = String(e && e.message ? e.message : e);
     try {
-      discordErr_(catId, 0);
+      if (method !== 'get') discordErr_(catId, 0);
     } catch (e2) {
       // the error itself matters more
     }
@@ -151,9 +152,10 @@ function discordCall_(catId, method, messageId, payload) {
     var ra = j && typeof j === 'object' ? Number(j.retry_after) : NaN;
     retryAfterMs = isFinite(ra) && ra > 0 ? Math.ceil(ra * 1000) : 0;
   }
+  if (method === 'get') return { code: code, id: '', retryAfterMs: retryAfterMs };
   if (code >= 400 || code < 200) discordErr_(catId, code);
   else if (prop_(DISCORD_ERR_PREFIX + catId) !== null) deleteProp_(DISCORD_ERR_PREFIX + catId);
-  return { code: code, id: method === 'get' ? '' : id, retryAfterMs: retryAfterMs };
+  return { code: code, id: id, retryAfterMs: retryAfterMs };
 }
 
 // ---------- the message and the 10-minute job's discord part ----------

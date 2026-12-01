@@ -8393,6 +8393,8 @@ function onOpen() {
     .addItem('Make hub files', 'gpMenuMakeHubFiles')
     .addItem('Send leader links now', 'gpMenuSendLeaderLinks')
     .addItem('Check health', 'gpMenuCheckHealth')
+    .addItem("Discord: set a category's channel…", 'gpMenuDiscordSet')
+    .addItem('Discord: list channels', 'gpMenuDiscordList')
     .addItem('Show sign-in secret', 'gpMenuShowSigninSecret')
     .addToUi();
 }
@@ -9199,6 +9201,10 @@ function healthLines_(opts) {
   signinHealthLines_(s).forEach(function (l) {
     add(l[0], l[1]);
   });
+  // Discord (2.11): the switch and each ticked category's channel (never its address).
+  discordHealthLines_(s).forEach(function (l) {
+    add(l[0], l[1]);
+  });
 
   var quota = mailQuota_();
   add(quota > s.email_reserve, 'Email left today: ' + quota + ' (reserve ' + s.email_reserve + ').');
@@ -9298,6 +9304,159 @@ function ensureUpgraded_() {
     log_('upgraded', GP_VERSION);
   });
   cacheBumpAll_(); // 2.10: the upgrade may have added Settings rows or Categories
+}
+
+// ---------- Discord (2.11, decision 38) ----------
+
+var DISCORD_SET_TITLE = "Discord: set a category's channel";
+var DISCORD_HOOK_FORM = 'https://discord.com/api/webhooks/<numbers>/<letters and numbers>';
+
+/** The Categories row whose Id or Name (any case) is what was typed, or null. */
+function categoryByIdOrName_(typed) {
+  var t = String(typed == null ? '' : typed).trim().toLowerCase();
+  if (!t) return null;
+  var all = categories_();
+  for (var i = 0; i < all.length; i++) if (String(all[i].Id).trim().toLowerCase() === t) return all[i];
+  for (var j = 0; j < all.length; j++) if (String(all[j].Name).trim().toLowerCase() === t) return all[j];
+  return null;
+}
+
+/** One prompt; the typed text, or null when Cancel (or the close box) was pressed. */
+function promptText_(ui, text) {
+  var r = ui.prompt(DISCORD_SET_TITLE, text, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return null;
+  return String(r.getResponseText() == null ? '' : r.getResponseText());
+}
+
+/**
+ * Service Portal > Discord: set a category's channel… Asks for the category (Id or Name), the
+ * channel's webhook address (empty removes it) and the channel's name as people know it. Saves
+ * them in Script Properties only, sends the test message and says whether it worked. The address
+ * is never shown, logged or written anywhere else.
+ */
+function gpMenuDiscordSet() {
+  var ui = menuStart_();
+  if (!ui) return;
+  var typed = promptText_(ui, 'Which category? Type its Id or Name from the Categories tab (e.g. meals).');
+  if (typed === null) return;
+  var cat = categoryByIdOrName_(typed);
+  if (!cat || !String(cat.Id || '').trim()) {
+    // Scrubbed: an address pasted into the wrong box is never shown back.
+    ui.alert('No category has the Id or Name "' + clip(scrubDiscord_(typed.trim()), 60) + '". Nothing was changed.');
+    return;
+  }
+  var id = String(cat.Id).trim();
+  var name = String(cat.Name || id);
+  var raw = promptText_(
+    ui,
+    'Paste the webhook address of the Discord channel for ' + name + ' (in Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL). ' +
+      "It is a password: anyone holding it can post in that channel, so never put it in the sheet or an email. Leave it empty to remove this category's channel."
+  );
+  if (raw === null) return;
+  if (!raw.trim()) {
+    var had = !!discordHook_(id);
+    clearDiscordHook_(id);
+    log_('discord channel removed', 'cat=' + id);
+    ui.alert(
+      had
+        ? 'Removed: ' + name + ' no longer posts to Discord, and its messages already posted are no longer updated.'
+        : name + ' had no Discord channel. Nothing to remove.'
+    );
+    return;
+  }
+  var hook = normDiscordHook_(raw);
+  if (!hook) {
+    ui.alert('That is not a Discord webhook address. It looks like ' + DISCORD_HOOK_FORM + ' (Copy Webhook URL in Discord). Nothing was saved.');
+    return;
+  }
+  var channel = promptText_(ui, 'The channel\'s name as people know it, e.g. #relief-society. Leaders see it beside Show on Serve. It may be blank.');
+  if (channel === null) return;
+  setDiscordHook_(id, hook, channel);
+  log_('discord channel set', 'cat=' + id);
+  var lines = ['Saved the Discord channel for ' + name + (discordChannelName_(id) ? ' (' + discordChannelName_(id) + ')' : '') + '.'];
+  try {
+    var r = discordCall_(id, 'post', '', { content: 'WardForward Service Portal is connected to this channel for ' + discordEscape_(name) + '.' });
+    lines.push(r.code >= 200 && r.code < 300 ? 'Connected: the test message is in the channel.' : 'Saved, but Discord answered ' + r.code + '. Check the address and try again.');
+  } catch (e) {
+    lines.push(
+      e && e.gpDiscordAuth
+        ? 'Saved, but Discord calls are not authorized yet: run Service Portal > Discord: list channels once and accept, then set the channel again.'
+        : 'Saved, but Discord could not be reached (' + clip(scrubDiscord_(e && e.message ? e.message : e), 150) + '). Check the address and try again.'
+    );
+  }
+  var s = settings_();
+  if (cat.Kind !== CATEGORY_KIND.opportunity) lines.push('Note: ' + name + ' is not an Opportunity row, so nothing is posted from it.');
+  if (isTicked(cat.Archived)) lines.push('Note: ' + name + ' is Archived, so nothing new is posted from it.');
+  if (!isTicked(cat.Discord)) lines.push("Note: its Discord box is not ticked (Categories tab), so nothing new is posted until you tick it.");
+  if (!s.discord) lines.push('Note: Settings discord is off, so nothing new is posted until you set it to on.');
+  ui.alert(lines.join('\n\n'));
+}
+
+/** "<Name> (<Id>): channel set (#name) | not set; Discord box ticked | not ticked". Never an address. */
+function discordListLine_(c) {
+  var id = String(c.Id).trim();
+  var set = !!discordHook_(id);
+  var ch = discordChannelName_(id);
+  return (
+    String(c.Name || id) + ' (' + id + '): ' + (set ? 'channel set' + (ch ? ' (' + ch + ')' : '') : 'not set') + '; Discord box ' + (isTicked(c.Discord) ? 'ticked' : 'not ticked') +
+    (isTicked(c.Archived) ? '; Archived' : '')
+  );
+}
+
+/**
+ * Service Portal > Discord: list channels. The switch, then one line per opportunity category
+ * (and any other row with a channel saved). No address and no Discord call. Running it once after
+ * pasting 2.11 lets Google ask for any new permission.
+ */
+function gpMenuDiscordList() {
+  var ui = menuStart_();
+  if (!ui) return;
+  var lines = ['Settings discord: ' + (settings_().discord ? 'on' : 'off')];
+  categories_().forEach(function (c) {
+    var id = String(c.Id == null ? '' : c.Id).trim();
+    if (!id) return;
+    if (c.Kind !== CATEGORY_KIND.opportunity && !discordHook_(id)) return;
+    lines.push(discordListLine_(c));
+  });
+  ui.alert(lines.join('\n'));
+  return lines;
+}
+
+/**
+ * Check health's Discord lines: [ok, text] each. The switch; for every category with the box
+ * ticked: its channel (looked at with one GET: a 404 or 401 means Discord no longer knows it), or
+ * that none is set, and its last error (code and time). Never an address.
+ */
+function discordHealthLines_(s) {
+  var out = [[true, 'Discord switch: ' + (s.discord ? 'on' : 'off')]];
+  var authSaid = false;
+  categories_().forEach(function (c) {
+    var id = String(c.Id == null ? '' : c.Id).trim();
+    if (!id || !isTicked(c.Discord)) return;
+    var name = String(c.Name || id);
+    if (!discordHook_(id)) {
+      out.push([false, name + ": no Discord channel set (Service Portal > Discord: set a category's channel…)"]);
+      return;
+    }
+    var ch = discordChannelName_(id);
+    try {
+      var r = discordCall_(id, 'get', '', null);
+      if (r.code === 404 || r.code === 401) out.push([false, name + ': Discord channel no longer works; set it again']);
+      else if (r.code >= 200 && r.code < 300) out.push([true, name + ': Discord channel set' + (ch ? ' (' + ch + ')' : '')]);
+      else out.push([false, name + ': Discord answered ' + r.code + ' when checked']);
+    } catch (e) {
+      if (e && e.gpDiscordAuth) {
+        if (!authSaid) out.push([false, 'Discord calls are not authorized yet: run Discord: list channels once and accept']);
+        authSaid = true;
+      } else {
+        out.push([false, name + ': Discord could not be reached (' + clip(scrubDiscord_(e && e.message ? e.message : e), 120) + ')']);
+      }
+    }
+    var err = String(prop_(DISCORD_ERR_PREFIX + id) || '');
+    var m = /^(\d+) (.+)$/.exec(err);
+    if (m) out.push([false, name + ': last Discord error ' + m[1] + ' at ' + m[2]]);
+  });
+  return out;
 }
 
 // ===== 13-jobs.js =====
@@ -9792,9 +9951,10 @@ function discordErr_(catId, code) {
  * comes back), 'patch' (edit message messageId: <hook>/messages/<id>) or 'get' (the webhook itself,
  * for Check health). payload: the message (post, patch); allowed_mentions is always {parse: []},
  * so a message never pings anyone. Returns {code, id, retryAfterMs}: only those two fields of
- * Discord's answer are read, never its text. A code of 400 or more is kept in DISCORD_ERR_<cat>; a
- * 2xx clears it. A fetch that throws (no network, no permission, Google's quota) is thrown again
- * as "Discord call failed (category <cat>): <message without the address>" and recorded as 0;
+ * Discord's answer are read, never its text. For post and patch, a code of 400 or more is kept in
+ * DISCORD_ERR_<cat> and a 2xx clears it (get, Check health's look, leaves it as it is). A fetch
+ * that throws (no network, no permission, Google's quota) is thrown again as "Discord call failed
+ * (category <cat>): <message without the address>" (post and patch record it as 0);
  * err.gpDiscordAuth is set when it is a missing permission.
  */
 function discordCall_(catId, method, messageId, payload) {
@@ -9817,7 +9977,7 @@ function discordCall_(catId, method, messageId, payload) {
   } catch (e) {
     var raw = String(e && e.message ? e.message : e);
     try {
-      discordErr_(catId, 0);
+      if (method !== 'get') discordErr_(catId, 0);
     } catch (e2) {
       // the error itself matters more
     }
@@ -9838,9 +9998,10 @@ function discordCall_(catId, method, messageId, payload) {
     var ra = j && typeof j === 'object' ? Number(j.retry_after) : NaN;
     retryAfterMs = isFinite(ra) && ra > 0 ? Math.ceil(ra * 1000) : 0;
   }
+  if (method === 'get') return { code: code, id: '', retryAfterMs: retryAfterMs };
   if (code >= 400 || code < 200) discordErr_(catId, code);
   else if (prop_(DISCORD_ERR_PREFIX + catId) !== null) deleteProp_(DISCORD_ERR_PREFIX + catId);
-  return { code: code, id: method === 'get' ? '' : id, retryAfterMs: retryAfterMs };
+  return { code: code, id: id, retryAfterMs: retryAfterMs };
 }
 
 // ---------- the message and the 10-minute job's discord part ----------
@@ -10418,4 +10579,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The pages it links (serve.html, and leader.html from the small Leader sign-in link at its foot,\n  2.10) sit next to index.html in the hub. There is no help.html any more (2.7): request forms are\n  shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .gp-leader-in-wrap { margin: 0.6rem 0 0; font-size: 0.8rem; }\n  .gp-svc .gp-leader-in { color: inherit; opacity: 0.65; text-decoration: underline; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n    <p class=\"gp-leader-in-wrap\"><a class=\"gp-leader-in\" href=\"leader.html\">Leader sign-in</a></p>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "2efb96f59c6b";
+var GP_BUILD = "2fd8d80c618a";

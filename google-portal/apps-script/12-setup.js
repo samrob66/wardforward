@@ -19,6 +19,8 @@ function onOpen() {
     .addItem('Make hub files', 'gpMenuMakeHubFiles')
     .addItem('Send leader links now', 'gpMenuSendLeaderLinks')
     .addItem('Check health', 'gpMenuCheckHealth')
+    .addItem("Discord: set a category's channel…", 'gpMenuDiscordSet')
+    .addItem('Discord: list channels', 'gpMenuDiscordList')
     .addItem('Show sign-in secret', 'gpMenuShowSigninSecret')
     .addToUi();
 }
@@ -825,6 +827,10 @@ function healthLines_(opts) {
   signinHealthLines_(s).forEach(function (l) {
     add(l[0], l[1]);
   });
+  // Discord (2.11): the switch and each ticked category's channel (never its address).
+  discordHealthLines_(s).forEach(function (l) {
+    add(l[0], l[1]);
+  });
 
   var quota = mailQuota_();
   add(quota > s.email_reserve, 'Email left today: ' + quota + ' (reserve ' + s.email_reserve + ').');
@@ -924,4 +930,157 @@ function ensureUpgraded_() {
     log_('upgraded', GP_VERSION);
   });
   cacheBumpAll_(); // 2.10: the upgrade may have added Settings rows or Categories
+}
+
+// ---------- Discord (2.11, decision 38) ----------
+
+var DISCORD_SET_TITLE = "Discord: set a category's channel";
+var DISCORD_HOOK_FORM = 'https://discord.com/api/webhooks/<numbers>/<letters and numbers>';
+
+/** The Categories row whose Id or Name (any case) is what was typed, or null. */
+function categoryByIdOrName_(typed) {
+  var t = String(typed == null ? '' : typed).trim().toLowerCase();
+  if (!t) return null;
+  var all = categories_();
+  for (var i = 0; i < all.length; i++) if (String(all[i].Id).trim().toLowerCase() === t) return all[i];
+  for (var j = 0; j < all.length; j++) if (String(all[j].Name).trim().toLowerCase() === t) return all[j];
+  return null;
+}
+
+/** One prompt; the typed text, or null when Cancel (or the close box) was pressed. */
+function promptText_(ui, text) {
+  var r = ui.prompt(DISCORD_SET_TITLE, text, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return null;
+  return String(r.getResponseText() == null ? '' : r.getResponseText());
+}
+
+/**
+ * Service Portal > Discord: set a category's channel… Asks for the category (Id or Name), the
+ * channel's webhook address (empty removes it) and the channel's name as people know it. Saves
+ * them in Script Properties only, sends the test message and says whether it worked. The address
+ * is never shown, logged or written anywhere else.
+ */
+function gpMenuDiscordSet() {
+  var ui = menuStart_();
+  if (!ui) return;
+  var typed = promptText_(ui, 'Which category? Type its Id or Name from the Categories tab (e.g. meals).');
+  if (typed === null) return;
+  var cat = categoryByIdOrName_(typed);
+  if (!cat || !String(cat.Id || '').trim()) {
+    // Scrubbed: an address pasted into the wrong box is never shown back.
+    ui.alert('No category has the Id or Name "' + clip(scrubDiscord_(typed.trim()), 60) + '". Nothing was changed.');
+    return;
+  }
+  var id = String(cat.Id).trim();
+  var name = String(cat.Name || id);
+  var raw = promptText_(
+    ui,
+    'Paste the webhook address of the Discord channel for ' + name + ' (in Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL). ' +
+      "It is a password: anyone holding it can post in that channel, so never put it in the sheet or an email. Leave it empty to remove this category's channel."
+  );
+  if (raw === null) return;
+  if (!raw.trim()) {
+    var had = !!discordHook_(id);
+    clearDiscordHook_(id);
+    log_('discord channel removed', 'cat=' + id);
+    ui.alert(
+      had
+        ? 'Removed: ' + name + ' no longer posts to Discord, and its messages already posted are no longer updated.'
+        : name + ' had no Discord channel. Nothing to remove.'
+    );
+    return;
+  }
+  var hook = normDiscordHook_(raw);
+  if (!hook) {
+    ui.alert('That is not a Discord webhook address. It looks like ' + DISCORD_HOOK_FORM + ' (Copy Webhook URL in Discord). Nothing was saved.');
+    return;
+  }
+  var channel = promptText_(ui, 'The channel\'s name as people know it, e.g. #relief-society. Leaders see it beside Show on Serve. It may be blank.');
+  if (channel === null) return;
+  setDiscordHook_(id, hook, channel);
+  log_('discord channel set', 'cat=' + id);
+  var lines = ['Saved the Discord channel for ' + name + (discordChannelName_(id) ? ' (' + discordChannelName_(id) + ')' : '') + '.'];
+  try {
+    var r = discordCall_(id, 'post', '', { content: 'WardForward Service Portal is connected to this channel for ' + discordEscape_(name) + '.' });
+    lines.push(r.code >= 200 && r.code < 300 ? 'Connected: the test message is in the channel.' : 'Saved, but Discord answered ' + r.code + '. Check the address and try again.');
+  } catch (e) {
+    lines.push(
+      e && e.gpDiscordAuth
+        ? 'Saved, but Discord calls are not authorized yet: run Service Portal > Discord: list channels once and accept, then set the channel again.'
+        : 'Saved, but Discord could not be reached (' + clip(scrubDiscord_(e && e.message ? e.message : e), 150) + '). Check the address and try again.'
+    );
+  }
+  var s = settings_();
+  if (cat.Kind !== CATEGORY_KIND.opportunity) lines.push('Note: ' + name + ' is not an Opportunity row, so nothing is posted from it.');
+  if (isTicked(cat.Archived)) lines.push('Note: ' + name + ' is Archived, so nothing new is posted from it.');
+  if (!isTicked(cat.Discord)) lines.push("Note: its Discord box is not ticked (Categories tab), so nothing new is posted until you tick it.");
+  if (!s.discord) lines.push('Note: Settings discord is off, so nothing new is posted until you set it to on.');
+  ui.alert(lines.join('\n\n'));
+}
+
+/** "<Name> (<Id>): channel set (#name) | not set; Discord box ticked | not ticked". Never an address. */
+function discordListLine_(c) {
+  var id = String(c.Id).trim();
+  var set = !!discordHook_(id);
+  var ch = discordChannelName_(id);
+  return (
+    String(c.Name || id) + ' (' + id + '): ' + (set ? 'channel set' + (ch ? ' (' + ch + ')' : '') : 'not set') + '; Discord box ' + (isTicked(c.Discord) ? 'ticked' : 'not ticked') +
+    (isTicked(c.Archived) ? '; Archived' : '')
+  );
+}
+
+/**
+ * Service Portal > Discord: list channels. The switch, then one line per opportunity category
+ * (and any other row with a channel saved). No address and no Discord call. Running it once after
+ * pasting 2.11 lets Google ask for any new permission.
+ */
+function gpMenuDiscordList() {
+  var ui = menuStart_();
+  if (!ui) return;
+  var lines = ['Settings discord: ' + (settings_().discord ? 'on' : 'off')];
+  categories_().forEach(function (c) {
+    var id = String(c.Id == null ? '' : c.Id).trim();
+    if (!id) return;
+    if (c.Kind !== CATEGORY_KIND.opportunity && !discordHook_(id)) return;
+    lines.push(discordListLine_(c));
+  });
+  ui.alert(lines.join('\n'));
+  return lines;
+}
+
+/**
+ * Check health's Discord lines: [ok, text] each. The switch; for every category with the box
+ * ticked: its channel (looked at with one GET: a 404 or 401 means Discord no longer knows it), or
+ * that none is set, and its last error (code and time). Never an address.
+ */
+function discordHealthLines_(s) {
+  var out = [[true, 'Discord switch: ' + (s.discord ? 'on' : 'off')]];
+  var authSaid = false;
+  categories_().forEach(function (c) {
+    var id = String(c.Id == null ? '' : c.Id).trim();
+    if (!id || !isTicked(c.Discord)) return;
+    var name = String(c.Name || id);
+    if (!discordHook_(id)) {
+      out.push([false, name + ": no Discord channel set (Service Portal > Discord: set a category's channel…)"]);
+      return;
+    }
+    var ch = discordChannelName_(id);
+    try {
+      var r = discordCall_(id, 'get', '', null);
+      if (r.code === 404 || r.code === 401) out.push([false, name + ': Discord channel no longer works; set it again']);
+      else if (r.code >= 200 && r.code < 300) out.push([true, name + ': Discord channel set' + (ch ? ' (' + ch + ')' : '')]);
+      else out.push([false, name + ': Discord answered ' + r.code + ' when checked']);
+    } catch (e) {
+      if (e && e.gpDiscordAuth) {
+        if (!authSaid) out.push([false, 'Discord calls are not authorized yet: run Discord: list channels once and accept']);
+        authSaid = true;
+      } else {
+        out.push([false, name + ': Discord could not be reached (' + clip(scrubDiscord_(e && e.message ? e.message : e), 120) + ')']);
+      }
+    }
+    var err = String(prop_(DISCORD_ERR_PREFIX + id) || '');
+    var m = /^(\d+) (.+)$/.exec(err);
+    if (m) out.push([false, name + ': last Discord error ' + m[1] + ' at ' + m[2]]);
+  });
+  return out;
 }

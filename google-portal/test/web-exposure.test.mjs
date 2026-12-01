@@ -23,6 +23,8 @@ const GUARDED = [
   'gpMenuSendLeaderLinks', 'gpMenuCheckHealth', 'gpMenuShowSigninSecret', 'gpTenMinute', 'gpHourly', 'gpDaily',
   // 2.10: the change trigger and the Make opportunity edit trigger.
   'gpOnSheetChange', 'gpOnRequestEdit',
+  // 2.11: the two Discord menu items.
+  'gpMenuDiscordSet', 'gpMenuDiscordList',
 ];
 
 describe('functions a web visitor can call', () => {

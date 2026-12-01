@@ -950,6 +950,7 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
   const forms = new Map();
   const mailSent = [];
   const alerts = [];
+  const prompts = [];
   const menus = [];
   const triggers = [];
   const fetches = [];
@@ -993,8 +994,16 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
         };
         return api;
       },
-      ButtonSet: { OK: 'OK', YES_NO: 'YES_NO' },
-      Button: { OK: 'OK', YES: 'YES', NO: 'NO' },
+      // 2.11: ui.prompt answers come from state.promptAnswers (a string = OK with that text, or
+      // {button, text}); none left = Cancel. Every prompt's text is kept in fakes.prompts.
+      prompt: (...a) => {
+        prompts.push(a.filter((x) => typeof x === 'string').join(' | '));
+        const next = state.promptAnswers && state.promptAnswers.length ? state.promptAnswers.shift() : { button: 'CANCEL', text: '' };
+        const ans = typeof next === 'string' ? { button: 'OK', text: next } : next;
+        return { getResponseText: () => ans.text, getSelectedButton: () => ans.button };
+      },
+      ButtonSet: { OK: 'OK', YES_NO: 'YES_NO', OK_CANCEL: 'OK_CANCEL' },
+      Button: { OK: 'OK', YES: 'YES', NO: 'NO', CANCEL: 'CANCEL', CLOSE: 'CLOSE' },
       };
     },
     newDataValidation: () => recorder('validation'),
@@ -1312,6 +1321,7 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
     drive: { files, folders, root, permissions, removed: removedFiles, permsOf, copies },
     mail: { sent: mailSent },
     alerts,
+    prompts,
     menus,
     triggers,
     fetches,
