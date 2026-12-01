@@ -141,6 +141,22 @@ step `discord` ("Posted on Discord").
    category keeps editing through its stored `cat`'s hook. The `discord` Progress step is a plain
    record: auto-post ticks it once when it posts; a manual untick is left alone.
 
+## 4c. Sam's addition (2026-12-01): say where it will post
+
+Sam: "Maybe we should add a note that reminds them that 'clicking this will post this
+opportunity to Discord to the ______ channel'".
+
+- The menu item that saves a category's webhook also asks for the channel's name as people know
+  it (e.g. `#relief-society`), stored with the hook in Script Properties (the name is not secret;
+  it may be shown).
+- On the leader page, wherever turning an opportunity on for the Serve page happens (the Show on
+  Serve toggle, and publishing an opportunity whose Show on Serve is already on), when that
+  opportunity's category would auto-post and it hasn't been posted yet, show one line next to it:
+  "Turning this on also posts this opportunity to the Discord channel #relief-society." (no
+  channel name saved: "…to this category's Discord channel."). Once posted: "Posted to Discord
+  (#relief-society); the message updates as spots fill." The leader API sends only the channel
+  name and a posted yes/no, never the address.
+
 ## 5. Tests (Node, fakes)
 
 - Copy text: Discord and email forms, link, no private fields, no count, plain text has no

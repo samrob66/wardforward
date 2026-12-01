@@ -95,6 +95,14 @@ should see, and what to do if not, in order:
 - `DEV_LOGIN` and `EMAIL_DELIVERY` stay unset in production. Runbook adds `wrangler d1 export`
   before any later schema change (D1 has no automatic rollback; `wrangler rollback` is code only).
 
+## 3c. Sam's answers after the check (2026-12-01; override §2 item 3 and §3b)
+
+- **OPERATOR_EMAILS = `sam.roberts@wirebriar.com`** (Sam: "Yes"). Runbook: add it as a Test user
+  on the OAuth app while it's in Testing.
+- **No Donate button at all** (Sam: "Is the Donate button for the Christmas giving thing? Not sure
+  we want that anyway"). Remove it from the landing page; no `DONATE_URL`. O6 is closed as "not
+  wanted for now"; update IMPLEMENTATION.md §2/§10 accordingly.
+
 ## 4. Rules that bite
 
 - Never commit or print secrets (`.dev.vars`, client secret, Turnstile secret, Discord token).
