@@ -85,3 +85,40 @@ Tests for these: which templates queue and which send at once (incl. test mode t
 Outbox); cache hit, invalidation by own write, by hand edit, by expiry, revocation immediate,
 nothing secret in the cache; device list holds only the allowed fields and is cleared in each
 case above. DRAFT-11 rows cover the 10-minute delay and a hand edit showing up.
+
+## 5. Scope additions (Sam, 2026-11-30, while 2.10 was starting)
+
+1. **Make opportunity at once.** Sam: "Is there any way, when the opportunities box is checked,
+   that it doesn't have to wait for the trigger? Can it just automatically create the opportunity
+   in real time?" Ticking **Make opportunity** on a request sheet makes the Draft within seconds,
+   through an installable on-edit trigger (owner's authority, the same `makeDraftsFromRequests_`
+   rules and lock, only for that row; never twice for one row). The hourly job stays as the
+   backstop for anything the edit trigger missed. This can be the same edit trigger as §4.2's
+   cache clearing. Install triggers and Check health's count include it; Sam's steps say to run
+   Install triggers.
+2. **The "Show on Serve" toggle's description** on the leader page's opportunity form, in Sam's
+   words (his parenthesis closed): "Turned OFF: Members can't see it yet unless we send them the
+   link directly (this lets us hold off sign-ups until the parents have approved, the baby has
+   arrived, and the ministering circle has had the chance to sign up). Turned ON: The rest of the
+   members see it in the Service Portal (but we still want to send out the link via Discord and
+   email)." Show it as two short lines (Off / On) under the toggle. The Show on Serve column's
+   field note gets the same meaning.
+3. **"When" starts on Pick days** for a new opportunity (Once / Pick days / Every week). Editing
+   an existing post keeps its own kind.
+4. **Meals drafts leave Public note blank.** Sam: "The Public note is pulling things in like
+   'Meals start... and how often.' That information doesn't need to be pulled over at all (you
+   can leave it in the spreadsheet)." `mealDraftFromRequest_` stops writing Public note; the
+   request row keeps those answers. Every other field it fills is unchanged.
+5. **Washed-out band picture.** Sam: "The background image (you just lowered) needs to be
+   watermarked to make it washed out." New Settings `theme_background_fade`: a percent 0–90%
+   (blank = 0, today's look) that lays a pale veil of the page's background colour over the band
+   picture, on every page (exec and hub copies), keeping text over it readable. Bad values are
+   ignored and named by Check health; plain-text cell, field note, SETTINGS-MANUAL entry; the
+   upgrade adds the row (GP_VERSION bump). Sam will set it (start at 50%).
+6. **A way in for leaders.** Sam: "I keep forgetting how to give a leader their link. Any chance
+   we could add a 'Leaders Log in' (or similar) button somewhere?" Add a small, quiet **Leader
+   sign-in** link (not a big button; members are the audience) at the foot of the hub Service
+   Portal snippet (`pages/hub-sections.html`, inside `.gp-svc`) and of the Service Opportunities
+   page, opening the leader page, whose no-link screen already offers Sign in with Google (when
+   `signin_url` is set) and "email me a link". The LEADER-GUIDE and SETUP-GUIDE say: a leader on
+   the Leaders tab gets in from that link; Service Portal > Send leader links still sends them.
