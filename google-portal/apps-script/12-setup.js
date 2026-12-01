@@ -654,6 +654,8 @@ function healthLines_(opts) {
     var hubUrl = String(s.hub_url).replace(/\/+$/, '') + '/serve.html';
     var hub = fetchOk_(hubUrl);
     add(hub.code === 200, hub.code === 200 ? 'Hub serve.html reachable.' : 'Hub serve.html not reachable (' + hub.code + '): ' + hubUrl);
+    // 2.11.1: the breadcrumb back to the hub is drawn only for a safe address (crumbsOf_).
+    if (!crumbsOf_(s)) add(false, 'hub_url must be a full https address (letters, digits, dots, dashes and slashes); the breadcrumb is left out.');
   } else {
     add(true, 'Hub: none set; members use the fallback pages (' + (s.web_app_url || 'web app') + '?page=serve).');
   }

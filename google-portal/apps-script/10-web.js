@@ -480,6 +480,54 @@ var BANNER_CSS =
   '</style>\n';
 
 /**
+ * The breadcrumb's addresses (2.11.1): {home: hub_url as written (trimmed), serve: the hub's
+ * serve.html}, or null when hub_url is blank or not a safe https address (isSafeHubLink_).
+ */
+function crumbsOf_(s) {
+  var hub = String(s.hub_url == null ? '' : s.hub_url).trim();
+  if (!hub || !isSafeHubLink_(hub)) return null;
+  return { home: hub, serve: hub.replace(/\/+$/, '') + '/serve.html' };
+}
+
+/** The breadcrumb's last part on each hub page; confirm has none (its first part is all). */
+var CRUMB_HERE = { serve: 'Service Opportunities', me: 'My sign-ups', leader: 'Leaders' };
+
+/**
+ * The breadcrumb back to the hub (2.11.1, decision 39) for a hub page, or '' when there is no
+ * safe hub_url. Every value goes through esc. On post, the last part starts as the page's own
+ * title and its inline script (crumbsScript_) keeps it equal to #gp-title by textContent.
+ */
+function crumbsHtml_(name, s) {
+  var c = crumbsOf_(s);
+  if (!c || !GP_PAGES.hasOwnProperty(name) || !PAGE_TITLES.hasOwnProperty(name)) return '';
+  var sep = '<span class="gp-crumb-sep" aria-hidden="true">›</span>';
+  var items = ['<li><a href="' + esc(c.home) + '">' + esc(s.ward_name ? s.ward_name + ' links' : 'Home') + '</a></li>'];
+  if (name === 'post') {
+    items.push('<li>' + sep + '<a href="' + esc(c.serve) + '">Service Opportunities</a></li>');
+    items.push('<li>' + sep + '<span id="gp-crumb-here" aria-current="page">' + esc(PAGE_TITLES.post) + '</span></li>');
+  } else if (CRUMB_HERE.hasOwnProperty(name)) {
+    items.push('<li>' + sep + '<span aria-current="page">' + esc(CRUMB_HERE[name]) + '</span></li>');
+  }
+  return '<nav class="gp-crumbs" aria-label="Breadcrumb"><ol>\n' + items.join('\n') + '\n</ol></nav>\n';
+}
+
+/** post's breadcrumb follows the opportunity's title, by textContent only (the title is a leader's text). */
+var CRUMBS_POST_SCRIPT =
+  "<script>(function () { var h = document.getElementById('gp-title'), c = document.getElementById('gp-crumb-here'); if (!h || !c || !window.MutationObserver) return; var sync = function () { c.textContent = h.textContent; }; new MutationObserver(sync).observe(h, { childList: true, characterData: true, subtree: true }); sync(); })();</script>";
+
+/** The breadcrumb's CSS (2.11.1): one line, the last part shortens with an ellipsis, not printed. */
+var CRUMBS_CSS =
+  '<style id="gp-crumbs-css">\n' +
+  '.gp-crumbs { margin: 0 0 0.6rem; font-size: 0.9rem; color: var(--gp-muted); }\n' +
+  '.gp-crumbs ol { display: flex; list-style: none; margin: 0; padding: 0; white-space: nowrap; overflow: hidden; }\n' +
+  '.gp-crumbs li { flex: none; }\n' +
+  '.gp-crumbs li:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }\n' +
+  '.gp-crumbs a { color: var(--gp-link); }\n' +
+  '.gp-crumb-sep { margin: 0 0.4em; }\n' +
+  '@media print { .gp-crumbs { display: none; } }\n' +
+  '</style>\n';
+
+/**
  * html with markup (lines, each ending in a new line) inserted just before the page's first
  * <header class="gp-head, each line indented like the header. markup '' leaves html as it is.
  */
@@ -508,9 +556,19 @@ function renderPage_(name, s, fallback) {
     FALLBACK: !!fallback,
     PAGE_TITLE: PAGE_TITLES[name] || '',
   });
-  // 2.11.1: the leader page's banner, drawn here like the theme so Make hub files carries it,
-  // with its own <style> only when it is set (blank: the page is byte-identical).
-  var top = '';
+  // 2.11.1: the breadcrumb back to the hub, then (leader only) the banner, drawn here like the
+  // theme so Make hub files carries them, each with its own <style> only when it is set (blank:
+  // the page is byte-identical).
+  var top = crumbsHtml_(name, s);
+  if (top) {
+    head += CRUMBS_CSS;
+    // post's crumb follows the title; its script runs once the <h1 id="gp-title"> exists.
+    if (name === 'post') {
+      filled = filled.replace(/<\/header>/, function (m) {
+        return m + '\n  ' + CRUMBS_POST_SCRIPT;
+      });
+    }
+  }
   if (name === 'leader') {
     var banner = bannerHtml_(theme, s);
     if (banner) {
