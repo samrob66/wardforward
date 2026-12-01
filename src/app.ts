@@ -74,6 +74,7 @@ import {
 import { canViewImplementation, canEditImplementation, canViewSpaceContent } from './lib/visibility';
 import { loadStartHere } from './lib/startHere';
 import { renderStartHere } from './views/startHere';
+import { renderPrivacy } from './views/privacy';
 import interviewRouterGs from '../templates/interview-router.gs';
 import {
   listBlocks,
@@ -158,6 +159,9 @@ appSite.get('/', async (c) => {
   const wards = await getUserWards(c.env, user.id);
   return c.html(renderHome(user, wards, isOperator(c.env, user)));
 });
+
+// --- Privacy (public, no sign-in; the same page as https://wardforward.com/privacy) ---
+appSite.get('/privacy', (c) => c.html(renderPrivacy()));
 
 // --- Request a workspace ---
 appSite.get('/request-workspace', requireAuth(), (c) => c.html(renderRequestForm(c.get('user')!)));

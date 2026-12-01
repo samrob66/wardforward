@@ -147,3 +147,26 @@ describe('contact line', () => {
     expect(landing.html).toContain('mailto:help+&quot;wf&quot;@example.test');
   });
 });
+
+describe('privacy link in every footer', () => {
+  const LINK = 'href="https://wardforward.com/privacy"';
+
+  it('siteFooter and its print variant both link the privacy page', () => {
+    expect(siteFooter()).toContain(LINK);
+    expect(siteFooter({ print: true })).toContain(LINK);
+  });
+
+  it('landing, app layout, portal, print, 404 and the privacy page itself', async () => {
+    const w = await makeWard(env);
+    for (const url of [
+      'http://wardforward.com/',
+      'http://localhost/',
+      `http://localhost/p/${w.prefix}`,
+      `http://localhost/p/${w.prefix}/print?size=letter`,
+      'http://localhost/no/such/page',
+      'http://wardforward.com/privacy',
+    ]) {
+      expect((await page(url)).html, url).toContain(LINK);
+    }
+  });
+});

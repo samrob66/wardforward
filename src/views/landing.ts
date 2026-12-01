@@ -1,5 +1,15 @@
+import { env } from 'cloudflare:workers';
+import type { Env } from '../types';
+import { esc } from '../lib/html';
 import { siteFooter } from './footer';
-// wardforward.com static landing. Donate link is a placeholder pending owner choice (O6).
+
+// The app's home page (APP_URL, [vars] in wrangler.toml), read from the Worker's env the way
+// contactEmail() reads CONTACT_EMAIL.
+export function appHome(e: Pick<Env, 'APP_URL'> = env as unknown as Env): string {
+  return (e.APP_URL ?? '').trim().replace(/\/+$/, '') + '/';
+}
+
+// wardforward.com static landing: Sign in goes to the app; no Donate (spec 2026-12-01 §3c).
 export function renderLanding(): string {
   return `<!doctype html>
 <html lang="en">
@@ -20,8 +30,8 @@ export function renderLanding(): string {
   .cta{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center;margin-top:.5rem}
   .btn{display:inline-block;padding:.7rem 1.5rem;border-radius:24px;text-decoration:none;font-size:.95rem}
   .btn-primary{background:#1d3557;color:#fff}
-  .btn-ghost{border:1.5px solid #c2cfe0;color:#4a6fa5}
-  .muted{font-size:.72rem;color:#8695a8;margin-top:2.2rem}
+  .privacy{font-size:.85rem;margin-top:1.2rem}
+  .privacy a{color:#4a6fa5}
 </style>
 </head>
 <body>
@@ -31,9 +41,9 @@ export function renderLanding(): string {
   <p class="tag">New Executive Secretary? Your first move is to sign in and request your ward. An operator approves each ward, and then your setup steps are waiting under Start here.</p>
   <div class="divider"></div>
   <div class="cta">
-    <span class="btn btn-primary" aria-disabled="true">Sign in (coming soon)</span>
-    <a class="btn btn-ghost" href="#">Donate</a>
+    <a class="btn btn-primary" href="${esc(appHome())}">Sign in</a>
   </div>
+  <p class="privacy"><a href="/privacy">Privacy</a></p>
   ${siteFooter()}
 </body>
 </html>`;
