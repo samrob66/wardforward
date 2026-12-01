@@ -9,6 +9,7 @@ import { AUDIENCE_LABELS, parseAudiences, type CategoryFull, type CategoryRow } 
 import { audienceChecks, categoryChip, SERVICE_CSS } from './service';
 import { formatWhen } from '../lib/wardTime';
 import { layout } from './layout';
+import { wardAccent } from '../lib/theme';
 import { fillBar, VOL_CSS } from './volCommon';
 
 export function renderEditorsCard(o: {
@@ -72,12 +73,14 @@ export interface NewPostValues {
 // Step 1 of "Create Service Opportunity": pick a category (only those you may create in).
 export function renderCategoryPicker(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   wardName: string;
   categories: CategoryRow[];
 }): string {
   const w = esc(o.wardId);
   return layout({
+    accent: o.accent,
     title: 'Create Service Opportunity',
     userEmail: o.user.email,
     head: VOL_CSS + SERVICE_CSS,
@@ -96,6 +99,7 @@ export function renderCategoryPicker(o: {
 // Step 2: the post builder, prefilled from the category.
 export function renderPostNew(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   wardName: string;
   category: CategoryFull;
@@ -112,6 +116,7 @@ export function renderPostNew(o: {
       : `<input type="hidden" name="space_id" value="${esc(o.spaces[0]?.id ?? '')}">
          <p class="muted" style="margin:.2rem 0">For ${esc(o.spaces[0]?.name ?? '')}</p>`;
   return layout({
+    accent: o.accent,
     title: 'Create Service Opportunity',
     userEmail: o.user.email,
     head: VOL_CSS + SERVICE_CSS,
@@ -295,6 +300,7 @@ export function renderPostManage(o: {
     : '';
 
   return layout({
+    accent: wardAccent(post.ward),
     title: post.title,
     userEmail: o.user.email,
     head: VOL_CSS,
@@ -331,6 +337,7 @@ export function renderPostManage(o: {
 export function renderPostDeleteConfirm(o: { user: SessionUser; post: PostFull; confirmed: number }): string {
   const base = `/w/${esc(o.post.ward_id)}/vol/${esc(o.post.id)}`;
   return layout({
+    accent: wardAccent(o.post.ward),
     title: 'Delete post',
     userEmail: o.user.email,
     body: `<h1>Delete “${esc(o.post.title)}”?</h1>
@@ -357,6 +364,7 @@ export interface WardVolunteerRow {
 
 export function renderWardVolunteers(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   wardName: string;
   volunteers: WardVolunteerRow[];
@@ -383,6 +391,7 @@ export function renderWardVolunteers(o: {
   const approved = o.volunteers.filter((v) => v.approval === 'approved');
   const declined = o.volunteers.filter((v) => v.approval === 'declined');
   return layout({
+    accent: o.accent,
     title: 'Volunteers',
     userEmail: o.user.email,
     body: `<h1>Volunteers</h1>

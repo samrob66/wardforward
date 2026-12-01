@@ -8,6 +8,7 @@ import { esc, mdLite } from '../lib/html';
 import { safeHref, displayUrl, templateHref } from '../lib/urls';
 import { qrSvg } from '../lib/qr';
 import { layout } from './layout';
+import { wardAccent } from '../lib/theme';
 
 function bodyToHtml(body: string | null): string {
   return mdLite(body);
@@ -25,6 +26,7 @@ function statusBadge(status: string | undefined): string {
 export function renderSuggestForm(user: SessionUser, ward: WardRow, error?: string): string {
   const catOptions = CATEGORIES.map((c) => `<option value="${c.key}">${esc(c.label)}</option>`).join('');
   return layout({
+    accent: wardAccent(ward),
     title: 'Suggest a solution',
     userEmail: user.email,
     body: `<h1>Suggest a solution</h1>
@@ -162,6 +164,7 @@ export function renderCatalog(
     return `<details open><summary><strong>${esc(cat.label)}</strong></summary>${rows}</details>`;
   }).join('');
   return layout({
+    accent: wardAccent(ward),
     title: `${ward.name} — Catalog`,
     userEmail: user.email,
     body: `<h1>Solutions catalog</h1>
@@ -247,6 +250,7 @@ export function renderSolutionDetail(o: {
   }
 
   return layout({
+    accent: wardAccent(ward),
     title: solution.title,
     userEmail: user.email,
     body: `<h1>${esc(solution.title)}</h1>

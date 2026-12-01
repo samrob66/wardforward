@@ -92,6 +92,11 @@ export function themeFor(w: { id: string } & Partial<ThemeCols>): WardTheme | nu
   return { wardId: w.id, accent, fonts, band, iconUrl };
 }
 
+// A leader page's top-bar accent: the ward's checked accent, or null (WardForward's navy).
+export function wardAccent(w: { id: string } & Partial<ThemeCols>): string | null {
+  return themeFor(w)?.accent ?? null;
+}
+
 // The theme columns of a row that has them (missing ones read as NULL) ...
 export function pickTheme(row: Partial<ThemeCols>): ThemeCols {
   return {

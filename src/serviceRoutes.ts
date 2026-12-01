@@ -44,7 +44,7 @@ import {
 import { renderCategoryPage, renderServiceHub, renderServiceMine, type MineItem } from './views/service';
 import { listServePosts } from './lib/serve';
 import { renderServePage } from './views/serve';
-import { THEME_COLS, type ThemeCols } from './lib/theme';
+import { THEME_COLS, themeFor, wardAccent, type ThemeCols } from './lib/theme';
 
 export const serviceRoutes = new Hono<AppEnv>();
 
@@ -111,7 +111,7 @@ serviceRoutes.get('/w/:wardId/service', requireAuth(), async (c) => {
   const canCreate = cats.some((cat) => cat.kind === 'opportunity' && !cat.archived && snap.canCreateInCategory(cat.id));
   return c.html(
     renderServiceHub({
-      user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, canCreate, managed, canSeeRequests,
+      user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, canCreate, managed, canSeeRequests,
       addSpaces: await addableSpaces(c, lc, snap), notice: c.req.query('ok') ? 'Saved.' : undefined, error: c.req.query('err') || undefined,
     }),
   );
@@ -175,7 +175,7 @@ serviceRoutes.get('/w/:wardId/service/category/:categoryId', requireAuth(), asyn
   const onList = new Set(cc.cat.delegates.map((d) => d.user_id));
   return c.html(
     renderCategoryPage({
-      user: cc.user, wardId: cc.ward.id, cat: cc.cat,
+      user: cc.user, accent: wardAccent(cc.ward), wardId: cc.ward.id, cat: cc.cat,
       candidates: members.filter((m) => !onList.has(m.user_id)),
       myPref: await getWarnPref(c.env, cc.ward.id, cc.cat.id, cc.user.id),
       wardMembers: members,
@@ -264,6 +264,7 @@ serviceRoutes.get('/serve/:prefix', async (c) => {
   const createHref = user && (await categoriesUserMayCreateIn(c.env, ward.id, user.id)).length ? `/w/${ward.id}/vol/new` : null;
   return c.html(
     renderServePage({
+      theme: themeFor(ward),
       wardName: ward.name,
       prefix: ward.prefix,
       sections: await listServePosts(c.env, ward.id, new Date()),
@@ -285,6 +286,7 @@ serviceRoutes.get('/help/:prefix', async (c) => {
   if (!ward) return c.html(notFoundPage('ward'), 404);
   return c.html(
     renderHelpPage({
+      theme: themeFor(ward),
       wardName: ward.name,
       prefix: ward.prefix,
       categories: await listCategories(c.env, ward.id, { kind: 'request' }),
@@ -310,7 +312,7 @@ serviceRoutes.post('/help/verify/:token', async (c) => {
     );
   }
   return c.html(
-    renderHelpNote({ title: 'Thank you', ok: true, prefix: out.prefix ?? null, message: 'Thank you, we’ve received your request. Someone will reach out to you soon.' }),
+    renderHelpNote({ title: 'Thank you', ok: true, prefix: out.prefix ?? null, theme: out.theme, message: 'Thank you, we’ve received your request. Someone will reach out to you soon.' }),
   );
 });
 
@@ -327,7 +329,7 @@ serviceRoutes.get('/help/:prefix/:slug', async (c) => {
   if (!ward || !cat) return c.html(notFoundPage('request form'), 404);
   return c.html(
     renderHelpForm({
-      wardName: ward.name, prefix: ward.prefix, category: cat, whoSees: await whoSeesText(c.env, ward.id, cat),
+      theme: themeFor(ward), wardName: ward.name, prefix: ward.prefix, category: cat, whoSees: await whoSeesText(c.env, ward.id, cat),
       siteKey: c.env.TURNSTILE_SITE_KEY ?? '',
     }),
   );
@@ -347,7 +349,7 @@ serviceRoutes.post('/help/:prefix/:slug', async (c) => {
   const again = async (error: string, status: 400 | 429) =>
     c.html(
       renderHelpForm({
-        wardName: ward.name, prefix: ward.prefix, category: cat, whoSees: await whoSeesText(c.env, ward.id, cat),
+        theme: themeFor(ward), wardName: ward.name, prefix: ward.prefix, category: cat, whoSees: await whoSeesText(c.env, ward.id, cat),
         siteKey: c.env.TURNSTILE_SITE_KEY ?? '', values, error,
       }),
       status,
@@ -377,7 +379,7 @@ serviceRoutes.post('/help/:prefix/:slug', async (c) => {
   await deliver(c.env, out.messages);
   return c.html(
     renderHelpNote({
-      title: 'Check your email', ok: true, prefix: ward.prefix,
+      title: 'Check your email', ok: true, prefix: ward.prefix, theme: themeFor(ward),
       message: 'Thanks! We’ve sent a link to the address you entered. Open it and press the button to confirm, and your request will reach the right people. If it doesn’t arrive in a few minutes, check your spam folder.',
     }),
   );
@@ -400,7 +402,7 @@ serviceRoutes.get('/w/:wardId/requests', requireAuth(), async (c) => {
   const status = c.req.query('status') ?? '';
   return c.html(
     renderInbox({
-      user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, status,
+      user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, status,
       rows: await listRequests(c.env, lc.ward.id, cats.map((x) => x.id), status),
     }),
   );
@@ -427,7 +429,7 @@ serviceRoutes.get('/w/:wardId/requests/:requestId', requireAuth(), async (c) => 
   }
   return c.html(
     renderRequestPage({
-      user: rc.user, wardId: rc.ward.id, req: rc.req, categoryName: cat.name, categoryIcon: cat.icon, delegates: cat.delegates,
+      user: rc.user, accent: wardAccent(rc.ward), wardId: rc.ward.id, req: rc.req, categoryName: cat.name, categoryIcon: cat.icon, delegates: cat.delegates,
       turnIntoHref, notice: c.req.query('ok') ? 'Saved.' : undefined, error: c.req.query('err') || undefined,
     }),
   );
@@ -489,7 +491,7 @@ serviceRoutes.get('/w/:wardId/service/mine', requireAuth(), async (c) => {
         ? (b.post.dates.at(-1)?.date ?? '').localeCompare(a.post.dates.at(-1)?.date ?? '')
         : (a.post.dates[0]?.date ?? '9999').localeCompare(b.post.dates[0]?.date ?? '9999'),
   );
-  return c.html(renderServiceMine({ user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, items }));
+  return c.html(renderServiceMine({ user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, items }));
 });
 
 // ---------------------------------------------------------------- leaders: invite people by email
@@ -593,7 +595,7 @@ serviceRoutes.get('/unsub/:token', async (c) => {
   noindex(c);
   const u = await readUnsub(c.env, c.req.param('token'));
   if (!u) return c.html(renderUnsubNote({ title: 'Link not valid', message: 'This unsubscribe link isn’t valid. Please use the link in the most recent invitation.' }), 400);
-  return c.html(renderUnsubConfirm({ wardName: u.wardName, action: `/unsub/${encodeURIComponent(c.req.param('token'))}` }));
+  return c.html(renderUnsubConfirm({ wardName: u.wardName, theme: u.theme, action: `/unsub/${encodeURIComponent(c.req.param('token'))}` }));
 });
 
 serviceRoutes.post('/unsub/:token', async (c) => {
@@ -602,7 +604,7 @@ serviceRoutes.post('/unsub/:token', async (c) => {
   if (!u) return c.html(renderUnsubNote({ title: 'Link not valid', message: 'This unsubscribe link isn’t valid. Please use the link in the most recent invitation.' }), 400);
   await suppressByHash(c.env, u.wardId, u.hash);
   return c.html(
-    renderUnsubNote({ title: 'You’re unsubscribed', ok: true, message: `You won’t get service invitations from ${u.wardName} again.` }),
+    renderUnsubNote({ title: 'You’re unsubscribed', ok: true, theme: u.theme, message: `You won’t get service invitations from ${u.wardName} again.` }),
   );
 });
 

@@ -6,6 +6,7 @@ import { iconSvg, type CategoryRow } from '../lib/serviceCategories';
 import { requestKind } from '../lib/serviceRequests';
 import { layout } from './layout';
 import { PUBLIC_SERVICE_CSS, qrFooter } from './serve';
+import type { WardTheme } from '../lib/theme';
 
 const HELP_CSS = `<style>
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:.9rem;margin-top:1rem}
@@ -22,7 +23,7 @@ const HELP_CSS = `<style>
 
 const TURNSTILE_SCRIPT = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
 
-export function renderHelpPage(o: { wardName: string; prefix: string; categories: CategoryRow[]; shareUrl: string }): string {
+export function renderHelpPage(o: { wardName: string; prefix: string; categories: CategoryRow[]; shareUrl: string; theme?: WardTheme | null }): string {
   const tiles = o.categories.length
     ? `<div class="tiles">${o.categories
         .map(
@@ -32,6 +33,7 @@ export function renderHelpPage(o: { wardName: string; prefix: string; categories
     : '<div class="card"><p>Please speak with one of the ward’s leaders.</p></div>';
   return layout({
     title: 'Request Help or Service',
+    theme: o.theme,
     nav: '',
     head: PUBLIC_SERVICE_CSS + HELP_CSS,
     body: `<h1>Request Help or Service</h1>
@@ -64,6 +66,7 @@ export function renderHelpForm(o: {
   siteKey: string;
   values?: HelpFormValues;
   error?: string;
+  theme?: WardTheme | null; // the ward's theme (public page)
 }): string {
   const v = o.values ?? {};
   const kind = requestKind(o.category);
@@ -78,6 +81,7 @@ export function renderHelpForm(o: {
         : '';
   return layout({
     title: o.category.name,
+    theme: o.theme,
     nav: '',
     head: PUBLIC_SERVICE_CSS + HELP_CSS + TURNSTILE_SCRIPT,
     body: `<p class="muted" style="margin:0"><a href="/help/${esc(o.prefix)}">Request Help or Service</a> · ${esc(o.wardName)}</p>
@@ -99,9 +103,10 @@ export function renderHelpForm(o: {
   });
 }
 
-export function renderHelpNote(o: { title: string; message: string; prefix: string | null; ok?: boolean }): string {
+export function renderHelpNote(o: { title: string; message: string; prefix: string | null; ok?: boolean; theme?: WardTheme | null }): string {
   return layout({
     title: o.title,
+    theme: o.theme,
     nav: '',
     body: `<h1>${esc(o.title)}</h1><div class="${o.ok ? 'ok' : 'card'}">${esc(o.message)}</div>
       ${o.prefix ? `<p><a href="/help/${esc(o.prefix)}">Back to Request Help or Service</a></p>` : ''}`,

@@ -8,6 +8,7 @@ import { qrSvg } from '../lib/qr';
 import { layout } from './layout';
 import { fillBar, VOL_CSS } from './volCommon';
 import { publicNav } from './volPublic';
+import type { WardTheme } from '../lib/theme';
 
 export const PUBLIC_SERVICE_CSS = `<style>
   main{max-width:60rem}
@@ -61,6 +62,7 @@ export function renderServePage(o: {
   sections: ServeSection[];
   shareUrl: string; // the ward's short link, else this page's address
   createHref: string | null; // signed-in leaders who may create in a category
+  theme?: WardTheme | null; // the ward's theme (public page)
 }): string {
   const by = new Map(o.sections.map((s) => [s.audience, s]));
   const top = [by.get('brothers'), by.get('sisters')].filter((s): s is ServeSection => !!s);
@@ -71,6 +73,7 @@ export function renderServePage(o: {
     : '<div class="card"><p>No open opportunities right now.</p></div>';
   return layout({
     title: 'Service Opportunities',
+    theme: o.theme,
     nav: publicNav(o.prefix),
     head: VOL_CSS + PUBLIC_SERVICE_CSS,
     body: `<h1>Service Opportunities</h1>

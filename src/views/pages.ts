@@ -6,6 +6,7 @@ import type { OperatorBatch } from '../lib/invitations';
 import { esc } from '../lib/html';
 import { safeHref, displayUrl } from '../lib/urls';
 import { layout } from './layout';
+import { wardAccent } from '../lib/theme';
 import { startHereCard } from './startHere';
 import type { StartHere } from '../lib/startHere';
 import { COMMON_TIMEZONES } from '../lib/wardTime';
@@ -295,6 +296,7 @@ export function renderWardPage(o: {
       : '';
 
   return layout({
+    accent: wardAccent(ward),
     title: ward.name,
     userEmail: user.email,
     body: `<h1>${esc(ward.name)}</h1>

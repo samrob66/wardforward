@@ -15,6 +15,7 @@ function day(iso: string | null): string {
 
 export function renderInbox(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   wardName: string;
   rows: InboxRow[];
@@ -41,6 +42,7 @@ export function renderInbox(o: {
         .join('')
     : '<p class="muted">No requests.</p>';
   return layout({
+    accent: o.accent,
     title: 'Requests',
     userEmail: o.user.email,
     head: SERVICE_CSS,
@@ -54,6 +56,7 @@ export function renderInbox(o: {
 
 export function renderRequestPage(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   req: RequestRow;
   categoryName: string;
@@ -78,6 +81,7 @@ export function renderRequestPage(o: {
     .filter(Boolean)
     .join('<br>');
   return layout({
+    accent: o.accent,
     title: o.categoryName,
     userEmail: o.user.email,
     head: SERVICE_CSS,

@@ -43,6 +43,7 @@ import {
 import { isValidDate, isValidTime } from './lib/wardTime';
 import { getWardById, getWardSpaces, listWardMembers, wardRole, type WardRow, type SpaceFull } from './lib/wards';
 import { notFoundPage } from './views/notfound';
+import { themeFor, wardAccent } from './lib/theme';
 import {
   renderCategoryPicker, renderEditorsCard, renderPostDeleteConfirm, renderPostManage, renderPostNew, renderVolunteerSection,
   renderWardVolunteers, type NewPostValues, type WardVolunteerRow,
@@ -265,7 +266,7 @@ async function renderNew(
   error?: string,
 ): Promise<Response> {
   const spaces = await postSpacesOf(c.env, lc.ward.id, cat, lc.user.id);
-  return c.html(renderPostNew({ user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, category: cat, spaces, values, error }), error ? 400 : 200);
+  return c.html(renderPostNew({ user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, category: cat, spaces, values, error }), error ? 400 : 200);
 }
 
 // ---------------------------------------------------------------- Discord channel announcements
@@ -315,7 +316,7 @@ volRoutes.get('/w/:wardId/vol/new', requireAuth(), async (c) => {
       const owned = creatable.filter((x) => snap.owningSpaceIds(x.id).includes(space));
       if (owned.length) list = owned;
     }
-    return c.html(renderCategoryPicker({ user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, categories: list }));
+    return c.html(renderCategoryPicker({ user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, categories: list }));
   }
   if (!creatable.some((x) => x.id === categoryId)) return c.text('Forbidden', 403);
   const cat = await getCategory(c.env, lc.ward.id, categoryId);
@@ -512,7 +513,7 @@ async function renderPublic(
   return c.html(
     renderPublicPost({
       post, bringing, now: new Date(), siteKey: c.env.TURNSTILE_SITE_KEY ?? '',
-      publicUrl: `${c.env.APP_URL}/v/${post.public_id}`, ...extra,
+      publicUrl: `${c.env.APP_URL}/v/${post.public_id}`, theme: themeFor(post.ward), ...extra,
     }),
     status,
   );
@@ -568,7 +569,7 @@ volRoutes.post('/v/:publicId/signup', async (c) => {
   noindex(c);
   if (pre !== 'ok') {
     return c.html(
-      renderSignupResult({ result: pre, postTitle: post.title, publicId: post.public_id, prefix: post.ward.prefix }),
+      renderSignupResult({ result: pre, postTitle: post.title, publicId: post.public_id, prefix: post.ward.prefix, theme: themeFor(post.ward) }),
       pre === 'rate_limited' ? 429 : 200,
     );
   }
@@ -585,7 +586,7 @@ volRoutes.post('/v/:publicId/signup', async (c) => {
   } catch {
     await job;
   }
-  return c.html(renderSignupResult({ result: 'ok', postTitle: post.title, publicId: post.public_id, prefix: post.ward.prefix }));
+  return c.html(renderSignupResult({ result: 'ok', postTitle: post.title, publicId: post.public_id, prefix: post.ward.prefix, theme: themeFor(post.ward) }));
 });
 
 // ---------------------------------------------------------------- confirm your address
@@ -618,6 +619,7 @@ volRoutes.post('/vol/verify/:token', async (c) => {
     renderPublicNote({
       title: 'Address confirmed',
       prefix: null,
+      theme: out.theme,
       ok: true,
       message: approved
         ? "Thanks — your address is confirmed and you're all set. We've emailed you the details."
@@ -638,7 +640,7 @@ async function linkedSignup(c: Context<AppEnv>, typ: 'vcan' | 'vwd') {
   if (!ward || ward.status !== 'active') return null;
   const sum = await signupSummary(c.env, t.wardId, t.id);
   if (!sum || (await signupDateOver(c.env, sum.signup, now))) return null;
-  return { wardId: t.wardId, ...sum };
+  return { wardId: t.wardId, theme: themeFor(ward), ...sum };
 }
 
 function linkNotFound(c: Context<AppEnv>): Response {
@@ -651,12 +653,12 @@ volRoutes.get('/vol/cancel/:token', async (c) => {
   if (!s) return linkNotFound(c);
   noindex(c);
   if (s.signup.status !== 'waiting' && s.signup.status !== 'confirmed') {
-    return c.html(renderPublicNote({ title: 'Already cancelled', prefix: s.prefix, message: 'This sign-up is no longer active. Nothing more to do.' }));
+    return c.html(renderPublicNote({ title: 'Already cancelled', prefix: s.prefix, theme: s.theme, message: 'This sign-up is no longer active. Nothing more to do.' }));
   }
   return c.html(
     renderConfirmAction({
       title: 'Cancel your sign-up?',
-      prefix: s.prefix,
+      prefix: s.prefix, theme: s.theme,
       intro: `${s.orgName}: ${s.title} — ${s.roleName}, ${s.when}. If you can't come, cancelling lets the organizers know.`,
       action: `/vol/cancel/${encodeURIComponent(c.req.param('token'))}`,
       button: 'Cancel my sign-up',
@@ -674,7 +676,7 @@ volRoutes.post('/vol/cancel/:token', async (c) => {
   return c.html(
     renderPublicNote({
       title: 'Cancelled',
-      prefix: s.prefix,
+      prefix: s.prefix, theme: s.theme,
       ok: true,
       message: out.result === 'cancelled' ? 'Your sign-up is cancelled. Thank you for letting them know.' : 'This sign-up was already cancelled.',
     }),
@@ -686,12 +688,12 @@ volRoutes.get('/vol/withdraw/:token', async (c) => {
   if (!s) return linkNotFound(c);
   noindex(c);
   if (s.signup.status !== 'confirmed' || !s.signup.over_limit) {
-    return c.html(renderPublicNote({ title: 'Nothing to withdraw', prefix: s.prefix, message: 'This offer is no longer active. Nothing more to do.' }));
+    return c.html(renderPublicNote({ title: 'Nothing to withdraw', prefix: s.prefix, theme: s.theme, message: 'This offer is no longer active. Nothing more to do.' }));
   }
   return c.html(
     renderConfirmAction({
       title: 'Withdraw your offer?',
-      prefix: s.prefix,
+      prefix: s.prefix, theme: s.theme,
       intro: `${s.orgName}: ${s.title} — ${s.roleName}, ${s.when}. This role was already full when your sign-up counted. You're welcome to come anyway, or you can withdraw.`,
       action: `/vol/withdraw/${encodeURIComponent(c.req.param('token'))}`,
       button: 'Withdraw my offer',
@@ -708,7 +710,7 @@ volRoutes.post('/vol/withdraw/:token', async (c) => {
   return c.html(
     renderPublicNote({
       title: 'Withdrawn',
-      prefix: s.prefix,
+      prefix: s.prefix, theme: s.theme,
       ok: out.result === 'withdrawn',
       message: out.result === 'withdrawn' ? 'Your offer is withdrawn. Thank you for offering!' : 'This offer is no longer active.',
     }),
@@ -738,7 +740,7 @@ volRoutes.get('/vol/access/:token', async (c) => {
   const ward = v ? await getWardById(c.env, v.ward_id) : null;
   if (!t || !v || !ward || ward.status !== 'active' || !v.email_verified_at || v.approval === 'declined') {
     return c.html(
-      renderPublicNote({ title: 'Link expired', prefix: ward?.prefix ?? null, message: 'This link has expired. You can ask for a new one on the My sign-ups page.' }),
+      renderPublicNote({ title: 'Link expired', prefix: ward?.prefix ?? null, theme: ward?.status === 'active' ? themeFor(ward) : null, message: 'This link has expired. You can ask for a new one on the My sign-ups page.' }),
       400,
     );
   }
@@ -756,7 +758,7 @@ volRoutes.get('/vol/:prefix/me', async (c) => {
   if (!ward) return c.html(notFoundPage('ward'), 404);
   const sess = await getVolunteerSession(c);
   if (!sess || sess.ward.id !== ward.id) {
-    return c.html(renderMineSignedOut({ prefix: ward.prefix, wardName: ward.name, siteKey: c.env.TURNSTILE_SITE_KEY ?? '' }));
+    return c.html(renderMineSignedOut({ prefix: ward.prefix, wardName: ward.name, siteKey: c.env.TURNSTILE_SITE_KEY ?? '', theme: themeFor(ward) }));
   }
   const now = new Date();
   const approved = sess.volunteer.approval === 'approved';
@@ -767,7 +769,7 @@ volRoutes.get('/vol/:prefix/me', async (c) => {
     : [];
   return c.html(
     renderMine({
-      prefix: ward.prefix, wardName: ward.name, name: sess.volunteer.name, email: sess.volunteer.email, approved,
+      theme: themeFor(ward), prefix: ward.prefix, wardName: ward.name, name: sess.volunteer.name, email: sess.volunteer.email, approved,
       signups, others, discordHtml: await discordCard(c, sess), notice: noticeFor(c.req.query('n')),
     }),
   );
@@ -798,7 +800,7 @@ volRoutes.post('/vol/:prefix/me/link', async (c) => {
   const ip = clientIp(c);
   if (!(await verifyTurnstile(c.env, str(b['cf-turnstile-response']), ip))) {
     return c.html(
-      renderMineSignedOut({ prefix: ward.prefix, wardName: ward.name, siteKey, error: "We couldn't complete the bot check. Please try again." }),
+      renderMineSignedOut({ prefix: ward.prefix, wardName: ward.name, siteKey, theme: themeFor(ward), error: "We couldn't complete the bot check. Please try again." }),
       400,
     );
   }
@@ -813,7 +815,7 @@ volRoutes.post('/vol/:prefix/me/link', async (c) => {
     }
   }
   // Always the same answer, so the form can't be used to learn who has signed up.
-  return c.html(renderLinkSent({ prefix: ward.prefix, wardName: ward.name }));
+  return c.html(renderLinkSent({ prefix: ward.prefix, wardName: ward.name, theme: themeFor(ward) }));
 });
 
 volRoutes.post('/vol/:prefix/me/cancel/:signupId', async (c) => {
@@ -875,11 +877,11 @@ volRoutes.get('/vol/discord/callback', async (c) => {
     !sess || !st || st.typ !== 'vdc' || st.exp < Math.floor(Date.now() / 1000) || !state || st.state !== state ||
     st.vid !== sess.volunteer.id || st.wid !== sess.ward.id || sess.volunteer.approval !== 'approved' || !code
   ) {
-    return c.html(renderPublicNote({ title: 'Discord not connected', prefix: sess?.ward.prefix ?? null, message: 'That didn’t work. Please try Connect Discord again from My sign-ups.' }), 400);
+    return c.html(renderPublicNote({ title: 'Discord not connected', prefix: sess?.ward.prefix ?? null, theme: sess ? themeFor(sess.ward) : null, message: 'That didn’t work. Please try Connect Discord again from My sign-ups.' }), 400);
   }
   const discordId = await exchangeDiscordCode(c.env, code);
   if (!discordId) {
-    return c.html(renderPublicNote({ title: 'Discord not connected', prefix: sess.ward.prefix, message: 'Discord didn’t confirm your account. Please try again.' }), 502);
+    return c.html(renderPublicNote({ title: 'Discord not connected', prefix: sess.ward.prefix, theme: themeFor(sess.ward), message: 'Discord didn’t confirm your account. Please try again.' }), 502);
   }
   await c.env.DB.prepare(`UPDATE volunteers SET discord_user_id = ? WHERE id = ? AND ward_id = ?`)
     .bind(discordId, sess.volunteer.id, sess.ward.id)
@@ -962,7 +964,7 @@ volRoutes.get('/w/:wardId/volunteers', requireAuth(), async (c) => {
     .all<WardVolunteerRow>();
   return c.html(
     renderWardVolunteers({
-      user: lc.user, wardId: lc.ward.id, wardName: lc.ward.name, volunteers: rows.results ?? [],
+      user: lc.user, accent: wardAccent(lc.ward), wardId: lc.ward.id, wardName: lc.ward.name, volunteers: rows.results ?? [],
       notice: c.req.query('ok') ? 'Saved.' : undefined,
     }),
   );

@@ -28,6 +28,7 @@ import { SELF } from 'cloudflare:test';
 import { asUser, countQueries, env } from './helpers';
 import { insertPost, makeServiceCast, type ServiceCast } from './serviceCast';
 import { newId } from '../src/lib/ids';
+import { makeLinkToken } from '../src/lib/volSession';
 
 const MAX = 30;
 // getPost (5 statements) + its sign-ups + its warnings; the view check itself adds none.
@@ -135,5 +136,57 @@ describe('My service opportunities: statements per post', () => {
     await add10Posts(c);
     const after = await viewCount(`/w/${c.wardId}/service/mine`, c.rsPres);
     expect((after - before) / 10, `${before} with 1 post, ${after} with 11`).toBeLessThanOrEqual(PER_POST_MINE);
+  }, 30_000);
+});
+
+// Ward themes (plan 2026-12-01-wardforward-ward-themes, Task 6): the theme rides along with the
+// ward row each page already reads, so a theme adds no statement to a public page.
+describe('public pages: a ward theme adds no D1 statement', () => {
+  async function publicCount(path: string, headers: Record<string, string> = {}): Promise<number> {
+    let status = 0;
+    let html = '';
+    const n = await countQueries(async () => {
+      const res = await SELF.fetch(`http://localhost${path}`, { headers });
+      status = res.status;
+      html = await res.text();
+    });
+    expect(status, path).toBe(200);
+    return n + (html.includes('id="wf-theme"') ? 1000 : 0);
+  }
+
+  it('/p, /serve, /help, /v and a signed-in /vol/<prefix>/me count the same with and without a theme', async () => {
+    const c = await makeServiceCast();
+    const postId = await insertPost(c.wardId, { spaceId: c.spaces['relief-society']!, categoryId: c.cat.meal!.id, createdBy: c.rsPres, title: 'Meals' });
+    const pub = await env.DB.prepare(`SELECT public_id FROM vol_posts WHERE id = ?`).bind(postId).first<{ public_id: string }>();
+    const ward = await env.DB.prepare(`SELECT prefix FROM wards WHERE id = ?`).bind(c.wardId).first<{ prefix: string }>();
+    // A verified, approved volunteer and their session cookie.
+    const vid = newId('vv');
+    await env.DB.prepare(
+      `INSERT INTO volunteers (id, ward_id, email, name, approval, email_verified_at) VALUES (?, ?, ?, 'Quinn Example', 'approved', datetime('now'))`,
+    )
+      .bind(vid, c.wardId, `quinn-${vid}@example.com`)
+      .run();
+    const tok = await makeLinkToken(env, { typ: 'vacc', wardId: c.wardId, id: vid });
+    const res = await SELF.fetch(`http://localhost/vol/access/${tok}`, { redirect: 'manual' });
+    const cookie = `wardforward_vol=${(res.headers.get('set-cookie') ?? '').match(/wardforward_vol=([^;]+)/)![1]}`;
+    const pages: Array<[string, Record<string, string>]> = [
+      [`/p/${ward!.prefix}`, {}],
+      [`/serve/${ward!.prefix}`, {}],
+      [`/help/${ward!.prefix}`, {}],
+      [`/v/${pub!.public_id}`, {}],
+      [`/vol/${ward!.prefix}/me`, { cookie }],
+    ];
+    const before: number[] = [];
+    for (const [p, h] of pages) before.push(await publicCount(p, h));
+    await env.DB.prepare(
+      `UPDATE wards SET theme_accent = '#1d5c3a', theme_fonts = 'modern', theme_band_hash = '0123456789abcdef',
+              theme_band_type = 'image/png', theme_icon_hash = 'fedcba9876543210' WHERE id = ?`,
+    )
+      .bind(c.wardId)
+      .run();
+    for (const [i, [p, h]] of pages.entries()) {
+      // +1000 marks a themed page, so this also proves each page did pick the theme up.
+      expect(await publicCount(p, h), p).toBe(before[i]! + 1000);
+    }
   }, 30_000);
 });

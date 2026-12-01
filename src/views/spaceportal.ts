@@ -8,6 +8,7 @@ import { esc, mdLite } from '../lib/html';
 import { safeHref, displayUrl } from '../lib/urls';
 import { qrSvg } from '../lib/qr';
 import { layout } from './layout';
+import { wardAccent } from '../lib/theme';
 
 function cardHtml(c: PortalCard): string {
   const href = safeHref(c.short_url ?? c.destination);
@@ -131,6 +132,7 @@ export function renderSpacePortal(o: {
   const cardsHtml = cards.length ? cards.map(cardHtml).join('') : '<p class="muted">No deliverables published here yet.</p>';
 
   return layout({
+    accent: wardAccent(ward),
     title: `${ward.name} — ${space.name}`,
     userEmail: user.email,
     body: `<h1>${esc(space.name)}</h1>
@@ -219,6 +221,7 @@ export function renderArchivedTasks(
         .join('')
     : '<p class="muted">No archived tasks.</p>';
   return layout({
+    accent: wardAccent(ward),
     title: `${space.name} — Archived tasks`,
     userEmail: user.email,
     body: `<h1>Archived tasks</h1>
@@ -235,6 +238,7 @@ export function renderBlockForm(
 ): string {
   const base = `/w/${esc(ward.id)}/space/${esc(space.id)}`;
   return layout({
+    accent: wardAccent(ward),
     title: 'Edit block',
     userEmail: user.email,
     body: `<h1>Edit note</h1>

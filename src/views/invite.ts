@@ -4,6 +4,7 @@ import { esc } from '../lib/html';
 import type { BatchProgress } from '../lib/invitations';
 import type { PostFull } from '../lib/volPosts';
 import { layout } from './layout';
+import { wardAccent, type WardTheme } from '../lib/theme';
 
 const STATUS_TEXT: Record<string, string> = {
   preparing: 'Getting ready…',
@@ -21,6 +22,7 @@ function header(post: PostFull): string {
 export function renderInviteForm(o: { user: SessionUser; post: PostFull; list?: string; note?: string; error?: string }): string {
   const base = `/w/${esc(o.post.ward_id)}/vol/${esc(o.post.id)}/invite`;
   return layout({
+    accent: wardAccent(o.post.ward),
     title: 'Invite people by email',
     userEmail: o.user.email,
     body: `<h1>Invite people by email</h1>
@@ -53,6 +55,7 @@ export function renderInvitePreview(o: {
   const hidden = `<input type="hidden" name="list" value="${esc(o.toSend.join('\n'))}">
     <input type="hidden" name="note" value="${esc(o.note)}">`;
   return layout({
+    accent: wardAccent(o.post.ward),
     title: 'Check your invitations',
     userEmail: o.user.email,
     body: `<h1>Check your invitations</h1>
@@ -87,6 +90,7 @@ export function renderInviteProgress(o: { user: SessionUser; post: PostFull; bat
   const b = o.batch;
   const live = b.status === 'sending' || b.status === 'preparing';
   return layout({
+    accent: wardAccent(o.post.ward),
     title: 'Invitations',
     userEmail: o.user.email,
     head: live ? '<meta http-equiv="refresh" content="5">' : '',
@@ -106,8 +110,9 @@ export function renderInviteProgress(o: { user: SessionUser; post: PostFull; bat
 
 // ---------------------------------------------------------------- public unsubscribe
 
-export function renderUnsubConfirm(o: { wardName: string; action: string }): string {
+export function renderUnsubConfirm(o: { wardName: string; action: string; theme?: WardTheme | null }): string {
   return layout({
+    theme: o.theme,
     title: 'Stop service invitations',
     nav: '',
     body: `<h1>Stop service invitations</h1>
@@ -118,8 +123,9 @@ export function renderUnsubConfirm(o: { wardName: string; action: string }): str
   });
 }
 
-export function renderUnsubNote(o: { title: string; message: string; ok?: boolean }): string {
+export function renderUnsubNote(o: { title: string; message: string; ok?: boolean; theme?: WardTheme | null }): string {
   return layout({
+    theme: o.theme,
     title: o.title,
     nav: '',
     body: `<h1>${esc(o.title)}</h1><div class="${o.ok ? 'ok' : 'card'}">${esc(o.message)}</div>`,

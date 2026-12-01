@@ -7,6 +7,7 @@ import { isDateOver, isPostOver, takesChildren, whenText } from '../lib/volPosts
 import { formatWhen } from '../lib/wardTime';
 import { layout } from './layout';
 import { fillBar, fillText, VOL_CSS } from './volCommon';
+import type { WardTheme } from '../lib/theme';
 
 export function publicNav(prefix: string): string {
   return `<a href="/vol/${esc(prefix)}/me">My sign-ups</a>`;
@@ -64,6 +65,7 @@ export function renderPublicPost(o: {
   publicUrl: string;
   error?: string;
   values?: SignupFormValues;
+  theme?: WardTheme | null; // the ward's theme (public page)
 }): string {
   const { post, now } = o;
   const tz = post.ward.timezone;
@@ -120,6 +122,7 @@ export function renderPublicPost(o: {
 
   return layout({
     title: `${post.org_name} · ${post.title}`,
+    theme: o.theme,
     nav: publicNav(post.ward.prefix),
     head: ogHead(post, o.publicUrl) + VOL_CSS + (over ? '' : TURNSTILE_SCRIPT),
     body: `<p class="muted" style="margin:0">${esc(post.ward.name)} · ${esc(post.org_name)}</p>
@@ -134,9 +137,10 @@ export function renderPublicPost(o: {
 }
 
 // A small page for the public side (results, emailed-link landings).
-export function publicMessagePage(o: { title: string; prefix: string | null; body: string }): string {
+export function publicMessagePage(o: { title: string; prefix: string | null; body: string; theme?: WardTheme | null }): string {
   return layout({
     title: o.title,
+    theme: o.theme,
     nav: o.prefix ? publicNav(o.prefix) : '',
     body: o.body,
   });
@@ -163,12 +167,13 @@ const SCREEN_COPY: Record<string, { title: string; body: string }> = {
   rate_limited: { title: 'Please try again later', body: 'We’re getting a lot of sign-ups right now. Please try again in a little while.' },
 };
 
-export function renderSignupResult(o: { result: string; postTitle: string; publicId: string; prefix: string }): string {
+export function renderSignupResult(o: { result: string; postTitle: string; publicId: string; prefix: string; theme?: WardTheme | null }): string {
   const onScreen = SCREEN_COPY[o.result];
   const copy = onScreen ?? CHECK_EMAIL;
   return publicMessagePage({
     title: copy.title,
     prefix: o.prefix,
+    theme: o.theme,
     body: `<h1>${esc(copy.title)}</h1>
       <div class="${onScreen ? 'card' : 'ok'}">${esc(copy.body)}</div>
       <p><a href="/v/${esc(o.publicId)}">Back to “${esc(o.postTitle)}”</a> · <a href="/vol/${esc(o.prefix)}/me">My sign-ups</a></p>`,
@@ -184,10 +189,12 @@ export function renderConfirmAction(o: {
   action: string;
   button: string;
   danger?: boolean;
+  theme?: WardTheme | null; // the ward's theme (public page)
 }): string {
   return publicMessagePage({
     title: o.title,
     prefix: o.prefix,
+    theme: o.theme,
     body: `<h1>${esc(o.title)}</h1>
       <div class="card"><p>${esc(o.intro)}</p>
         <form method="post" action="${esc(o.action)}"><button class="btn${o.danger ? ' danger' : ''}" type="submit">${esc(o.button)}</button></form>
@@ -195,10 +202,11 @@ export function renderConfirmAction(o: {
   });
 }
 
-export function renderPublicNote(o: { title: string; prefix: string | null; message: string; ok?: boolean }): string {
+export function renderPublicNote(o: { title: string; prefix: string | null; message: string; ok?: boolean; theme?: WardTheme | null }): string {
   return publicMessagePage({
     title: o.title,
     prefix: o.prefix,
+    theme: o.theme,
     body: `<h1>${esc(o.title)}</h1><div class="${o.ok ? 'ok' : 'card'}">${esc(o.message)}</div>
       ${o.prefix ? `<p><a href="/vol/${esc(o.prefix)}/me">My sign-ups</a></p>` : ''}`,
   });

@@ -51,6 +51,7 @@ function flash(notice?: string, error?: string): string {
 
 export function renderServiceHub(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   wardName: string;
   canCreate: boolean;
@@ -90,6 +91,7 @@ export function renderServiceHub(o: {
         </form></details>`
     : '';
   return layout({
+    accent: o.accent,
     title: 'Service',
     userEmail: o.user.email,
     head: SERVICE_CSS,
@@ -109,6 +111,7 @@ export function renderServiceHub(o: {
 
 export function renderCategoryPage(o: {
   user: SessionUser;
+  accent?: string | null; // the ward's accent, top bar only (src/lib/theme.ts wardAccent)
   wardId: string;
   cat: CategoryFull;
   candidates: Array<{ user_id: string; email: string; name: string | null }>;
@@ -214,6 +217,7 @@ export function renderCategoryPage(o: {
     : '';
 
   return layout({
+    accent: o.accent,
     title: cat.name,
     userEmail: o.user.email,
     head: SERVICE_CSS,
@@ -269,11 +273,12 @@ function mineCard(wardId: string, it: MineItem): string {
   </div>`;
 }
 
-export function renderServiceMine(o: { user: SessionUser; wardId: string; wardName: string; items: MineItem[] }): string {
+export function renderServiceMine(o: { user: SessionUser; wardId: string; wardName: string; items: MineItem[]; accent?: string | null }): string {
   const w = esc(o.wardId);
   const upcoming = o.items.filter((i) => !i.past);
   const past = o.items.filter((i) => i.past);
   return layout({
+    accent: o.accent,
     title: 'My service opportunities',
     userEmail: o.user.email,
     head: VOL_CSS + SERVICE_CSS,

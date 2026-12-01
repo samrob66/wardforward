@@ -3,6 +3,7 @@ import type { WardRow } from '../lib/wards';
 import type { StartHere, StartHereRow, StepStatus } from '../lib/startHere';
 import { esc } from '../lib/html';
 import { layout } from './layout';
+import { wardAccent } from '../lib/theme';
 
 // The Executive Secretary's Start here page and its ward home card (spec §4).
 
@@ -49,6 +50,7 @@ export function renderStartHere(user: SessionUser, ward: WardRow, sh: StartHere)
        <ol class="steps">${sh.rows.map((r) => stepRow(ward.id, r)).join('')}</ol>`
     : `<p class="muted">No setup steps are published yet.</p>`;
   return layout({
+    accent: wardAccent(ward),
     title: `${ward.name} — Start here`,
     userEmail: user.email,
     head: STYLE,

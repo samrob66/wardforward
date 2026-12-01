@@ -5,6 +5,7 @@ import type { MySignup } from '../lib/volSignup';
 import type { PostSummary } from '../lib/volPosts';
 import { layout } from './layout';
 import { fillBar, VOL_CSS } from './volCommon';
+import type { WardTheme } from '../lib/theme';
 
 const TURNSTILE_SCRIPT = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
 
@@ -14,9 +15,10 @@ function nav(prefix: string, signedIn: boolean): string {
     : '';
 }
 
-export function renderMineSignedOut(o: { prefix: string; wardName: string; siteKey: string; error?: string }): string {
+export function renderMineSignedOut(o: { prefix: string; wardName: string; siteKey: string; error?: string; theme?: WardTheme | null }): string {
   return layout({
     title: 'My sign-ups',
+    theme: o.theme,
     nav: nav(o.prefix, false),
     head: TURNSTILE_SCRIPT,
     body: `<h1>My sign-ups</h1>
@@ -32,9 +34,10 @@ export function renderMineSignedOut(o: { prefix: string; wardName: string; siteK
   });
 }
 
-export function renderLinkSent(o: { prefix: string; wardName: string }): string {
+export function renderLinkSent(o: { prefix: string; wardName: string; theme?: WardTheme | null }): string {
   return layout({
     title: 'Check your email',
+    theme: o.theme,
     nav: '',
     body: `<h1>Check your email</h1>
       <div class="ok">If that address has sign-ups here, we've emailed a link to it. The link works for 30 days.</div>
@@ -76,6 +79,7 @@ export function renderMine(o: {
   others: PostSummary[];
   discordHtml?: string;
   notice?: string;
+  theme?: WardTheme | null; // the ward's theme (public page)
 }): string {
   const upcoming = o.signups.filter((s) => s.upcoming);
   const past = o.signups.filter((s) => !s.upcoming);
@@ -93,6 +97,7 @@ export function renderMine(o: {
     : '';
   return layout({
     title: 'My sign-ups',
+    theme: o.theme,
     nav: nav(o.prefix, true),
     head: VOL_CSS,
     body: `<h1>My sign-ups</h1>

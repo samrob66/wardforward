@@ -4,6 +4,7 @@ import type { AppEnv, PortalData } from './types';
 import { normalizeSlug } from './lib/slug';
 import { getWardByPrefix, getPublicSpace, getPortalCards } from './lib/db';
 import { normalizeHttpUrl } from './lib/urls';
+import { themeFor } from './lib/theme';
 import { renderPortal } from './views/portal';
 import { renderPortalPrint, isPrintSize, type PrintSize } from './views/portalprint';
 import { notFoundPage } from './views/notfound';
@@ -1150,6 +1151,8 @@ async function loadPortal(
     shareUrl: space.share_url,
     sections: await getPortalSections(c.env, ward.id, space.id),
     service,
+    // The ward's theme (read with the ward row; renderPortalPrint ignores it).
+    theme: themeFor(ward),
   };
 }
 
