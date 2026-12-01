@@ -34,6 +34,22 @@ the fixed 90-day life (`LEADER_LINK_DAYS`).
    address for Sign in with Google (an alias like a second domain won't match), the problem Sam
    hit. No GP_VERSION change unless a sheet change is needed.
 
+## Also: "Use a different account" (Sam, 2026-12-01, screenshot: "It won't let go of this email")
+
+On the sign-in project's page, "Signed in as <another Google account>. … Not you? Use a different
+account" keeps coming back with the same account: Google runs Apps Script web apps as the
+browser's **first (default)** signed-in Google account and ignores the account chooser for them.
+Fix the page's wording instead of promising what Google won't do:
+- Replace "Not you? Use a different account" with a short "Wrong account?" note: Google uses the
+  first account you signed in to in this browser. Open the leader page in a private (incognito)
+  window and sign in there with your leader account, or sign out of Google and sign in with your
+  leader account first; or use "Email me a leader link" instead.
+- When the signed-in address isn't on the Leaders tab, the leader page's refusal names that
+  address ("Google signed you in as …, which isn't on the ward leader list") and shows the same
+  note plus the email box. (The sign-in project's answer already carries the email inside the
+  signed pass; never show it anywhere else or log it beyond today's rules.)
+- Check the claim in a test fixture only; nothing here signs in to Google.
+
 ## Tests
 
 - A link used on day 80 still works on day 150; one unused for 91 days doesn't.
