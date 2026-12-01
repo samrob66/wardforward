@@ -350,7 +350,7 @@ Notion Master Tasks (Area `Wardest.com`) tracks the same list.
    links. Nothing had been deployed, so `db/schema.sql` was edited in place, with no migration.
    Verified locally on a fresh D1: portal, print, share-link set/clear/reject, deliverable
    create/reject, short-link permissions, file upload, and print for a non-public portal.
-2. **Deploy.** **Deploy-ready 2026-12-01** (spec
+2. **Deploy.** ✅ **DEPLOYED 2026-12-01** (version 4aabd1b4; checked live: sign-in, operator, M44 superadmin, invite email, Turnstile, /privacy; OAuth app published). Was: **Deploy-ready 2026-12-01** (spec
    `docs/superpowers/specs/2026-12-01-wardforward-deploy-prep-design.md`, plan
    `docs/superpowers/plans/2026-12-01-wardforward-deploy-prep.md`): production `wrangler.toml`
    (account id, `[vars]` with `OPERATOR_EMAILS = sam.roberts@wirebriar.com` and
