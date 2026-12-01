@@ -9611,6 +9611,8 @@ function gpTenMinute(e) {
       ['outbox', drainOutbox_],
       ['leader links', processLeaderLinkTicks_],
       ['counts', refreshAllFilled_],
+      // 2.11 (decision 38): after counts, so Discord shows the fresh Filled.
+      ['discord', discordSync_],
       ['needs help soon', writeNeedsHelpTab_],
     ]);
   });
@@ -9839,6 +9841,318 @@ function discordCall_(catId, method, messageId, payload) {
   if (code >= 400 || code < 200) discordErr_(catId, code);
   else if (prop_(DISCORD_ERR_PREFIX + catId) !== null) deleteProp_(DISCORD_ERR_PREFIX + catId);
   return { code: code, id: method === 'get' ? '' : id, retryAfterMs: retryAfterMs };
+}
+
+// ---------- the message and the 10-minute job's discord part ----------
+
+/** A claim (state posting) older than this is taken as a run that stopped before Discord answered. */
+var DISCORD_CLAIM_MINUTES = 30;
+var DISCORD_AUTO_BY = 'Discord auto-post';
+
+/**
+ * The Posts column Discord message, read: {cat, id, fp, state, at} (state live, cancelled, ended or
+ * gone; posting while a run sends the first message), or null when blank or unreadable.
+ */
+function discordState_(post) {
+  var raw = String((post && post['Discord message']) == null ? '' : post['Discord message']).trim();
+  if (!raw) return null;
+  var o = null;
+  try {
+    o = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  var str = function (v) {
+    return String(v == null ? '' : v);
+  };
+  return { cat: str(o.cat), id: str(o.id), fp: str(o.fp), state: str(o.state), at: str(o.at) };
+}
+
+/** The column's text: {"cat", "id", "fp", "state"} (and "at" for a claim). Never a webhook. */
+function discordStateText_(st) {
+  var o = { cat: st.cat, id: st.id, fp: st.fp, state: st.state };
+  if (st.at) o.at = st.at;
+  return JSON.stringify(o);
+}
+
+/** A claim another run made more than DISCORD_CLAIM_MINUTES ago (or unreadable): free again. */
+function discordStaleClaim_(st) {
+  if (!st || st.state !== 'posting') return false;
+  return !isLocalDTStr_(st.at) || minutesBetween_(st.at, nowLocal_()) > DISCORD_CLAIM_MINUTES;
+}
+
+/**
+ * The spots line of a message, from Slots rows (today or later; Filled is what the counts part
+ * just wrote). One date: "6 of 10 spots open" (each role open = Needed - Filled, never below 0);
+ * a role with blank or 0 Needed has no limit, so its date says "Spots open". Several dates:
+ * "Spots open on 4 of 6 dates". Nothing open: "Full, thank you!". No slots: ''.
+ */
+function spotsLine_(slots) {
+  var byDate = {};
+  (slots || []).forEach(function (sl) {
+    var d = normDate(sl.Date);
+    if (!d) return;
+    var b = byDate[d] || (byDate[d] = { open: 0, needed: 0, unlimited: false });
+    var needed = Number(sl.Needed) || 0;
+    if (needed <= 0) {
+      b.unlimited = true;
+      return;
+    }
+    b.needed += needed;
+    b.open += Math.max(0, needed - (Number(sl.Filled) || 0));
+  });
+  var dates = Object.keys(byDate);
+  if (!dates.length) return '';
+  if (dates.length === 1) {
+    var one = byDate[dates[0]];
+    if (one.unlimited) return 'Spots open';
+    if (!one.open) return 'Full, thank you!';
+    return one.open + ' of ' + one.needed + (one.needed === 1 ? ' spot open' : ' spots open');
+  }
+  var open = dates.filter(function (d) {
+    return byDate[d].unlimited || byDate[d].open > 0;
+  }).length;
+  return open ? 'Spots open on ' + open + ' of ' + dates.length + ' dates' : 'Full, thank you!';
+}
+
+/**
+ * The message for a post: one embed (title linked to the public page, description, the category
+ * Picture when it is a safe https image) and allowed_mentions {parse: []}. mode 'live': the Public
+ * note (or the category's name), then "When:" with the dates from today on and the spots line
+ * ("Sign-ups are closed." when Closed); 'cancelled' and 'ended' say so. Only what the public post
+ * page shows: never Private details, Family emails, Coordinate with, meal fields or names.
+ */
+function discordEmbed_(s, post, slots, category, mode) {
+  var title = String(post.Title == null ? '' : post.Title).trim();
+  var embed = {};
+  if (mode === 'cancelled') {
+    embed.title = clip('Cancelled: ' + title, DISCORD_LIMITS.titleMax);
+  } else {
+    embed.title = clip(title, DISCORD_LIMITS.titleMax);
+  }
+  var url = publicPostUrl_(s, post);
+  if (/^https:\/\//i.test(url)) embed.url = url;
+  if (mode === 'cancelled') {
+    embed.description = 'This opportunity was cancelled.';
+  } else if (mode === 'ended') {
+    embed.description = 'This opportunity has ended. Thank you!';
+  } else {
+    var today = todayLocal_();
+    var ahead = (slots || []).filter(function (sl) {
+      return normDate(sl.Date) >= today;
+    });
+    var parts = [];
+    var note = shareNote_(post, category);
+    if (note) parts.push(discordEscape_(note));
+    var when = datesLine_(
+      ahead.map(function (sl) {
+        return sl.Date;
+      })
+    );
+    if (when) {
+      var spots = post.Status === POST_STATUS.closed ? 'Sign-ups are closed.' : spotsLine_(ahead);
+      parts.push('When: ' + when + (spots ? '\n' + spots : ''));
+    }
+    embed.description = clip(parts.join('\n\n'), DISCORD_LIMITS.descMax);
+  }
+  var pic = categoryPicture_(category);
+  if (pic) embed.image = { url: pic };
+  return { embeds: [embed], allowed_mentions: { parse: [] } };
+}
+
+/** A short fingerprint of a message, kept so a message is edited only when its text would change. */
+function discordFp_(payload) {
+  return sha256Hex_(JSON.stringify(payload)).slice(0, 16);
+}
+
+/** Over: Status Past, or its last date is before today. */
+function discordEnded_(post, slots, today) {
+  if (post.Status === POST_STATUS.past) return true;
+  var last = '';
+  (slots || []).forEach(function (sl) {
+    var d = normDate(sl.Date);
+    if (d > last) last = d;
+  });
+  return !!last && last < today;
+}
+
+/**
+ * What the discord part would do now, from one read of Posts and Slots (Categories cached), in
+ * Posts order: [{kind: 'post'|'patch', postId, cat, id, payload, fp, state}].
+ *   post:  no Discord message yet, the category discordReady_, Status Open, Show on Serve on, a
+ *          date today or later and an https public link;
+ *   patch: a live message (through the hook of the category that posted it, whatever the switch,
+ *          the box or the post's category say now) whose text would change, or that now says
+ *          cancelled or ended (then no more edits).
+ */
+function discordPlan_() {
+  var s = settings_();
+  var today = todayLocal_();
+  var slotsByPost = groupBy_(serviceTab_(TAB.slots).rows(), 'Post id');
+  var catsById = indexBy_(categories_(), 'Id');
+  var plan = [];
+  serviceTab_(TAB.posts)
+    .rows()
+    .forEach(function (p) {
+      var slots = slotsByPost[p['Post id']] || [];
+      var cat = catsById[p.Category] || null;
+      var st = discordState_(p);
+      var raw = String(p['Discord message'] == null ? '' : p['Discord message']).trim();
+      if (!raw || discordStaleClaim_(st)) {
+        var upcoming = slots.some(function (sl) {
+          return normDate(sl.Date) >= today;
+        });
+        if (p.Status !== POST_STATUS.open || !isShownOnServe_(p) || !upcoming || !discordReady_(s, cat)) return;
+        var payload = discordEmbed_(s, p, slots, cat, 'live');
+        if (!payload.embeds[0].url) return;
+        plan.push({ kind: 'post', postId: p['Post id'], cat: String(cat.Id), id: '', payload: payload, fp: discordFp_(payload), state: 'live' });
+        return;
+      }
+      if (!st || st.state !== 'live' || !st.id || !st.cat) return;
+      var mode = p.Status === POST_STATUS.cancelled ? 'cancelled' : discordEnded_(p, slots, today) ? 'ended' : 'live';
+      var next = discordEmbed_(s, p, slots, cat, mode);
+      var fp = discordFp_(next);
+      if (mode === 'live' && fp === st.fp) return;
+      plan.push({ kind: 'patch', postId: p['Post id'], cat: st.cat, id: st.id, payload: next, fp: fp, state: mode });
+    });
+  return plan;
+}
+
+/**
+ * Writes a post's Discord message under the lock, from a fresh read of its row. fn(row, state)
+ * returns the changes ({} or null: nothing written). Returns what fn returned.
+ */
+function discordWrite_(postId, fn) {
+  return withLock_(function () {
+    var t = serviceTab_(TAB.posts);
+    var row = t.find('Post id', postId);
+    if (!row) return null;
+    var changes = fn(row, discordState_(row));
+    if (changes && Object.keys(changes).length) t.update(row, changes);
+    return changes;
+  });
+}
+
+/** Takes back this run's claim on a post whose first message was not sent. */
+function discordUnclaim_(postId) {
+  try {
+    discordWrite_(postId, function (row, st) {
+      return st && st.state === 'posting' && !st.id ? { 'Discord message': '' } : null;
+    });
+  } catch (e) {
+    // a claim left behind is free again after DISCORD_CLAIM_MINUTES
+  }
+}
+
+/**
+ * Carries out a plan: each call outside the lock, its post's state written under the lock right
+ * after. A first message is claimed first (state posting, under the lock, from a fresh read of the
+ * row), so a run that overlaps another never posts it twice ("discord duplicate skipped"). At most
+ * DISCORD_LIMITS.callsPerRun calls; a 429 waits its retry_after once a run when that is at most
+ * maxRetryAfterMs, else Discord work stops until the next run. A 404 on an edit: gone (no more
+ * edits). A 401, 403 or 404 on a first message skips that category for the rest of the run. A
+ * fetch that throws stops the run and is thrown (already scrubbed) to runParts_. Log lines carry
+ * the category id and the HTTP status only. Returns the number of calls made.
+ */
+function discordRun_(plan) {
+  var calls = 0;
+  var slept = false;
+  var noHookLogged = {};
+  var deadCats = {};
+  for (var i = 0; i < plan.length && calls < DISCORD_LIMITS.callsPerRun; i++) {
+    var x = plan[i];
+    if (deadCats[x.cat]) continue;
+    if (!discordHook_(x.cat)) {
+      if (!noHookLogged[x.cat]) {
+        noHookLogged[x.cat] = true;
+        log_('discord no channel', 'cat=' + x.cat);
+      }
+      continue;
+    }
+    if (x.kind === 'post' && !discordClaim_(x)) continue;
+    var r;
+    try {
+      calls++;
+      r = discordCall_(x.cat, x.kind, x.id, x.payload);
+      if (r.code === 429 && !slept && r.retryAfterMs > 0 && r.retryAfterMs <= DISCORD_LIMITS.maxRetryAfterMs && calls < DISCORD_LIMITS.callsPerRun) {
+        slept = true;
+        Utilities.sleep(r.retryAfterMs);
+        calls++;
+        r = discordCall_(x.cat, x.kind, x.id, x.payload);
+      }
+    } catch (err) {
+      if (x.kind === 'post') discordUnclaim_(x.postId);
+      throw err;
+    }
+    discordAfter_(x, r, deadCats);
+    if (r.code === 429) break;
+  }
+  return calls;
+}
+
+/** Claims a post for its first message (under the lock); false when another run has it. */
+function discordClaim_(x) {
+  return !!discordWrite_(x.postId, function (row, st) {
+    var raw = String(row['Discord message'] == null ? '' : row['Discord message']).trim();
+    if (raw && !discordStaleClaim_(st)) {
+      log_('discord duplicate skipped', 'cat=' + x.cat);
+      return null;
+    }
+    return { 'Discord message': discordStateText_({ cat: x.cat, id: '', fp: '', state: 'posting', at: nowLocal_() }) };
+  });
+}
+
+/** Records what one call did (under the lock) and logs it: category id and HTTP status only. */
+function discordAfter_(x, r, deadCats) {
+  var ok = r.code >= 200 && r.code < 300;
+  var detail = 'cat=' + x.cat + ' status=' + r.code;
+  if (x.kind === 'post') {
+    if (ok && r.id) {
+      discordWrite_(x.postId, function (row) {
+        var changes = { 'Discord message': discordStateText_({ cat: x.cat, id: r.id, fp: x.fp, state: 'live' }) };
+        // The Progress step is a plain record: ticked once here, a hand untick is left alone.
+        var m = progressMap_(row);
+        if (!(m.discord && typeof m.discord === 'object')) {
+          m.discord = { by: DISCORD_AUTO_BY, at: nowLocal_() };
+          changes.Progress = JSON.stringify(m);
+        }
+        return changes;
+      });
+      log_('discord posted', detail);
+      return;
+    }
+    discordUnclaim_(x.postId);
+    log_('discord failed', detail);
+    if (r.code === 401 || r.code === 403 || r.code === 404) deadCats[x.cat] = true;
+    return;
+  }
+  if (ok) {
+    discordWrite_(x.postId, function (row, st) {
+      if (!st || st.id !== x.id) return null;
+      return { 'Discord message': discordStateText_({ cat: x.cat, id: x.id, fp: x.fp, state: x.state }) };
+    });
+    log_('discord edited', detail);
+  } else if (r.code === 404) {
+    discordWrite_(x.postId, function (row, st) {
+      if (!st || st.id !== x.id) return null;
+      return { 'Discord message': discordStateText_({ cat: x.cat, id: x.id, fp: st.fp, state: 'gone' }) };
+    });
+    log_('discord gone', detail);
+  } else {
+    log_('discord failed', detail);
+    if (r.code === 401 || r.code === 403) deadCats[x.cat] = true;
+  }
+}
+
+/**
+ * The 10-minute job's discord part (after counts, so Filled is fresh): posts each new opportunity
+ * of a ready category once and edits live messages when their text would change. Nothing at all,
+ * not even a Sheet read, while no category has a webhook saved. Returns the number of calls.
+ */
+function discordSync_() {
+  if (!anyDiscordHook_()) return 0;
+  return discordRun_(discordPlan_());
 }
 
 // ===== 14-signin.js =====
@@ -10104,4 +10418,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The pages it links (serve.html, and leader.html from the small Leader sign-in link at its foot,\n  2.10) sit next to index.html in the hub. There is no help.html any more (2.7): request forms are\n  shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .gp-leader-in-wrap { margin: 0.6rem 0 0; font-size: 0.8rem; }\n  .gp-svc .gp-leader-in { color: inherit; opacity: 0.65; text-decoration: underline; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n    <p class=\"gp-leader-in-wrap\"><a class=\"gp-leader-in\" href=\"leader.html\">Leader sign-in</a></p>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "76c57ea7158e";
+var GP_BUILD = "2efb96f59c6b";

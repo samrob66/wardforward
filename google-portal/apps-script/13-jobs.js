@@ -307,6 +307,8 @@ function gpTenMinute(e) {
       ['outbox', drainOutbox_],
       ['leader links', processLeaderLinkTicks_],
       ['counts', refreshAllFilled_],
+      // 2.11 (decision 38): after counts, so Discord shows the fresh Filled.
+      ['discord', discordSync_],
       ['needs help soon', writeNeedsHelpTab_],
     ]);
   });
