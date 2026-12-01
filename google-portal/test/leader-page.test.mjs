@@ -1110,7 +1110,7 @@ describe('leader page: buttons show they are working (2.9.2)', () => {
     expect(page.main.textContent).toContain('Approved.');
   });
 
-  it('pre-approve Add says "Saving…"; Sign out everywhere shows "Working…" on the ••• that opened it', async () => {
+  it('pre-approve Add says "Saving…"; Sign out everywhere shows a spinner on the ••• that opened it', async () => {
     const add = deferred();
     const page = await openLeader({
       whoami: { ...WHOAMI, access: { ...WHOAMI.access, isApprover: true, canManagePreapprove: true } },
@@ -1136,8 +1136,13 @@ describe('leader page: buttons show they are working (2.9.2)', () => {
     const more = page.find((n) => n.attrs['aria-label'] === 'More actions');
     await page.click(more);
     await page.click(page.findAll((n) => /^gp-opt/.test(n.className)).find((n) => n.textContent === 'Sign out everywhere'));
-    expect(more.textContent).toBe('Working…');
+    // An icon-only button shows the spinner alone (the words would not fit in 44px).
+    expect(more.textContent).toBe('');
+    expect(more.children.map((c) => c.className)).toEqual(['gp-spin']);
     expect(more.disabled).toBe(true);
+    // ••• pressed again while signing out does nothing (and never throws).
+    await page.click(more);
+    expect(page.calls.filter((c) => c[0] === 'signOutEverywhere')).toHaveLength(1);
     out.resolve({ ok: true, message: 'Signed out. A new link is on its way.' });
     await page.settle();
     expect(page.main.textContent).toContain('Signed out. A new link is on its way.');
@@ -1159,5 +1164,111 @@ describe('leader page: buttons show they are working (2.9.2)', () => {
     await page.settle();
     expect(sw.disabled).toBe(false);
     expect(sw.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('leader page: review round 1 (2.9.2)', () => {
+  it('Add dates says "Opening…" while the post loads, sends one getPost, then opens the form', async () => {
+    const d = deferred();
+    const empty = post({ slots: [], signups: [], status: 'Draft' });
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [empty] }, getPost: () => d.promise });
+    await page.openPost();
+    const add = page.button('Add dates');
+    add.fire('click');
+    add.fire('click');
+    await page.settle();
+    expect(add.textContent).toBe('Opening…');
+    expect(add.disabled).toBe(true);
+    expect(page.calls.filter((c) => c[0] === 'getPost')).toHaveLength(1);
+    d.resolve({ ok: true, post: empty });
+    await page.settle();
+    expect(page.find((n) => n.id === 'gp-title-in')).toBeTruthy();
+  });
+
+  for (const label of ['Edit', 'Copy this post']) {
+    it(`••• > ${label}: the ••• shows a spinner while the post loads; one getPost`, async () => {
+      const d = deferred();
+      const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, getPost: () => d.promise });
+      await page.openPost();
+      const more = page.find((n) => n.attrs['aria-label'] === 'More actions');
+      await page.click(more);
+      await page.click(page.findAll((n) => /^gp-opt/.test(n.className)).find((n) => n.textContent === label));
+      expect(more.disabled).toBe(true);
+      expect(more.children.map((c) => c.className)).toEqual(['gp-spin']);
+      // ••• again while it loads: nothing opens, nothing is sent.
+      await page.click(more);
+      expect(page.calls.filter((c) => c[0] === 'getPost')).toHaveLength(1);
+      d.resolve({ ok: true, post: post() });
+      await page.settle();
+      expect(page.find((n) => n.id === 'gp-title-in')).toBeTruthy();
+    });
+  }
+
+  it('while Approve waits, Decline on the same line is held and sends nothing', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, decide: () => d.promise });
+    await page.openPost();
+    const row = personRows(page).find((r) => r.children[0].textContent === 'Brother New');
+    const approve = row.all().find((n) => n.tagName === 'button' && n.textContent === 'Approve');
+    const decline = row.all().find((n) => n.tagName === 'button' && n.textContent === 'Decline');
+    let asked = 0;
+    page.window.confirm = () => {
+      asked++;
+      return true;
+    };
+    approve.fire('click');
+    await page.settle();
+    expect(decline.disabled).toBe(true);
+    decline.fire('click');
+    await page.settle();
+    expect(asked).toBe(0);
+    expect(page.calls.filter((c) => c[0] === 'decide')).toHaveLength(1);
+    d.resolve({ ok: false, error: 'Busy, please try again.' });
+    await page.settle();
+  });
+
+  it('a failed Approve gives both buttons back', async () => {
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, decide: () => Promise.reject(new Error('offline')) });
+    await page.openPost();
+    const row = personRows(page).find((r) => r.children[0].textContent === 'Brother New');
+    const approve = row.all().find((n) => n.tagName === 'button' && n.textContent === 'Approve');
+    const decline = row.all().find((n) => n.tagName === 'button' && n.textContent === 'Decline');
+    approve.fire('click');
+    await page.settle();
+    expect(approve.disabled).toBe(false);
+    expect(approve.textContent).toBe('Approve');
+    expect(decline.disabled).toBe(false);
+  });
+
+  it('Volunteers: while Revoke waits, the row\'s other buttons are held', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: BISHOPRIC, decideVolunteer: () => d.promise });
+    await page.click(page.tab('Volunteers'));
+    const row = vrows(page).find((r) => vname(r) === 'Marcus Example');
+    const [approve, decline] = row.all().filter((n) => n.tagName === 'button');
+    expect([approve.textContent, decline.textContent]).toEqual(['Approve', 'Decline']);
+    decline.fire('click');
+    await page.settle();
+    expect(decline.textContent).toBe('Working…');
+    expect(approve.disabled).toBe(true);
+    approve.fire('click');
+    await page.settle();
+    expect(page.calls.filter((c) => c[0] === 'decideVolunteer')).toHaveLength(1);
+    d.resolve({ ok: true, message: 'Declined.' });
+    await page.settle();
+  });
+
+  it('••• after Sign out on this device does nothing and never throws', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, signOutDevice: () => d.promise });
+    const more = page.find((n) => n.attrs['aria-label'] === 'More actions');
+    await page.click(more);
+    await page.click(page.findAll((n) => /^gp-opt/.test(n.className)).find((n) => n.textContent === 'Sign out on this device'));
+    expect(() => more.fire('click')).not.toThrow();
+    await page.settle();
+    expect(page.findAll((n) => /^gp-opt/.test(n.className))).toEqual([]);
+    d.resolve({ ok: true });
+    await page.settle();
+    expect(page.main.textContent).toContain('You are signed out on this device.');
   });
 });

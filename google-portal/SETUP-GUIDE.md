@@ -948,15 +948,15 @@ Do this before the ward starts using the portal.
 
 **A. Make a test opportunity**
 
-- [ ] Open your leader link. The page says *Signed in as …* and shows the tabs **My
-      opportunities**, **Waiting for approval**, **Needs help soon** (ward council and
-      bishopric), **New opportunity** and **Volunteers** (every leader since 2.5).
-- [ ] **New opportunity**: Category **Service project** (Category comes first; it has no
+- [ ] Open your leader link. The page says *Signed in as …* and shows the tabs along the
+      bottom: **Opportunities**, **Waiting** (leaders who approve), **New**, **Short soon**
+      (ward council and bishopric), **Volunteers** and **Forms** (every leader).
+- [ ] **New**: Category **Service project** (Category comes first; it has no
       owning organization, so any leader who makes opportunities may use it), tick **Sisters**,
       a title, two dates (**tomorrow** and **in three days**), each with role `Bring a meal`,
-      how many `1`, and private details `Test address`. **Save as draft**. It shows under My
-      opportunities as **Draft** and is not on the serve page.
-- [ ] **Edit** it and **Publish**. Copy the public link.
+      how many `1`, and private details `Test address`. **Save draft**. It shows under
+      **Opportunities** as **Draft** and is not on the serve page.
+- [ ] Open it, **•••** > **Edit**, and **Publish**. Copy the public link.
 - [ ] Open the serve page (short link) **on a phone**: the card shows the Service project icon 🛠️ above
       its title and a fill bar. A post for **one** audience shows under that audience (on a
       computer **Brothers** and **Sisters** sit side by side; on the phone they are stacked). A
@@ -978,9 +978,9 @@ Do this before the ward starts using the portal.
 - [ ] Now take the place yourself: with **your own** address, sign up for tomorrow's role. The
       page says the very same sentence, and you get *You're signed up* at once, with **Test
       address** in it (leaders skip approval). The role shows **Filled ✓**.
-- [ ] Leader page > **Waiting for approval**: test address A is listed with its email and
+- [ ] Leader page > **Waiting**: test address A is listed with its email and
       *first signed up for* your test post. Click **Approve** (or click it on the person's line
-      on the post under My opportunities: the same thing). It says *Approved. 1 sign-up
+      on the post under **Opportunities**: the same thing). It says *Approved. 1 sign-up
       now counts.* In the Service Sheet's **Volunteers** tab, A's row says **Approved**, with
       your name in **Decided by** and the time in **Decided at**.
 - [ ] Address A gets *You're approved to serve* and *Thank you: … already has the people it
@@ -1018,7 +1018,7 @@ Do this before the ward starts using the portal.
 - [ ] Run **gpHourly**. Because B's role starts within 48 hours, the organization's leaders
       and the bishopric each get *Urgent: waiting for approval* (no names). Run **gpHourly**
       again: no second one.
-- [ ] Leader page > **Waiting for approval** > **Decline** B. B gets *About your sign-up*
+- [ ] Leader page > **Waiting** > **Decline** B. B gets *About your sign-up*
       (*Please contact … to sign up*); B's sign-up leaves the leader page.
 - [ ] With B, sign up again, twice: the page says the same sentence as always, nothing is
       added, and B gets at most one more *About your sign-up* email that day.
@@ -1036,7 +1036,7 @@ Do this before the ward starts using the portal.
       page shows *Ana (signed up by …)*, and every email goes to you. Sign up two more
       children for the same role: a parent may sign up any number of children for one role.
 - [ ] Categories tab: put your email in **Meals**' **Coordinators**, **Warn hours** `48`,
-      and test address A in **Also warn**. Reload the leader page: **New opportunity** now
+      and test address A in **Also warn**. Reload the leader page: **New** now
       offers **Meals** (for Relief Society). Make a Meals opportunity for tomorrow, publish it
       and leave it short. Run **gpHourly**: you and A each get *Still short: …* listing the
       short roles. Run it again: no second one. (Meals is now the coordinators': the Relief
@@ -1044,7 +1044,7 @@ Do this before the ward starts using the portal.
 - [ ] Fill every role of a new Meals opportunity: its creator, its organization's editors and
       you (as coordinator) get *Fully filled: …* once (one email each). Cancel one of those
       sign-ups: you get the *Cancellation:* email too.
-- [ ] Leader page > **Needs help soon**: short roles in the next 14 days, soonest first. Run
+- [ ] Leader page > **Short soon**: short roles in the next 14 days, soonest first. Run
       **gpTenMinute**: the Service Sheet's **Needs help soon** tab shows the same rows.
 
 **F. Cancelling, reminders and the phase 1 checks**

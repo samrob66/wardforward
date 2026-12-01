@@ -507,6 +507,8 @@ GP.footer();
 
   /** The page-level ••• (who is signed in, Sign out on this device, Sign out everywhere). */
   function accountMenu(from) {
+    // Signed out (or signing out) on this device: there is no menu to show.
+    if (!me) return;
     openSheet('Signed in as ' + me.leader.name + (me.leader.organization ? ', ' + me.leader.organization : ''), [
       {
         icon: 'user',
@@ -537,7 +539,7 @@ GP.footer();
     ], from);
   }
 
-  var TITLES ={ opps: 'Opportunities', waiting: 'Waiting for approval', needs: 'Needs help soon', volunteers: 'Volunteers', forms: 'Request forms' };
+  var TITLES = { opps: 'Opportunities', waiting: 'Waiting for approval', needs: 'Needs help soon', volunteers: 'Volunteers', forms: 'Request forms' };
 
   function render() {
     var key = focusKey();
@@ -573,8 +575,37 @@ GP.footer();
   }
 
   /** Runs a leader action, then shows its answer above the current screen. */
-  function act(action, data, box, btn) {
-    if (GP.isBusy(btn)) return;
+  /**
+   * Holds the other buttons of a group (the form's two save buttons, a person's Approve / Decline)
+   * while one of them waits; returns the function that gives each its own disabled state back.
+   */
+  function holdOthers(group, btn) {
+    var others = (group || []).filter(function (b) {
+      return b && b !== btn;
+    });
+    var was = others.map(function (b) {
+      return !!b.disabled;
+    });
+    others.forEach(function (b) {
+      b.disabled = true;
+    });
+    return function () {
+      others.forEach(function (b, i) {
+        b.disabled = was[i];
+      });
+    };
+  }
+
+  /** True while any button of the group waits (so a second, opposite decision is never sent). */
+  function groupBusy(group) {
+    return (group || []).some(function (b) {
+      return GP.isBusy(b);
+    });
+  }
+
+  function act(action, data, box, btn, group) {
+    if (GP.isBusy(btn) || groupBusy(group)) return;
+    var giveBack = holdOthers(group, btn);
     GP.busyCall(btn, data && data.decision === 'approve' ? GP.LABELS.approve : GP.LABELS.work, function () {
       return call(action, data).then(function (res) {
         flash(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res));
@@ -583,7 +614,7 @@ GP.footer();
       }, function (e) {
         failed(e, box);
       });
-    });
+    }).then(giveBack, giveBack);
   }
 
   /** Approve / Decline for one person: data names the sign-up (on a post) or the address (Waiting). */
@@ -594,17 +625,19 @@ GP.footer();
       else d.email = data.email;
       return d;
     };
-    var approve = el('button', { type: 'button', onclick: function () { act('decide', send('approve'), out, approve); } }, 'Approve');
+    var pair = [];
+    var approve = el('button', { type: 'button', onclick: function () { act('decide', send('approve'), out, approve, pair); } }, 'Approve');
     var decline = el('button', {
       type: 'button',
       class: 'gp-danger',
       onclick: function () {
-        if (GP.isBusy(decline)) return;
+        if (groupBusy(pair)) return;
         if (!window.confirm('Decline ' + name + '? Their waiting sign-ups end, and they are asked to contact the ward. The bishopric can undo this.')) return;
-        act('decide', send('decline'), out, decline);
+        act('decide', send('decline'), out, decline, pair);
       },
     }, 'Decline');
-    return [approve, decline];
+    pair.push(approve, decline);
+    return pair;
   }
 
   // ---------- Waiting for approval ----------
@@ -887,27 +920,29 @@ GP.footer();
 
     function actionButtons(v, out) {
       if (!res.canAct || !v.actions || !v.actions.length) return null;
+      var buttons = [];
       var send = function (decision, btn) {
         if (res.legacy) {
-          if (decision === 'approve' || decision === 'decline') act('decide', { email: v.email, decision: decision }, out, btn);
-          else act('bishopric', { email: v.email, decision: decision }, out, btn);
+          if (decision === 'approve' || decision === 'decline') act('decide', { email: v.email, decision: decision }, out, btn, buttons);
+          else act('bishopric', { email: v.email, decision: decision }, out, btn, buttons);
         } else {
-          act('decideVolunteer', { vid: v.vid, decision: decision }, out, btn);
+          act('decideVolunteer', { vid: v.vid, decision: decision }, out, btn, buttons);
         }
       };
       var kind = GP.signupKind(v);
-      var buttons = [];
       v.actions.forEach(function (a) {
         var b = null;
         if (a === 'approve') b = el('button', { type: 'button', onclick: function () { send('approve', b); } }, 'Approve');
         if (a === 'decline') {
           b = el('button', { type: 'button', class: 'gp-danger', onclick: function () {
+            if (groupBusy(buttons)) return;
             if (!window.confirm('Decline ' + v.name + '? Their waiting sign-ups end, and they are asked to contact the ward. The bishopric can undo this.')) return;
             send('decline', b);
           } }, 'Decline');
         }
         if (a === 'revoke') {
           b = el('button', { type: 'button', class: 'gp-danger', onclick: function () {
+            if (groupBusy(buttons)) return;
             if (!window.confirm('Revoke ' + v.name + '? They can no longer sign up. Their current sign-ups stay until you remove them.')) return;
             send('revoke', b);
           } }, 'Revoke');
@@ -1139,9 +1174,9 @@ GP.footer();
   /** The ••• on a post: Edit, Copy the link, Copy this post, Close, Cancel this opportunity. */
   function postMenu(p, live, from) {
     var opts = [];
-    if (live) opts.push({ icon: 'edit', label: 'Edit', run: function () { openForEdit(p.postId, false); } });
+    if (live) opts.push({ icon: 'edit', label: 'Edit', run: function (opener) { openForEdit(p.postId, false, false, opener); } });
     if (p.status === 'Open' && p.publicUrl) opts.push({ icon: 'copy', label: 'Copy the link', run: function () { GP.copyText(p.publicUrl, null); flash('ok', 'Link copied. Paste it into a ward email (addresses in Bcc).'); renderFlashOnly(); } });
-    opts.push({ icon: 'repeat', label: 'Copy this post', run: function () { openForEdit(p.postId, true); } });
+    opts.push({ icon: 'repeat', label: 'Copy this post', run: function (opener) { openForEdit(p.postId, true, false, opener); } });
     if (live && (p.status === 'Open' || p.status === 'Draft')) {
       opts.push({
         icon: 'lock',
@@ -1257,7 +1292,7 @@ GP.footer();
     if (!p.slots.length) {
       items.push(el('div', { class: 'gp-nodates' }, [
         el('p', { style: 'margin:0' }, 'No dates yet. Add dates before publishing.'),
-        p.canEdit && live ? el('button', { type: 'button', onclick: function () { openForEdit(p.postId, false, true); } }, [GP.icon('cal'), 'Add dates']) : null,
+        p.canEdit && live ? addDatesButton(p) : null,
       ]));
     }
     if (multiDate) {
@@ -1717,46 +1752,59 @@ GP.footer();
     checkLink(true);
   }
 
-  function openForEdit(postId, asCopy, atWhen) {
-    call('getPost', { postId: postId }).then(function (res) {
-      if (!res.ok) {
-        flash('alert', GP.errorText(res));
-        return render();
-      }
-      var f = toForm(res.post);
-      if (asCopy) {
-        f.postId = '';
-        f.status = '';
-        f.title = ('Copy of ' + f.title).slice(0, 100);
-        f.ids = {};
-        Object.keys(f.own).forEach(function (d) {
-          f.own[d] = f.own[d].map(function (r) { return copyRole(r, false); });
-        });
-        // A copy keeps its category when this leader may create in it; otherwise one must be picked.
-        if (!categoryById(f.category)) f.category = '';
-        if (orgsFor(f).indexOf(f.organization) < 0) f.organization = orgsFor(f)[0] || '';
-        // 2.6: a copy is a new post: no family emails (they would hear about every sign-up), and
-        // the switch box starts as for a new post.
-        f.familyEmails = '';
-        f.hasFamily = true;
-        f.hasShow = true;
-        f.showTouched = false;
-        f.showOnServe = !MEAL_CATS[f.category];
-      }
-      state.form = f;
-      state.errors = {};
-      state.formError = '';
-      state.tab = 'form';
-      render();
-      window.scrollTo(0, 0);
-      // Add dates: straight to When.
-      if (atWhen) {
-        var how = typeof main.querySelector === 'function' ? main.querySelector('[data-focus="how-' + f.how + '"]') : null;
-        if (how && typeof how.scrollIntoView === 'function') how.scrollIntoView({ block: 'center' });
-        if (how && typeof how.focus === 'function') how.focus();
-      }
-      checkLink(true);
-    }, function (e) { failed(e); });
+  /** Add dates on a post: opens the form at When; the button shows the wait while the post loads. */
+  function addDatesButton(p) {
+    var b = el('button', { type: 'button', onclick: function () { openForEdit(p.postId, false, true, b); } }, [GP.icon('cal'), 'Add dates']);
+    return b;
+  }
+
+  /**
+   * Opens the full-screen form for a post (Edit), a copy of it (Copy this post) or at When (Add
+   * dates). waitOn: the button that shows the wait while the post loads (2.9.2).
+   */
+  function openForEdit(postId, asCopy, atWhen, waitOn) {
+    if (GP.isBusy(waitOn)) return;
+    GP.busyCall(waitOn, 'Opening…', function () {
+      return call('getPost', { postId: postId }).then(function (res) {
+        if (!res.ok) {
+          flash('alert', GP.errorText(res));
+          return render();
+        }
+        var f = toForm(res.post);
+        if (asCopy) {
+          f.postId = '';
+          f.status = '';
+          f.title = ('Copy of ' + f.title).slice(0, 100);
+          f.ids = {};
+          Object.keys(f.own).forEach(function (d) {
+            f.own[d] = f.own[d].map(function (r) { return copyRole(r, false); });
+          });
+          // A copy keeps its category when this leader may create in it; otherwise one must be picked.
+          if (!categoryById(f.category)) f.category = '';
+          if (orgsFor(f).indexOf(f.organization) < 0) f.organization = orgsFor(f)[0] || '';
+          // 2.6: a copy is a new post: no family emails (they would hear about every sign-up), and
+          // the switch box starts as for a new post.
+          f.familyEmails = '';
+          f.hasFamily = true;
+          f.hasShow = true;
+          f.showTouched = false;
+          f.showOnServe = !MEAL_CATS[f.category];
+        }
+        state.form = f;
+        state.errors = {};
+        state.formError = '';
+        state.tab = 'form';
+        render();
+        window.scrollTo(0, 0);
+        // Add dates: straight to When.
+        if (atWhen) {
+          var how = typeof main.querySelector === 'function' ? main.querySelector('[data-focus="how-' + f.how + '"]') : null;
+          if (how && typeof how.scrollIntoView === 'function') how.scrollIntoView({ block: 'center' });
+          if (how && typeof how.focus === 'function') how.focus();
+        }
+        checkLink(true);
+      }, function (e) { failed(e); });
+    });
   }
 
   // ---------- the full-screen form (New and Edit) ----------
@@ -2269,8 +2317,7 @@ GP.footer();
   }
 
   function save(action, btn, group, working) {
-    group = group || [];
-    if (GP.isBusy(btn) || group.some(GP.isBusy)) return;
+    if (GP.isBusy(btn) || groupBusy(group)) return;
     var f = state.form;
     var post = {
       postId: f.postId,
@@ -2295,20 +2342,7 @@ GP.footer();
       return;
     }
     // The other save button waits too (no second save); it gets its own state back after.
-    var others = group.filter(function (b) {
-      return b && b !== btn;
-    });
-    var wasDisabled = others.map(function (b) {
-      return !!b.disabled;
-    });
-    others.forEach(function (b) {
-      b.disabled = true;
-    });
-    var giveBack = function () {
-      others.forEach(function (b, i) {
-        b.disabled = wasDisabled[i];
-      });
-    };
+    var giveBack = holdOthers(group, btn);
     GP.busyCall(btn, working || GP.LABELS.save, function () {
       return call('savePost', { mode: action, post: post }).then(function (res) {
         if (!res.ok) {

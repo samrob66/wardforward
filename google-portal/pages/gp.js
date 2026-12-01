@@ -168,8 +168,9 @@ var GP = (function () {
    * Shows that control is waiting on the script; returns done(), which puts it back exactly as it
    * was (its own label, disabled and aria-busy). done() may be called twice, or after the page
    * replaced the control; a busy() on a control that is already busy gives a harmless done().
-   * Buttons show a spinner and the label; a checkbox, select or switch keeps its look, with a
-   * spinner beside it.
+   * Buttons show a spinner and the label (an icon-only button, with no text of its own, the spinner
+   * alone; the live region still says the label); a checkbox, select or switch keeps its look,
+   * with a spinner beside it.
    */
   function busy(control, label) {
     var noop = function () {};
@@ -187,6 +188,7 @@ var GP = (function () {
       text: '',
       value: control.value,
       labelNode: null,
+      swapped: false,
       side: null,
       timer: null,
       over: false,
@@ -207,10 +209,14 @@ var GP = (function () {
         var kids = control.childNodes || control.children || [];
         st.nodes = Array.prototype.slice.call(kids);
         st.text = control.textContent;
+        st.swapped = true;
         control.textContent = '';
-        st.labelNode = document.createElement('span');
         control.appendChild(spinner());
-        control.appendChild(st.labelNode);
+        // An icon-only button (the ••• menu) is too small for words: the spinner alone.
+        if (String(st.text || '').trim()) {
+          st.labelNode = document.createElement('span');
+          control.appendChild(st.labelNode);
+        }
       } else if (!relabel && control.parentNode && typeof control.parentNode.insertBefore === 'function') {
         st.side = spinner();
         control.parentNode.insertBefore(st.side, control.nextSibling || null);
@@ -233,7 +239,7 @@ var GP = (function () {
       st.timer = null;
       if (control._gpBusy === st) control._gpBusy = null;
       try {
-        if (st.labelNode) {
+        if (st.swapped) {
           control.textContent = '';
           if (st.nodes && st.nodes.length) {
             st.nodes.forEach(function (n) {

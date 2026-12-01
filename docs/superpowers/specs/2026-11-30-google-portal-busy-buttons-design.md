@@ -44,3 +44,18 @@ and the public pages (post, confirm, me, serve) show nothing.
 - `npm run gp:build` and the hub page copies as usual; Make hub files output picks it up.
 - The build lists test-plan rows to add (DRAFT-11) and Sam's steps after the merge (paste the
   new Code.gs, deploy a new version, run Make hub files and update the hub pages).
+
+## 4. Scope additions (2026-11-30)
+
+Added to the same 2.9.2 build by the coordinator, at Sam's request:
+- **Task 4, Settings `theme_background_position`** (Sam: "the background image on the leader
+  portal needs to be moved down so you can see the lambs"): `top`, `center`, `bottom` or a
+  percent from 0% to 100% chooses which part of `theme_background_url` the top band shows, on
+  every page (exec and hub copies); blank keeps the middle; a bad value is ignored and Check
+  health names it. This one adds a Settings row, so unlike the rest of 2.9.2 it is a script
+  change: GP_VERSION becomes `phase-2.9.2` and the upgrade adds the row (plain text, with its
+  field note).
+- **Task 5, field notes that disagreed with the code**: Categories **Also warn** (blank means
+  only the Coordinators; with those blank too nobody is warned), Settings **ward_prefix** (a
+  label for the ward's own reference; nothing reads it) and Leaders **Calling** (capitals don't
+  matter, extra words do); plus SETUP-GUIDE section 9's Volunteers-tab line. No behaviour change.

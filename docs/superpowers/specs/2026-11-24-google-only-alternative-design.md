@@ -1077,13 +1077,16 @@ help soon", quota reserve and health email.
     While waiting the control is disabled, carries `aria-busy="true"` and class `gp-busy`; a
     button shows a spinner (`.gp-spin`, a CSS ring; under `prefers-reduced-motion` a still,
     dotted ring) and a working label (Publishing…, Saving…, Approving…, Confirming…, Signing
-    up…, Sending…, Cancelling…, Withdrawing…, else Working…); a checkbox, select or switch
+    up…, Sending…, Cancelling…, Withdrawing…, Opening…, else Working…; an icon-only button
+    such as ••• shows the spinner alone); a checkbox, select or switch
     keeps its look with the spinner beside it; one polite live region (`role="status"`) says
     the label. After 8 s (`GP.BUSY_SLOW_MS`) the label adds " still working…"; no timer ever
     touches the request. `done()` puts back the control's own children, disabled state and
     aria-busy exactly, and is safe twice or after the page replaced the control. Every call a
     person starts on leader, post, confirm and me runs inside `GP.busyCall` (a second press or
-    Enter sends nothing; the leader form's other save button is held too; a menu option's wait
+    Enter sends nothing; the leader form's other save button, and the other decision buttons on
+    a person's line, are held too; Edit, Copy this post and Add dates wait on the post loading;
+    a menu option's wait
     shows on the ••• that opened the menu; post's reload after Sign up and me's after Cancel
     are part of the wait). Load-time and background calls are unchanged; a test scans the page
     scripts and fails on an unwrapped call not on its explained list. No API, column or email

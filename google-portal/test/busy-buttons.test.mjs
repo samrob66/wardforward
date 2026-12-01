@@ -274,6 +274,24 @@ describe('GP.busy: the shared working-on-it helper (2.9.2)', () => {
     expect(sw.disabled).toBe(false);
   });
 
+  it('an icon-only button (the •••) shows the spinner alone; the live region says the label', () => {
+    vi.useFakeTimers();
+    const { GP, doc } = loadGP();
+    const more = GP.el('button', { type: 'button', class: 'gp-icbtn', 'aria-label': 'More actions' }, [GP.el('svg', { class: 'gp-ic' })]);
+    const icon = more.children[0];
+    const done = GP.busy(more, 'Working…');
+    expect(more.textContent).toBe('');
+    expect(more.children.map((c) => c.className)).toEqual(['gp-spin']);
+    expect(more.getAttribute('aria-label')).toBe('More actions');
+    expect(live(doc).textContent).toBe('Working…');
+    vi.advanceTimersByTime(8000);
+    expect(more.textContent).toBe('');
+    expect(live(doc).textContent).toBe('Working… still working…');
+    done();
+    expect(more.children).toEqual([icon]);
+    expect(more.disabled).toBe(false);
+  });
+
   it('an input button shows the label as its value', () => {
     const { GP } = loadGP();
     const inp = GP.el('input', { type: 'submit', value: 'Send' });
@@ -336,6 +354,9 @@ describe('gp.css: the spinner', () => {
     expect(css).toMatch(/\.gp-spin\s*\{[^}]*animation:\s*gp-spin/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.gp-spin[^{]*\{[^}]*animation:\s*none/);
   });
+  it('the spinner fits inside a 44px icon button', () => {
+    expect(css).toMatch(/\.gp-icbtn \.gp-spin\s*\{[^}]*margin:\s*0/);
+  });
   it('marks a busy control as waiting', () => {
     expect(css).toMatch(/\.gp-busy[^{]*\{[^}]*cursor:\s*progress/);
   });
@@ -366,7 +387,6 @@ const NOT_A_CLICK = {
     'preapproveBox:preapproveCount': 'fills the pre-approve total (Loading…)',
     'renderList:listPosts': 'fills the Opportunities screen (Loading…)',
     'renderPost:listPosts': 'fills a post screen (Loading…)',
-    'openForEdit:getPost': 'opens the Edit form screen (Loading…)',
     'start:whoami': 'on load',
   },
   post: { '<top>:post': 'on load' },
