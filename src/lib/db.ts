@@ -1,6 +1,7 @@
 import type { Env, PortalCard } from '../types';
+import { THEME_COLS, type ThemeCols } from './theme';
 
-export interface Ward {
+export interface Ward extends ThemeCols {
   id: string;
   name: string;
   prefix: string;
@@ -16,7 +17,7 @@ export interface PublicSpace {
 
 export async function getWardByPrefix(env: Env, prefix: string): Promise<Ward | null> {
   return env.DB.prepare(
-    `SELECT id, name, prefix, status FROM wards WHERE prefix = ? AND status = 'active'`,
+    `SELECT id, name, prefix, status, ${THEME_COLS} FROM wards WHERE prefix = ? AND status = 'active'`,
   )
     .bind(prefix)
     .first<Ward>();

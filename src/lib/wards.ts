@@ -2,6 +2,7 @@ import type { Env } from '../types';
 import { newId } from './ids';
 import { isValidTimezone } from './wardTime';
 import { ensureServiceCategories } from './serviceCategories';
+import { THEME_COLS, type ThemeCols } from './theme';
 
 export interface DefaultSpace {
   kind: 'public' | 'bishopric' | 'ward_council' | 'org';
@@ -30,7 +31,8 @@ export const PREFIX_RE = /^[a-z0-9]{2,12}$/;
 // shadow a ward's /vol/<prefix>/me. Refused as ward prefixes at approval.
 export const RESERVED_PREFIXES: ReadonlySet<string> = new Set(['verify', 'cancel', 'withdraw', 'access', 'discord']);
 
-export interface WardRow {
+// With the theme columns (src/lib/theme.ts), so a leader page's accent bar costs no extra read.
+export interface WardRow extends ThemeCols {
   id: string;
   name: string;
   prefix: string;
@@ -40,7 +42,7 @@ export interface WardRow {
 }
 
 export async function getWardById(env: Env, id: string): Promise<WardRow | null> {
-  return env.DB.prepare(`SELECT id, name, prefix, unit_number, status, timezone FROM wards WHERE id = ?`)
+  return env.DB.prepare(`SELECT id, name, prefix, unit_number, status, timezone, ${THEME_COLS} FROM wards WHERE id = ?`)
     .bind(id)
     .first<WardRow>();
 }
@@ -54,7 +56,7 @@ export async function setWardTimezone(env: Env, wardId: string, tz: string): Pro
 }
 
 export async function getWardByUnitNumber(env: Env, unit: string): Promise<WardRow | null> {
-  return env.DB.prepare(`SELECT id, name, prefix, unit_number, status, timezone FROM wards WHERE unit_number = ?`)
+  return env.DB.prepare(`SELECT id, name, prefix, unit_number, status, timezone, ${THEME_COLS} FROM wards WHERE unit_number = ?`)
     .bind(unit)
     .first<WardRow>();
 }

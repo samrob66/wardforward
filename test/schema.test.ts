@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { env, makeWard } from './helpers';
+import schemaSql from '../db/schema.sql?raw';
+import themesUpgradeSql from '../db/upgrade-2026-12-ward-themes.sql?raw';
+import { env, makeWard, schemaStatements } from './helpers';
 import { newId } from '../src/lib/ids';
 
 const VOL_TABLES = [
@@ -106,5 +108,42 @@ describe('volunteer schema', () => {
       const cols = (await env.DB.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()).results.map((c) => c.name);
       expect(cols, t).toContain('ward_id');
     }
+  });
+});
+
+describe('db/upgrade-2026-12-ward-themes.sql', () => {
+  it('brings a wards table made from the previous schema to the same columns as db/schema.sql', async () => {
+    const create = schemaStatements(schemaSql).find((s) => /^CREATE TABLE wards\s*\(/.test(s))!;
+    expect(create).toContain('theme_accent');
+    const probe = `wards_upgrade_probe_${newId('x').replace(/[^a-z0-9]/gi, '')}`;
+    // The previous schema: the same table without any theme_ column.
+    const old = create
+      .replace(/^CREATE TABLE wards/, `CREATE TABLE ${probe}`)
+      .split('\n')
+      .filter((l) => !/^\s*theme_/.test(l))
+      .join('\n');
+    expect(old).not.toContain('theme_');
+    await env.DB.prepare(old).run();
+    const upgrade = schemaStatements(themesUpgradeSql);
+    expect(upgrade).toHaveLength(9);
+    for (const s of upgrade) {
+      // Plain, additive, nullable: no NOT NULL, DEFAULT or CHECK.
+      expect(s).toMatch(/^ALTER TABLE wards ADD COLUMN theme_\w+ (TEXT|INTEGER)$/);
+      await env.DB.prepare(s.replace(/\bwards\b/g, probe)).run();
+    }
+    const cols = async (t: string) =>
+      (await env.DB.prepare(`PRAGMA table_info(${t})`).all<{ name: string; type: string; notnull: number; dflt_value: unknown }>()).results
+        .map((c) => `${c.name}:${c.type}:${c.notnull}:${String(c.dflt_value)}`)
+        .sort();
+    expect(await cols(probe)).toEqual(await cols('wards'));
+    await env.DB.prepare(`DROP TABLE ${probe}`).run();
+  });
+
+  it('a ward made before any theme is set has every theme column NULL', async () => {
+    const { wardId } = await makeWard(env);
+    const row = await env.DB.prepare(`SELECT * FROM wards WHERE id = ?`).bind(wardId).first<Record<string, unknown>>();
+    const theme = Object.entries(row!).filter(([k]) => k.startsWith('theme_'));
+    expect(theme).toHaveLength(9);
+    for (const [k, v] of theme) expect(v, k).toBeNull();
   });
 });

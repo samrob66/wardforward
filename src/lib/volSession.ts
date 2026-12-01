@@ -8,6 +8,7 @@ import type { Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { AppEnv, Env } from '../types';
 import { signToken, verifyToken } from './session';
+import { omitTheme, pickTheme, themeColsAs, type ThemeCols } from './theme';
 
 export type LinkTyp = 'vacc' | 'vcan' | 'vwd' | 'unsub';
 
@@ -77,7 +78,7 @@ export interface VolunteerSessionRow {
 
 export interface VolunteerSession {
   volunteer: VolunteerSessionRow;
-  ward: { id: string; name: string; prefix: string; timezone: string };
+  ward: { id: string; name: string; prefix: string; timezone: string } & ThemeCols;
 }
 
 export async function setVolunteerSession(c: Context<AppEnv>, volunteerId: string, wardId: string): Promise<void> {
@@ -105,13 +106,13 @@ export async function getVolunteerSession(c: Context<AppEnv>): Promise<Volunteer
   if (!p || p.typ !== 'vsess' || typeof p.exp !== 'number' || p.exp < Math.floor(Date.now() / 1000)) return null;
   const row = await c.env.DB.prepare(
     `SELECT v.id, v.ward_id, v.email, v.name, v.approval, v.email_verified_at, v.discord_user_id,
-            w.name AS ward_name, w.prefix AS prefix, w.timezone AS tz
+            w.name AS ward_name, w.prefix AS prefix, w.timezone AS tz, ${themeColsAs('w')}
        FROM volunteers v JOIN wards w ON w.id = v.ward_id
       WHERE v.id = ? AND v.ward_id = ? AND w.status = 'active'`,
   )
     .bind(p.vid, p.wid)
-    .first<VolunteerSessionRow & { ward_name: string; prefix: string; tz: string }>();
+    .first<VolunteerSessionRow & { ward_name: string; prefix: string; tz: string } & ThemeCols>();
   if (!row || !row.email_verified_at || row.approval === 'declined') return null;
-  const { ward_name, prefix, tz, ...volunteer } = row;
-  return { volunteer, ward: { id: row.ward_id, name: ward_name, prefix, timezone: tz } };
+  const { ward_name, prefix, tz, ...volunteer } = omitTheme(row);
+  return { volunteer, ward: { id: row.ward_id, name: ward_name, prefix, timezone: tz, ...pickTheme(row) } };
 }

@@ -32,6 +32,7 @@ import { getPost, isDateOver, whenText, type PostFull } from './volPosts';
 import { makeLinkToken, readLinkToken, sha256Hex } from './volSession';
 import { safeHref } from './urls';
 import { wardToday } from './wardTime';
+import { THEME_COLS, themeFor, type ThemeCols, type WardTheme } from './theme';
 
 export class InviteInputError extends Error {}
 
@@ -157,11 +158,19 @@ export async function unsubUrl(env: Env, wardId: string, email: string): Promise
 }
 
 // What an unsubscribe link names: the ward and the address's hash. Null for a bad token.
-export async function readUnsub(env: Env, token: string): Promise<{ wardId: string; wardName: string; hash: string } | null> {
+// `theme`: the ward's, for the unsubscribe pages (read with the ward's name: no extra statement).
+export async function readUnsub(
+  env: Env,
+  token: string,
+): Promise<{ wardId: string; wardName: string; hash: string; theme: WardTheme | null } | null> {
   const t = await readLinkToken(env, 'unsub', token);
   if (!t || !/^[0-9a-f]{64}$/.test(t.id)) return null;
-  const ward = await env.DB.prepare(`SELECT name FROM wards WHERE id = ?`).bind(t.wardId).first<{ name: string }>();
-  return ward ? { wardId: t.wardId, wardName: ward.name, hash: t.id } : null;
+  const ward = await env.DB.prepare(`SELECT name, status, ${THEME_COLS} FROM wards WHERE id = ?`)
+    .bind(t.wardId)
+    .first<{ name: string; status: string } & ThemeCols>();
+  if (!ward) return null;
+  // A suspended ward's theme is not served (its pictures 404 too).
+  return { wardId: t.wardId, wardName: ward.name, hash: t.id, theme: ward.status === 'active' ? themeFor({ ...ward, id: t.wardId }) : null };
 }
 
 // One invitation, invitation-shaped: one recipient, about one opportunity, unsubscribe link in

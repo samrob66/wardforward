@@ -9,6 +9,7 @@ import {
   addDays, dateOverAt, diffDays, formatTime, formatWhen, isValidDate, isValidTime, wardToday,
 } from './wardTime';
 import { categorySpaceIds, defaultCategoryForSpace, ensureServiceCategories, getCategoryRow, parseAudiences } from './serviceCategories';
+import { pickTheme, themeColsAs, type ThemeCols } from './theme';
 
 export class VolInputError extends Error {}
 
@@ -83,7 +84,8 @@ export interface DateFull extends DateRow {
   roles: RoleFull[];
 }
 
-export interface WardInfo {
+// The post's ward, with its theme columns (public post pages wear the ward's theme).
+export interface WardInfo extends Partial<ThemeCols> {
   id: string;
   name: string;
   prefix: string;
@@ -537,13 +539,13 @@ export async function copyPost(env: Env, wardId: string, postId: string, newFirs
 async function loadFull(env: Env, p: PostRow): Promise<PostFull | null> {
   const head = await env.DB.prepare(
     `SELECT s.name AS org_name, w.id AS wid, w.name AS wname, w.prefix AS prefix, w.timezone AS tz,
-            c.name AS category_name, c.icon AS category_icon
+            c.name AS category_name, c.icon AS category_icon, ${themeColsAs('w')}
        FROM spaces s JOIN wards w ON w.id = s.ward_id
        LEFT JOIN service_categories c ON c.id = ? AND c.ward_id = w.id
       WHERE s.id = ? AND s.ward_id = ? AND w.id = ?`,
   )
     .bind(p.category_id, p.space_id, p.ward_id, p.ward_id)
-    .first<{ org_name: string; wid: string; wname: string; prefix: string; tz: string; category_name: string | null; category_icon: string | null }>();
+    .first<{ org_name: string; wid: string; wname: string; prefix: string; tz: string; category_name: string | null; category_icon: string | null } & ThemeCols>();
   if (!head) return null;
   const dates = await env.DB.prepare(`SELECT * FROM vol_dates WHERE post_id = ? AND ward_id = ? ORDER BY date, start_time, position`)
     .bind(p.id, p.ward_id)
@@ -569,7 +571,7 @@ async function loadFull(env: Env, p: PostRow): Promise<PostFull | null> {
     org_name: head.org_name,
     category_name: head.category_name ?? null,
     category_icon: head.category_icon ?? null,
-    ward: { id: head.wid, name: head.wname, prefix: head.prefix, timezone: head.tz },
+    ward: { id: head.wid, name: head.wname, prefix: head.prefix, timezone: head.tz, ...pickTheme(head) },
     dates: full,
   };
 }

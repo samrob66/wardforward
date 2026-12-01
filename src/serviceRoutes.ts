@@ -44,6 +44,7 @@ import {
 import { renderCategoryPage, renderServiceHub, renderServiceMine, type MineItem } from './views/service';
 import { listServePosts } from './lib/serve';
 import { renderServePage } from './views/serve';
+import { THEME_COLS, type ThemeCols } from './lib/theme';
 
 export const serviceRoutes = new Hono<AppEnv>();
 
@@ -234,7 +235,7 @@ export function noindex(c: Context<AppEnv>): void {
   c.header('X-Robots-Tag', 'noindex');
 }
 
-export interface PublicWard {
+export interface PublicWard extends ThemeCols {
   id: string;
   name: string;
   prefix: string;
@@ -247,7 +248,7 @@ export async function publicWard(c: Context<AppEnv>): Promise<PublicWard | null>
   const prefix = (c.req.param('prefix') ?? '').toLowerCase();
   if (!prefix || prefix.length > 40) return null;
   return c.env.DB.prepare(
-    `SELECT id, name, prefix, serve_short_url, help_short_url FROM wards WHERE prefix = ? AND status = 'active'`,
+    `SELECT id, name, prefix, serve_short_url, help_short_url, ${THEME_COLS} FROM wards WHERE prefix = ? AND status = 'active'`,
   )
     .bind(prefix)
     .first<PublicWard>();

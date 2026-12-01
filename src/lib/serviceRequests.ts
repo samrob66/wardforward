@@ -16,6 +16,7 @@ import { isValidDate } from './wardTime';
 import { delegateUserIds, requestNotifyEmails } from './serviceAccess';
 import { getCategoryRow, type CategoryRow } from './serviceCategories';
 import * as RE from './requestEmails';
+import { themeColsAs, themeFor, type ThemeCols, type WardTheme } from './theme';
 
 export class RequestInputError extends Error {}
 
@@ -166,16 +167,22 @@ export async function submitRequest(
 
 // The confirm link's POST: the request becomes 'new'; the requester gets an acknowledgment and
 // the category's people a notice with no details. A used, expired or unknown token -> 'invalid'.
-export async function verifyRequest(env: Env, token: string, now: Date): Promise<Outcome<'verified' | 'invalid'> & { prefix?: string }> {
+// `theme`: the ward's (read with the token row), for the answer page.
+export async function verifyRequest(
+  env: Env,
+  token: string,
+  now: Date,
+): Promise<Outcome<'verified' | 'invalid'> & { prefix?: string; theme?: WardTheme | null }> {
   const invalid = { result: 'invalid' as const, messages: [] };
   if (!token || token.length > 200) return invalid;
   const row = await env.DB.prepare(
-    `SELECT t.id, t.ward_id, t.request_id FROM request_tokens t JOIN wards w ON w.id = t.ward_id
+    `SELECT t.id, t.ward_id, t.request_id, ${themeColsAs('w')} FROM request_tokens t JOIN wards w ON w.id = t.ward_id
       WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ? AND w.status = 'active'`,
   )
     .bind(await sha256Hex(token), now.toISOString())
-    .first<{ id: string; ward_id: string; request_id: string }>();
+    .first<{ id: string; ward_id: string; request_id: string } & ThemeCols>();
   if (!row) return invalid;
+  const theme = themeFor({ ...row, id: row.ward_id });
   const claim = await env.DB.prepare(`UPDATE request_tokens SET used_at = ? WHERE id = ? AND ward_id = ? AND used_at IS NULL`)
     .bind(now.toISOString(), row.id, row.ward_id)
     .run();
@@ -188,7 +195,7 @@ export async function verifyRequest(env: Env, token: string, now: Date): Promise
   const req = await getRequest(env, row.ward_id, row.request_id);
   const ward = await env.DB.prepare(`SELECT name, prefix FROM wards WHERE id = ?`).bind(row.ward_id).first<{ name: string; prefix: string }>();
   if (!req || !ward) return invalid;
-  if (!moved.meta.changes) return { result: 'verified', messages: [], prefix: ward.prefix };
+  if (!moved.meta.changes) return { result: 'verified', messages: [], prefix: ward.prefix, theme };
   const cat = await getCategoryRow(env, row.ward_id, req.category_id);
   const categoryName = cat?.name ?? 'help';
   const messages: OutgoingMessage[] = [
@@ -199,7 +206,7 @@ export async function verifyRequest(env: Env, token: string, now: Date): Promise
       RE.requestNotice({ to, categoryName, url: `${env.APP_URL}/w/${row.ward_id}/requests/${req.id}`, ref: req.id, wardId: row.ward_id }),
     );
   }
-  return { result: 'verified', messages, prefix: ward.prefix };
+  return { result: 'verified', messages, prefix: ward.prefix, theme };
 }
 
 export async function getRequest(env: Env, wardId: string, id: string): Promise<RequestRow | null> {

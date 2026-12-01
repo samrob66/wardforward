@@ -76,6 +76,20 @@ CREATE TABLE wards (
   help_section_on   INTEGER NOT NULL DEFAULT 1,
   -- Safety ceiling on bulk invitation emails per ward-local day (operator adjusts).
   invite_daily_cap  INTEGER NOT NULL DEFAULT 5000,
+  -- Ward theme (superadmin Theme page; src/lib/theme.ts validates every value, and themeFor()
+  -- ignores a bad stored one). All NULL = WardForward's own look, every page unchanged. Pictures
+  -- live in R2 at themes/<ward id>/<band|icon>-<hash> (hash = first 16 hex of the bytes' SHA-256,
+  -- also the URL version of /theme/<ward id>/<kind>/<hash>). Added to production by
+  -- db/upgrade-2026-12-ward-themes.sql, so every column is nullable with no DEFAULT or CHECK.
+  theme_accent      TEXT,                          -- '#rrggbb', at least 4.5:1 against white
+  theme_fonts       TEXT,                          -- font pair id (classic|elegant|garamond|modern|friendly)
+  theme_band_hash   TEXT,                          -- band picture
+  theme_band_type   TEXT,                          -- image/jpeg | image/png | image/webp (from the magic bytes)
+  theme_band_position TEXT,                        -- top | center | bottom (NULL = center)
+  theme_band_fade   INTEGER,                       -- 0–90 (%), pale veil over the band (NULL = 0)
+  theme_icon_hash   TEXT,                          -- square PNG icon (always image/png)
+  theme_updated_at  TEXT,
+  theme_updated_by_user_id TEXT,
   created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at        TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at        TEXT NOT NULL DEFAULT (datetime('now'))

@@ -20,6 +20,7 @@ import {
 import { emailBucket, hitLimit } from './volRate';
 import { makeLinkToken, sha256Hex } from './volSession';
 import { localToUtc } from './wardTime';
+import { themeColsAs, themeFor, type ThemeCols, type WardTheme } from './theme';
 
 export type SubmitResult =
   | 'confirmed'
@@ -590,18 +591,24 @@ async function afterVolunteer(
 
 // ---------------------------------------------------------------- verify
 
-export async function verifyAddress(env: Env, token: string, now: Date): Promise<Outcome<'verified' | 'invalid'>> {
+// `theme`: the ward's (read with the token row), for the answer page (verified only).
+export async function verifyAddress(
+  env: Env,
+  token: string,
+  now: Date,
+): Promise<Outcome<'verified' | 'invalid'> & { theme?: WardTheme | null }> {
   const invalid = { result: 'invalid' as const, messages: [] };
   if (!token || token.length > 200) return invalid;
   // The token hash is globally unique; its row names the ward. Suspended wards don't verify.
   const row = await env.DB.prepare(
-    `SELECT t.id, t.ward_id, t.volunteer_id FROM vol_tokens t JOIN wards w ON w.id = t.ward_id
+    `SELECT t.id, t.ward_id, t.volunteer_id, ${themeColsAs('w')} FROM vol_tokens t JOIN wards w ON w.id = t.ward_id
       WHERE t.token_hash = ? AND t.purpose = 'verify' AND t.used_at IS NULL AND t.expires_at > ? AND w.status = 'active'`,
   )
     .bind(await sha256Hex(token), now.toISOString())
-    .first<{ id: string; ward_id: string; volunteer_id: string }>();
+    .first<{ id: string; ward_id: string; volunteer_id: string } & ThemeCols>();
   if (!row) return invalid;
   const wardId = row.ward_id;
+  const theme = themeFor({ ...row, id: wardId });
   const claim = await env.DB.prepare(`UPDATE vol_tokens SET used_at = ? WHERE id = ? AND ward_id = ? AND used_at IS NULL`)
     .bind(now.toISOString(), row.id, wardId)
     .run();
@@ -613,23 +620,24 @@ export async function verifyAddress(env: Env, token: string, now: Date): Promise
     .run();
   // Only the click that moves the address from 'none' to 'pending' notifies the approvers
   // (rule 10: one notification when the address is verified); later links change nothing.
-  if (v.approval !== 'none') return { result: 'verified', messages: [] };
+  if (v.approval !== 'none') return { result: 'verified', messages: [], theme };
   if (await isWardMemberEmail(env, wardId, v.email)) {
     // Became a leader in the meantime: approved, and their waiting sign-ups count now.
     await env.DB.prepare(`UPDATE volunteers SET approval = 'pending' WHERE id = ? AND ward_id = ? AND approval = 'none'`)
       .bind(v.id, wardId)
       .run();
     const a = await approveVolunteer(env, wardId, v.id, null, now);
-    return { result: 'verified', messages: a.messages };
+    return { result: 'verified', messages: a.messages, theme };
   }
   const moved = await env.DB.prepare(`UPDATE volunteers SET approval = 'pending' WHERE id = ? AND ward_id = ? AND approval = 'none'`)
     .bind(v.id, wardId)
     .run();
-  if (!moved.meta.changes) return { result: 'verified', messages: [] };
+  if (!moved.meta.changes) return { result: 'verified', messages: [], theme };
   const waiting = await upcomingSignups(env, wardId, v.id, 'waiting', now);
   return {
     result: 'verified',
     messages: await approverWaitingFor(env, { ...v, approval: 'pending' }, waiting.map((s) => s.signup.post_id)),
+    theme,
   };
 }
 
