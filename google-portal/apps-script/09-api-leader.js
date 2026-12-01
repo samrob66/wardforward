@@ -497,6 +497,24 @@ function apiSetProgress_(data) {
   });
 }
 
+/**
+ * Leader action shareText {k, postId}: {ok, discord, email} for a leader who may edit the post
+ * (canEditPost), Draft and hidden posts included. Read-only.
+ */
+function apiShareText_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  var post = serviceTab_(TAB.posts).find('Post id', String(data && data.postId));
+  if (!post || !canEditPost(lc.access, lc.email, post)) return { ok: false, error: TEXT.notAllowed };
+  var slots = serviceTab_(TAB.slots)
+    .rows()
+    .filter(function (sl) {
+      return sl['Post id'] === post['Post id'];
+    });
+  var t = shareText_(lc.s, post, slots, indexBy_(lc.categories, 'Id')[post.Category] || null);
+  return { ok: true, discord: t.discord, email: t.email };
+}
+
 /** data: {k, postId, show}. Shows or hides the post on the Service Opportunities page (editors). */
 function apiSetShowOnServe_(data) {
   var lc = leaderCtx_(data);

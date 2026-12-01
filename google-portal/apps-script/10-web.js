@@ -53,6 +53,7 @@ var POST_ACTIONS = [
   'setProgress',
   'setShowOnServe',
   'listForms',
+  'shareText',
   'signin',
   'signinInfo',
 ];
@@ -230,6 +231,9 @@ function dispatch_(action, data) {
     },
     listForms: function () {
       return apiListForms_(data);
+    },
+    shareText: function () {
+      return apiShareText_(data);
     },
     signin: function () {
       return apiSignin_(data);
