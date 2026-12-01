@@ -114,11 +114,14 @@ Never put a family's name, address or situation in a post's public note — post
 Opportunities page. Open the post from **Opportunities**: its public link is at the top with a
 **Copy** button (also **•••** > **Copy the link**). Paste it into a ward email (addresses in
 **Bcc**) or a message.
+A draft may be saved with no dates yet (a meal post waiting for the baby); **Publish** needs at
+least one date and says *Add at least one date before publishing.* until there is one.
 
 **Copy for Discord and Copy for email** (2.11). On a post you can edit (a draft or a hidden meal
 post too), **•••** > **Copy for Discord** copies a ready-made message for your organization's
-Discord channel: the title in bold, the public note (or the category's name), the dates in one
-line, *Tap the link to see open spots.* and the link (Discord shows its preview). **Copy for
+Discord channel: the title in bold, the public note (or the category's name), its dates from
+today on in one line (none left: no dates line), *Tap the link to see open spots.* and the link
+(Discord shows its preview; links in the public note stay as they are). **Copy for
 email** copies the same as plain text for a ward email (*Open the link to see open spots.*).
 Neither has a spots count (a pasted message can't update itself), private details, names, email
 addresses or meal details. Then the page asks *Did you post it?*: **Yes** ticks **Posted on
@@ -131,16 +134,22 @@ a category, each new opportunity in it is posted to that channel within 10 minut
 to members (published, **Show on Service Opportunities page** on, with a date today or later).
 Under the switch the post says, e.g., *Turning this on also posts this opportunity to the Discord
 channel #relief-society within 10 minutes.*, and the form says the same when you publish with the
-box ticked. Once it is posted: *Posted to Discord (#relief-society); the message updates as spots
-fill.*, and **Posted on Discord** is ticked *by Discord auto-post*. The message shows the title
-(linked to the post), the public note, the dates and the spots (*6 of 10 spots open*; *Spots open
-on 4 of 6 dates*; *Full, thank you!*; *Sign-ups are closed.* after **Close**), and every 10 minutes
-it changes as people sign up. Cancel the opportunity and it says *This opportunity was
-cancelled.*; after its last date, *This opportunity has ended. Thank you!* It never pings anyone.
+box ticked. While its message is live: *Posted to Discord (#relief-society); the message updates
+as spots fill.*, and **Posted on Discord** is ticked *by Discord auto-post*. The message shows the
+title (linked to the post), the public note, the dates from today on and the spots (*6 of 10
+spots open*; *Spots open on 4 of 6 dates*; *Full, thank you!*, also when a role's number needed
+is blank or 0; *Sign-ups are closed.* after **Close**), and every 10 minutes it changes as people
+sign up. Cancel the opportunity and it says *This opportunity was cancelled.*; after its last
+date, *This opportunity has ended. Thank you!* Turn **Show on Service Opportunities page** off or
+move it back to **Draft** and it changes once to *No longer available: <title>* (*This
+opportunity is no longer available.*, with no link); it is never posted again, even if you show
+or publish it again later. After any of these the post no longer says it is on Discord. It never
+pings anyone.
 Don't want one opportunity posted? Ask the Executive Secretary to untick the category's Discord
-box before you publish it (there is no switch for one opportunity yet).
-A draft may be saved with no dates yet (a meal post waiting for the baby); **Publish** needs at
-least one date and says *Add at least one date before publishing.* until there is one.
+box before you publish it, and to tick it again after the portal's next ten-minute run: an
+opportunity that is open while its category has a channel but is switched off is marked *not
+posted* for good and is never posted, even after the box is ticked again. Such a post shows no
+Discord line.
 
 **Approve first-timers.** Someone signing up for the first time gets an email asking them to
 confirm their address. Once they click it, they appear under **Waiting for approval** for the

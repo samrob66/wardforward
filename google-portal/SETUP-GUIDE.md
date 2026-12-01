@@ -44,7 +44,7 @@ How a volunteer is known (no Google account needed):
 > organization's Discord channel or a ward email, then *Did you post it?* ticks the post's
 > checklist. It can also post each new opportunity to an organization's own Discord channel by
 > itself and keep its spots up to date as people sign up (section 13; optional, off until you set
-> it up). Do this once, signed in to the shared account in a private window. Nothing you typed
+> it up; read its *Not ready means not posted, for good* paragraph first). Do this once, signed in to the shared account in a private window. Nothing you typed
 > changes, and the sign-in project is unchanged:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
 >    `appsscript.json` hasn't changed.)
@@ -1585,17 +1585,30 @@ stop it completely, also archive the sign-in deployment (Deploy > Manage deploym
 Each organization can have its own Discord channel and audience, so the portal posts to one
 channel per **category**, not to one ward channel. Once a category's channel is set, each new
 opportunity in it is posted there by itself, as one message: the title (linked to the
-opportunity's page), the public note, the dates and how many spots are open. Every 10 minutes
-the portal updates that same message as people sign up (*6 of 10 spots open*, *Spots open on 4
-of 6 dates*, *Full, thank you!*), and says so when the opportunity is cancelled or has ended. The
-message never pings anyone, and never holds private details, names, email addresses or meal
-details. Leaders can still use **Copy for Discord** for any channel (leader guide).
+opportunity's page), the public note, the dates from today on and how many spots are open. Every
+10 minutes the portal updates that same message as people sign up (*6 of 10 spots open*, *Spots
+open on 4 of 6 dates*, *Full, thank you!*; a role whose number needed is blank or 0 counts as
+full, as on the opportunity page), says *Sign-ups are closed.* after **Close**, and says so when
+the opportunity is cancelled or has ended. If the opportunity is hidden from the Service
+Opportunities page again, or moved back to **Draft**, the message changes once to *No longer
+available: <title>* / *This opportunity is no longer available.*, without its link, and is never
+posted or changed again, even if it is shown or published again later. The message never pings
+anyone, and never holds private details, names, email addresses or meal details. Leaders can
+still use **Copy for Discord** for any channel (leader guide).
 
-A category posts only when all three are true: Settings **discord** is `on`, the category's
-**Discord** box is ticked, and its channel is set (step 3). An opportunity is posted once it is
-**Open** (published), **Show on Service Opportunities page** is on and it has a date today or
-later; a hidden meal post is posted when it is turned on. At most 20 Discord messages are sent or
-updated in one ten-minute run; the rest wait for the next run.
+A category posts only when all of these are true: Settings **discord** is `on`, the category's
+**Discord** box is ticked, the row is not **Archived**, and its channel is set. An opportunity is
+posted once it is **Open** (published), **Show on Service Opportunities page** is on and it has
+a date today or later; a hidden meal post is posted when it is turned on. At most 20 Discord
+messages are sent or updated in one ten-minute run; the rest wait for the next run.
+
+**Not ready means not posted, for good.** While a category's channel is set but the category is
+not ready (its Discord box unticked, Settings **discord** off, or the row Archived), every
+opportunity of it that is open to members is marked *not posted* within 10 minutes (its Posts
+**Discord message** says `skipped`) and is never posted, even after the box or the switch is
+turned on again. That is how a leader keeps one opportunity off Discord: untick the box before
+publishing it, and tick it again after the next ten-minute run. A category with no channel set
+marks nothing.
 
 **The channel's webhook address is a password.** Anyone who has it can post in that channel. The
 portal keeps it only in the script's own settings (Script Properties), never in a sheet, a log, an
@@ -1607,19 +1620,25 @@ email or a page. Never paste it into the Service Sheet, an email or a chat.
    channel.)
 2. Click the new webhook. Name it, e.g. **Service Opportunities** (messages show that name),
    check that the channel is the right one, click **Save Changes**, then **Copy Webhook URL**.
-3. In the Service Sheet: **Service Portal > Discord: set a category's channel…**. It asks three
+3. In the **Categories** tab, tick that row's **Discord** box (and make sure **Archived** isn't
+   ticked). Do this before step 5, so the category is ready the moment its channel is set.
+4. In **Settings**, set **discord** to `on` (once: it is the switch for every category).
+5. In the Service Sheet: **Service Portal > Discord: set a category's channel…**. It asks three
    things; click **OK** after each:
    - the category's **Id** or **Name** from the Categories tab, e.g. `meals-new-moms`;
    - the webhook address you copied (paste it; it starts with `https://discord.com/api`);
    - the channel's name as people know it, e.g. `#relief-society` (leaders see it on the leader
-     page; it may be blank).
+     page; it may be blank). If the webhook address is pasted here by mistake, it asks again.
    The portal saves them and sends a test message to the channel: *WardForward Service Portal is
    connected to this channel for Meals for New Moms.* It then says *Connected: the test message
    is in the channel.* If it says *Saved, but Discord answered 404* (or another number), the
-   address is wrong: copy it again in Discord and repeat this step. It also reminds you when the
-   category is Archived, its Discord box isn't ticked or Settings **discord** is off.
-4. In the **Categories** tab, tick that row's **Discord** box.
-5. In **Settings**, set **discord** to `on` (once: it is the switch for every category).
+   address is wrong: copy it again in Discord and repeat this step. When the category is
+   Archived, its Discord box isn't ticked or Settings **discord** is off, it says so; for the box
+   or the switch it adds *Tick its Discord box and set Settings discord to on right away: while
+   this channel is saved and either is off, every <Name> opportunity that is open on the Service
+   Opportunities page is marked not posted within 10 minutes and is never posted, even after you
+   turn them on.* Every opportunity of the category that is already open and shown (with a date
+   today or later) is posted within 10 minutes.
 6. Check: **Service Portal > Discord: list channels** shows each opportunity category, *channel
    set (#relief-society)* or *not set*, and whether its box is ticked. **Check health** says
    *OK Discord switch: on* and, for each ticked category, *OK <Name>: Discord channel set (…)*, or
@@ -1628,20 +1647,21 @@ email or a page. Never paste it into the Service Sheet, an email or a chat.
 7. Try it: publish a test opportunity in that category with **Show on Service Opportunities
    page** on. Within 10 minutes the message is in the channel, and the post's **Posted on
    Discord** is ticked *by Discord auto-post*. Sign up for it with a test address and approve
-   it: within 10 minutes the spots line changes. Cancel the opportunity: the message says it was
-   cancelled.
+   it: within 10 minutes the spots line changes. Turn **Show on Service Opportunities page** off:
+   the message says it is no longer available. Publish another and cancel it: the message says it
+   was cancelled.
 
-**Another category, another channel.** Repeat steps 1–4 for each organization's category (a
+**Another category, another channel.** Repeat steps 1–5 for each organization's category (a
 category can have one channel; two categories may share one).
 
 **Changing or removing a channel.** Run **Discord: set a category's channel…** again with the new
 address; leave the address empty to remove the channel. Messages already posted through the old
-address stop updating (a new webhook can't edit the old one's messages). If anyone saw the
-address, delete that webhook in Discord (**Edit Channel > Integrations > Webhooks**, the webhook,
-**Delete Webhook**) and set a new one.
+address stop updating (a new webhook can't edit the old one's messages; once a new address is
+set, each such message is marked `gone` the next time it would change). If anyone saw the address, delete that webhook in
+Discord (**Edit Channel > Integrations > Webhooks**, the webhook, **Delete Webhook**) and set a
+new one.
 
 **Turning it off.** Settings **discord** `off`, or a category's box unticked: nothing new is
-posted; messages already posted keep updating until their opportunity ends. To stop those too,
-remove the channel. **One opportunity you don't want posted:** untick its category's Discord box
-before publishing it. It is posted when the box is ticked again if it is still open, shown and
-not over (there is no switch for one opportunity yet).
+posted, and while a channel is still set, opportunities that are open meanwhile are marked not
+posted for good (above). Messages already posted keep updating until their opportunity ends. To
+stop everything for a category, remove its channel.

@@ -280,7 +280,7 @@ var FIELD_NOTES = {
     organizations: ['The ward\'s organizations, separated by commas. Feeds the Leaders and Categories dropdowns.', 'Starts with the usual list.', 'Example: Bishopric, Elders Quorum, Relief Society, Primary'],
     discord: [
       "on: categories with the Discord box ticked and a channel set (Service Portal > Discord: set a category's channel…) post each new opportunity to that channel and update it as spots fill.",
-      'off: nothing new is posted; messages already posted keep updating until the opportunity ends.',
+      'off: nothing new is posted; messages already posted keep updating until the opportunity ends. While off, opportunities that open in a category with a channel set are marked not posted for good.',
       'The channel is set from the Service Portal menu, not in the sheet (its address is a password).',
       'Example: on',
     ],
@@ -328,7 +328,7 @@ var FIELD_NOTES = {
       'Also warn': ['More emails for the "Still short" warning, commas.', 'Blank: only the Coordinators. With Coordinators blank too, nobody is warned.', 'Example: brother.clerk@example.test'],
       Discord: [
         "Opportunity rows: ticked (with Settings discord on and a channel set from Service Portal > Discord: set a category's channel…) posts each new opportunity in this category to its Discord channel and updates it as spots fill.",
-        'Unticked: nothing new is posted; messages already posted keep updating until the opportunity ends.',
+        'Unticked: nothing new is posted; messages already posted keep updating until the opportunity ends. While a channel is set, opportunities that open while unticked are marked not posted for good.',
         'The channel is set from the Service Portal menu, not in the sheet (its address is a password).',
         'Example: ticked',
       ],
@@ -372,7 +372,7 @@ var FIELD_NOTES = {
       Progress: ['The post\'s progress checklist (who ticked what, and when), kept by the script. Change it on the leader page.', 'Blank: nothing ticked yet.', 'Example: {"parents_reviewed":{"by":"Sister Example","at":"2026-12-01 10:00"}}'],
       'Discord message': [
         'Script only: which Discord message shows this opportunity (message id and state, never the channel address).',
-        'Blank: not posted to Discord.',
+        'Blank: not posted yet. live: updated as spots fill. skipped: never posted (its category was switched off when it opened). cancelled, ended, withdrawn, gone: never changed again.',
         'Example: {"cat":"meals","id":"1234567890","fp":"3f9a0c1d2b4e5f60","state":"live"}',
       ],
     },

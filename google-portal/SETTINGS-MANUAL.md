@@ -334,11 +334,13 @@ make opportunities for, and the names **Owning organizations** in Categories may
 ### discord
 
 The switch for posting opportunities to Discord (2.11, setup section 13). `on`: each category
-with its **Discord** box ticked and a channel set (**Service Portal > Discord: set a category's
-channel…**) posts each new opportunity to that channel once it is Open, shown on the Service
-Opportunities page and has a date today or later, and the portal updates that message every 10
-minutes as spots fill. `off`: nothing new is posted; messages already posted keep updating until
-their opportunity ends.
+with its **Discord** box ticked, not Archived, and a channel set (**Service Portal > Discord: set a
+category's channel…**) posts each new opportunity to that channel once it is Open, shown on the
+Service Opportunities page and has a date today or later, and the portal updates that message
+every 10 minutes as spots fill. `off`: nothing new is posted; messages already posted keep
+updating until their opportunity ends. While it is off, every opportunity open to members in a
+category that has a channel set is marked *not posted* for good (`skipped`) and is never posted,
+even after you turn it on, so turn it on right after setting a channel.
 
 The channel's address is never typed here: it is a password, kept only in the script's own
 settings. **Service Portal > Discord: list channels** shows which categories have one.
@@ -774,12 +776,16 @@ warnings.)
 
 ### Discord
 
-**Opportunity rows** (2.11): ticked, with Settings **discord** on and a channel set for this row
-(**Service Portal > Discord: set a category's channel…**, setup section 13), each new opportunity
-in this category is posted to that Discord channel and its message is updated as spots fill.
+**Opportunity rows** (2.11): ticked, with Settings **discord** on, the row not Archived and a
+channel set for this row (**Service Portal > Discord: set a category's channel…**, setup section
+13), each new opportunity in this category is posted to that Discord channel and its message is
+updated as spots fill.
 
 **Unticked:** nothing new is posted; messages already posted keep updating until their
-opportunity ends. **Request rows:** not used. The channel itself is set from the menu, never in
+opportunity ends. While a channel is set and the box is unticked, every opportunity of this
+category that is open to members is marked *not posted* for good (`skipped`): that is how one
+opportunity is kept off Discord (untick before it is published, tick again after the next
+ten-minute run). **Request rows:** not used. The channel itself is set from the menu, never in
 the sheet (its address is a password). **Example:** ticked
 
 ### Archived
@@ -935,10 +941,13 @@ make and change opportunities on the leader page. Reading it is safe. One line p
   to its category's channel (taking the tick off later is left alone).
 - **Discord message** (2.11): script only. Which Discord message shows this opportunity: the
   category whose channel posted it, the message id, a short fingerprint of the text last sent, and
-  whether it is `live`, `cancelled`, `ended` or `gone` (deleted in Discord), e.g.
-  `{"cat":"meals","id":"1234567890","fp":"3f9a0c1d2b4e5f60","state":"live"}` (`posting` for a
-  moment while the first message goes). Never the channel's address. Blank: not posted. Don't
-  change it: emptied, the opportunity would be posted again.
+  its state, e.g. `{"cat":"meals","id":"1234567890","fp":"3f9a0c1d2b4e5f60","state":"live"}`.
+  `live`: updated as spots fill. `cancelled`, `ended`, `withdrawn` (hidden from the Service
+  Opportunities page or moved back to Draft: the message says it is no longer available) and
+  `gone` (deleted in Discord, or no message id came back): never changed again. `skipped`: it was
+  open while its category had a channel but was switched off, so it is never posted. `posting`:
+  for a moment while the first message goes. Never the channel's address. Blank: not posted yet.
+  Don't change it: emptied, the opportunity could be posted again.
 
 The **Slots** (each date and role), **Sign-ups** (each person signed up) and **Needs help soon**
 (open roles still short in the next 14 days, rewritten every 10 minutes) tabs are read only too;
