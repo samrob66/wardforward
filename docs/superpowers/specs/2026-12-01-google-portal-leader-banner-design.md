@@ -11,6 +11,21 @@ Sam: "I think we should brand the Leaders' page (https://m44ward.github.io/m44li
 well. Can I provide an image for you to include at the top?" Asked banner or logo: "Yes a wide
 banner".
 
+## Also in 2.11.1: a way back to the hub's home page
+
+Sam: "I just noticed that once the user on the link hub gets to Service Opportunities, they can't
+get back to the home page. Shall we build a breadcrumb?"
+
+- When Settings `hub_url` is set, the hub pages the portal makes (serve, post, me, confirm,
+  leader) show a small breadcrumb at the top, above the page title: "<ward name> links ›
+  Service Opportunities" on serve; "<ward name> links › Service Opportunities › <opportunity
+  title>" on post (each earlier part a link: the first to `hub_url`, the second to the serve
+  page); "<ward name> links › My sign-ups" on me; "<ward name> links › Leaders" on leader;
+  confirm shows only the first part. On a phone it stays one line (the last part shortens with
+  an ellipsis). `hub_url` blank: no breadcrumb.
+- The exec pages (script.google.com) show the same breadcrumb (links are absolute). Not printed.
+  A real `<nav aria-label="Breadcrumb">` with `aria-current="page"` on the last part.
+
 ## Change
 
 - New Settings row **`leader_banner_url`** (plain text; added by the upgrade with a FIELD_NOTE):
