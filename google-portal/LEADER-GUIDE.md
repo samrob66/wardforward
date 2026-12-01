@@ -195,11 +195,11 @@ leaders (or to any leader, when it has no owner).
 
 **Volunteers.** Every leader has the **Volunteers** tab: everyone who has signed up, one line
 each, with their name and mark (the red **Declined** and **Revoked** too), and their address for
-the bishopric and the approvers (a long one is cut short with "…"). Those waiting for a decision
-come first. Tap a name to open it (tap it again, or another name, to close it): their upcoming
-sign-ups, soonest first (a waiting one says so, and a child's sign-up names the child), their
-last 10 past sign-ups (**Show all** for the rest), their first sign-up, who decided and when (for
-the bishopric and the approvers), and the children they signed up. You only see sign-ups on
+the bishopric and the approvers (a long one is cut short with "…"; open the row to read it whole).
+Those waiting for a decision come first. Tap a name to open it (tap it again, or another name, to
+close it): their upcoming sign-ups, soonest first (a waiting one says so, and a child's sign-up
+names the child), their last 10 past sign-ups (**Show all** for the rest), their first sign-up,
+who decided and when (for the bishopric and the approvers), and the children they signed up. You only see sign-ups on
 opportunities you can already see on this page. Search by name (children too) and filter by
 mark with the buttons above the list. In an opened row the bishopric and the approvers also have
 the buttons: **Approve** / **Decline** for someone waiting, **Revoke** to stop an approved

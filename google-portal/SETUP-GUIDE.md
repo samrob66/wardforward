@@ -39,6 +39,33 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.10**, 2.10.1 tidies the leader page's **Volunteers** tab: no **Sort**
+> box, the status buttons wrap onto a second line on a phone, and each person is one line (name,
+> mark and, for the bishopric and the approvers, the address). Tap a name to open it: their
+> upcoming and past sign-ups (only on opportunities that leader can see), first sign-up, who
+> decided, children, the whole address and the buttons. Categories pictures are now 1600 × 400
+> (the size of a Google Forms header picture). Do this once, signed in to the shared account in a
+> private window. Nothing you typed changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Open the Service Sheet and run **Service Portal > Set up** once. It only rewrites the note on
+>    the Categories **Picture** header (hover it: it now gives the 1600 × 400 size). The version
+>    hasn't changed, so the upgrade won't do this for you.
+> 4. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+>    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
+> 5. Pictures made for the old, taller box now show as a thinner strip (the middle of the
+>    picture). Make each Categories **Picture** again at 1600 × 400 pixels with the subject in the
+>    middle (the Service Opportunities card shows a small square cut from the centre), put it
+>    back on the hub at the same address, and it shows at once.
+> 6. Try it: open the leader page from the hub on a phone, tap **Volunteers**, tap a name: their
+>    sign-ups open under it; tap it again to close it.
+> 7. Send the leaders the new LEADER-GUIDE (*Volunteers*).
+>
+> Coming from before 2.10: do the 2.10 box (below) first; its steps 1–2 cover steps 1–2 here.
+
 > **If you already run 2.9.2**, 2.10 makes every page answer faster: the portal reads each tab
 > once per visit, keeps Settings, Leaders, Categories and its link checks for up to 2 minutes
 > between visits, writes its Log in one go, and the leader page opens with one call and shows

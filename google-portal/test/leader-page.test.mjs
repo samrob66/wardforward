@@ -733,13 +733,21 @@ describe('leader page: Volunteers (2.4, 2.10.1)', () => {
     expect(own).toMatch(/\.gp-vfilters\s*\{[^}]*overflow-x:\s*visible/);
   });
 
-  it('a long email shortens with an ellipsis; the name and the mark never do', () => {
+  it('a long email shortens with an ellipsis; a long name wraps; the mark and the chevron never shrink', () => {
     const html = buildPage('leader');
     const own = html.slice(html.indexOf('<style id="gp-leader-css">'), html.indexOf('</style>', html.indexOf('<style id="gp-leader-css">')));
     const rule = (sel) => (new RegExp(sel.replace(/[.*]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(own) || [])[1] || '';
     const mail = rule('#gp-vlist .gp-vmail');
     for (const d of ['flex: 1', 'min-width: 0', 'overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap']) expect(mail).toContain(d);
-    expect(rule('#gp-vlist .gp-vname')).toContain('flex: none');
+    // Review round 1: the name may shrink (and wraps, never an ellipsis) so the row never overflows.
+    const name = rule('#gp-vlist .gp-vname');
+    expect(name).toContain('flex: 0 1 auto');
+    expect(name).toContain('min-width: 0');
+    expect(name).toContain('overflow-wrap: anywhere');
+    expect(name).not.toContain('flex: none');
+    expect(name).not.toContain('max-width');
+    expect(name).not.toContain('ellipsis');
+    expect(rule('#gp-vlist .gp-vchev')).toContain('flex: none');
     expect(rule('#gp-vlist .gp-vhead .gp-chip')).toContain('flex: none');
     expect(rule('#gp-vlist .gp-vhead')).toContain('flex-wrap: nowrap');
   });
@@ -781,6 +789,8 @@ describe('leader page: Volunteers (2.4, 2.10.1)', () => {
     expect(panelButtons(ruth)).toEqual([]);
     expect(vpanel(ruth).textContent).toContain('Children: Ana, Mateo');
     expect(vpanel(ruth).textContent).not.toContain('approved by');
+    expect(vpanel(ruth).textContent).not.toContain('@');
+    expect(vpanel(ruth).textContent).not.toContain('Email:');
   });
 
   it('opening a row shows upcoming then past, waiting marked, one open at a time', async () => {
@@ -851,6 +861,9 @@ describe('leader page: Volunteers (2.4, 2.10.1)', () => {
     expect((await openRow(page, 'Marcus Example')) && panelButtons(vrow(page, 'Marcus Example'))).toEqual(['Approve', 'Decline']);
     expect(panelButtons(await openRow(page, 'Ruth Example'))).toEqual(['Revoke']);
     expect(vpanel(vrow(page, 'Ruth Example')).textContent).toContain('approved by Pre-approve list');
+    // Review round 1: the full address in the opened row (the line may shorten it to "…").
+    const addr = vpanel(vrow(page, 'Ruth Example')).all().find((n) => n.className === 'gp-vmeta gp-vaddr');
+    expect(addr.textContent).toBe('Email: ruth@example.test');
     expect(panelButtons(await openRow(page, 'Felix Example'))).toEqual(['Show all (12)', 'Undo decline']);
     expect(panelButtons(await openRow(page, 'Wendell Example'))).toEqual(['Undo revoke']);
     expect(panelButtons(await openRow(page, 'Grace Example'))).toEqual([]);

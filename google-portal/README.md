@@ -62,6 +62,11 @@ on Serve wording, Pick days first, meals drafts with a blank Public note, Settin
 `theme_background_fade`, a Leader sign-in link; spec
 `docs/superpowers/specs/2026-11-30-google-portal-speed-design.md`, decision 34):
 `docs/superpowers/plans/2026-11-30-google-portal-2.10-speed.md`.
+2.10.1 plan (a tidier Volunteers tab: no Sort, wrapping status buttons, one line per person that
+opens to their upcoming and past sign-ups, details and buttons, from `upcoming` / `past` on each
+`listVolunteers` item; and Sam's addition: Categories pictures 1600 × 400, `.gp-pic-top`
+`aspect-ratio: 4 / 1`; spec `docs/superpowers/specs/2026-12-01-google-portal-volunteers-tab-design.md`,
+decision 35): `docs/superpowers/plans/2026-12-01-google-portal-2.10.1-volunteers-tab.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).

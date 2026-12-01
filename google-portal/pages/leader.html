@@ -17,7 +17,7 @@
 #gp-vlist .gp-vrow { padding: 0; }
 #gp-vlist .gp-vhead { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0.55rem; width: 100%; min-height: 44px; margin: 0; padding: 0.6rem 0.15rem; background: transparent; border: 0; border-radius: 0; color: var(--gp-ink); font: inherit; text-align: left; cursor: pointer; }
 #gp-vlist .gp-vhead:hover { background: rgba(29, 53, 87, 0.03); }
-#gp-vlist .gp-vname { flex: none; max-width: 60%; overflow-wrap: anywhere; }
+#gp-vlist .gp-vname { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #gp-vlist .gp-vhead .gp-chip { flex: none; }
 #gp-vlist .gp-vmail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; color: var(--gp-muted); }
 #gp-vlist .gp-vchev { flex: none; margin-left: auto; display: inline-flex; color: var(--gp-muted); transition: transform 0.15s ease; }
@@ -27,6 +27,7 @@
 #gp-vlist .gp-vsus { list-style: none; margin: 0 0 0.35rem; padding: 0; }
 #gp-vlist .gp-vsus li { font-size: 0.92rem; padding: 0.15rem 0; }
 #gp-vlist .gp-vpanel .gp-vmeta { margin-top: 0.4rem; }
+#gp-vlist .gp-vaddr { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #gp-vlist .gp-vacts { margin: 0.5rem 0 0; }
 @media (prefers-reduced-motion: reduce) { #gp-vlist .gp-vchev { transition: none; } }
 </style>
@@ -1173,6 +1174,8 @@ GP.footer();
       if (res.canSeeEmails && v.decidedBy) details.push((kind === 'approved' ? 'approved by ' : 'decided by ') + v.decidedBy + (v.decidedAt ? ', ' + v.decidedAt : ''));
       if (v.children && v.children.length) details.push('Children: ' + v.children.join(', '));
       if (details.length) parts.push(el('p', { class: 'gp-vmeta' }, details.join(' · ')));
+      // The whole address for those who see emails: on a phone the line shortens it to "…".
+      if (res.canSeeEmails && v.email) parts.push(el('p', { class: 'gp-vmeta gp-vaddr' }, 'Email: ' + v.email));
       parts.push(actionButtons(v, out), out);
       return parts;
     }
