@@ -23,6 +23,12 @@ describe('the FIELD_NOTES table', () => {
     for (const l of lines) expect(String(l).trim()).not.toBe('');
   };
 
+  it('the Categories Picture note gives the 1600 x 400 size and says to keep the subject in the middle (2.10.1)', () => {
+    const note = text(N.tabs.Categories.Picture);
+    expect(note).toContain('1600 × 400');
+    expect(note).toMatch(/middle/);
+  });
+
   it('has a note for every Settings key and every header of every tab', () => {
     for (const [key] of gp.SETTINGS_ROWS) ok(N.settings[key]);
     for (const [tab, headers] of Object.entries(gp.SERVICE_HEADERS)) for (const h of headers) ok(N.tabs[tab]?.[h]);

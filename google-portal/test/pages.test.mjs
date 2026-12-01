@@ -121,6 +121,14 @@ describe('page files', () => {
     expect(css).toMatch(/min-height:\s*44px/);
   });
 
+  it('a category picture is 1600 x 400 at the top of a post (4 / 1, 2.10.1); the Serve thumbnail stays a square', () => {
+    const css = read('gp.css');
+    expect(css).toMatch(/\.gp-pic-top\s*\{[^}]*aspect-ratio:\s*4 \/ 1;/);
+    expect(css).not.toMatch(/16 \/ 7/);
+    expect(css).toMatch(/\.gp-pic-thumb\s*\{\s*width:\s*72px;\s*height:\s*72px;/);
+    expect(css).toMatch(/\.gp-pic img\s*\{[^}]*object-fit:\s*cover/);
+  });
+
   it('the hub section snippet links serve.html with a QR button, no PNGs, and no Service Requests card (2.7)', () => {
     const html = read('hub-sections.html');
     for (const s of ['Service Opportunities', 'serve.html', '{{SERVE_SHORT_LINK}}', '{{WARD_NAME}}']) {

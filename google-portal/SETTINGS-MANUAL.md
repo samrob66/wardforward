@@ -834,6 +834,10 @@ the Service Opportunities card and the leader page), as a full `https://` addres
 `https://example.github.io/rb1links/meals-baby.jpg` (a file on the hub next to the background
 picture works well).
 
+**Size:** 1600 × 400 pixels (the same as a Google Forms header picture), so it shows whole across
+the top of the post page and the leader page. Keep the subject in the middle: the Service
+Opportunities card shows a small square cut from the centre.
+
 **Blank:** no picture. **Anything that isn't a plain `https://` address** is ignored, and Check health
 names the row. Works at once; no Make hub files needed.
 

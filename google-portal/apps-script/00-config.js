@@ -326,7 +326,7 @@ var FIELD_NOTES = {
       'On Serve page': ['Christmas giving offers row only: ticked shows the "Offer to give at Christmas" card on Service Opportunities.', 'Unticked: on no public page (leaders share it from the Forms tab).', 'Example: ticked'],
       'Opportunity category': ['Request rows: the Id of the opportunity category a request can be turned into (Make opportunity).', 'Blank: never turned into an opportunity.', 'Example: moving-help'],
       Approvers: ['Opportunity rows: who gets the "Waiting for approval" emails and may approve. Emails, commas; each needs a Leaders row.', 'Blank: Settings default_approvers, else the organization\'s leaders and the bishopric.', 'Example: sister.example@example.test'],
-      Picture: ['Opportunity rows: a picture shown at the top of this category\'s posts (post page, Serve card, leader page). A full https address of an image.', 'Blank: no picture.', 'Example: https://rb1.example.test/links/meals-baby.jpg'],
+      Picture: ['Opportunity rows: a picture shown at the top of this category\'s posts (post page, Serve card, leader page). A full https address of an image, 1600 × 400 (a Google Forms header\'s size); keep the subject in the middle (the Serve card shows a square from the centre).', 'Blank: no picture.', 'Example: https://rb1.example.test/links/meals-baby.jpg'],
       'Sign-up notices to': ['Opportunity rows: who gets an email for every sign-up and every cancellation (first name, date and role only). Emails or a Google Group, commas; no Leaders row needed.', 'Blank: nobody beyond the usual notices.', 'Example: rb1-meals@example.test'],
     },
     Posts: {
