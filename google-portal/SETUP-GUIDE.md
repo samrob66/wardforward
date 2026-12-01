@@ -41,8 +41,8 @@ How a volunteer is known (no Google account needed):
 
 > **If you already run 2.11.1**, 2.12 adds Help to the leader page: a **?** button at the top of
 > every screen (and on the sign-in screen) opens the Leader Guide inside the page, with a search
-> box, sections that open and close, and a list of contents; the bishopric also get this Settings
-> manual. Small **?** links beside Show on Service Opportunities page, the Discord line, Progress,
+> box, sections that open and close, and a list of contents; the bishopric also get the Settings
+> manual (`SETTINGS-MANUAL.md`). Small **?** links beside Show on Service Opportunities page, the Discord line, Progress,
 > Waiting, the Pre-approve list and the Forms tab open Help at the right place. Help comes from
 > the guides themselves, so it always matches them. Do this once, signed in to the shared account
 > in a private window. Nothing you typed changes:
@@ -54,7 +54,7 @@ How a volunteer is known (no Google account needed):
 >    **settings_manual_url**, blank, as plain text, with their notes (hover the key). (The portal
 >    also does this by itself the next time a page or the ten-minute job asks the script for
 >    anything.)
-> 4. Optional: save the Leader Guide and this Settings manual as PDFs in the Service Portal's
+> 4. Optional: save the Leader Guide and the Settings manual (`SETTINGS-MANUAL.md`) as PDFs in the Service Portal's
 >    Drive folder, shared with leaders, and paste each file's link (**Share > Copy link**) into its
 >    row. Help then ends with *Print or download: Leader Guide (PDF)* and, for the bishopric,
 >    *Settings manual (PDF)*. Blank rows show no line. Run **Service Portal > Check health**: a

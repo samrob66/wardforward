@@ -9,6 +9,10 @@
 // (an indented line continues its item), pipe tables, **bold**, *italic* and _italic_ (word-
 // bounded underscores only), `code` (nothing inside is formatted), [text](https://…) links and
 // bare https:// addresses. Only https: targets become links. A --- rule is dropped.
+//
+// Known limits (none met by the current guides; output stays escaped, with no attributes, either
+// way): a | inside a code span in a table cell splits the cell; overlapping emphasis such as
+// **a *b** c* nests wrongly; a trailing _ is cut from a bare URL (left as text after the link).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
