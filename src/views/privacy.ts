@@ -8,7 +8,8 @@ import { contactEmail, siteFooter } from './footer';
 // The text is Sam's approved draft (drafts/WardForward-Privacy-Page-DRAFT-1.docx, approved
 // 2026-12-01) with his five changes: "we" defined as the WardForward operator, the keeping
 // wording, deletion "within 30 days", the line about adults and children, and the effective
-// date. Every claim was checked against the code in the draft's notes; change the text only
+// date; plus one bullet Sam added the same day (ward administrators and the bishopric, under
+// "Who can see what"). Every claim was checked against the code in the draft's notes; change the text only
 // with Sam's OK, and keep it matching what the code does.
 
 export const PRIVACY_EFFECTIVE_DATE = 'December 1, 2026';
@@ -110,6 +111,7 @@ function sections(email: string): Section[] {
           ul: [
             'Your ward is the boundary. Nothing you add is shown to another ward.',
             'Inside a ward, a leader sees what belongs to the spaces they’re part of. Being higher up doesn’t automatically show everything.',
+            'Each ward has one or more administrators (usually the leader who set the ward up). They can see everything in that ward, including sensitive requests. The bishopric sees every request that isn’t marked sensitive.',
             'A public portal can be seen by anyone with the link. We ask search engines not to list it. Short links are public too, because they exist to be shared.',
             'The public sign-up page never shows volunteers’ names or email addresses. Private details, like an address, go only to approved, confirmed volunteers and to leaders.',
             'A day-before reminder lists the names of the others helping with the same opportunity.',

@@ -125,6 +125,15 @@ describe('the approved privacy text (Sam, 2026-12-01)', () => {
     expect(html.match(/href="mailto:contact@wardforward\.com"/g)?.length).toBe(3); // 2 in the text + footer
   });
 
+  it('says who sees everything in a ward, right after the spaces bullet (Sam, 2026-12-01)', async () => {
+    const { html } = await get('http://wardforward.com/privacy');
+    const spaces =
+      '<li>Inside a ward, a leader sees what belongs to the spaces they’re part of. Being higher up doesn’t automatically show everything.</li>';
+    const admins =
+      '<li>Each ward has one or more administrators (usually the leader who set the ward up). They can see everything in that ward, including sensitive requests. The bishopric sees every request that isn’t marked sensitive.</li>';
+    expect(html).toContain(spaces + admins);
+  });
+
   it('with no CONTACT_EMAIL, both contact lines name the operator instead', async () => {
     mutable.CONTACT_EMAIL = '';
     const { html } = await get('http://wardforward.com/privacy');
