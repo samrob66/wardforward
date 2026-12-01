@@ -304,6 +304,11 @@ describe('theme_icon_url (2.10.2)', () => {
     const out = gp.doGet({ parameter: { page: 'post' } });
     expect(out.html).toContain(tags(ICON));
     expect(out.title).toContain('·');
+    // Logged at most once an hour, not on every page view.
+    for (let n = 0; n < 4; n++) gp.doGet({ parameter: { page: n % 2 ? 'serve' : 'post' } });
+    const refused = () => gp.fakes.system.rowsOf('Log').filter((l) => l.What === 'favicon refused');
+    expect(refused()).toHaveLength(1);
+    expect(String(refused()[0].Detail)).toContain('Invalid argument');
   });
 
   it('blank: no icon tags, no favicon, pages byte-identical to a sheet without the row', () => {

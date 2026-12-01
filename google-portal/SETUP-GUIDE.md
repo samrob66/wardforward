@@ -50,10 +50,12 @@ How a volunteer is known (no Google account needed):
 >    `appsscript.json` hasn't changed.)
 > 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
 >    **Version** to **New version**, click **Deploy**.
-> 3. Nothing to run: the version has changed, so the portal upgrades itself the first time it is
->    used (the next page visit, or the ten-minute job). It adds the **theme_icon_url** row at the
->    bottom of the Settings tab and rewrites the note on the Categories **Picture** header (hover
->    it: it now says to put the drawing on the left). Check the row is there before step 4.
+> 3. The version has changed, so the portal upgrades itself the next time a page asks the script
+>    for anything or the ten-minute job runs (a page that has only just opened may not have yet).
+>    It adds the **theme_icon_url** row, blank, as plain text at the bottom of the Settings tab
+>    (or run **Service Portal > Set up** to add it now) and rewrites the note on the Categories
+>    **Picture** header (hover it: it now says to put the drawing on the left). Check the row is
+>    there before step 4.
 > 4. Make the icon: a square PNG at least 180 × 180 pixels with a solid background (not
 >    transparent: an iPhone fills transparent corners with black). Put it on the hub next to the
 >    background picture, and type its full address in Settings **theme_icon_url**, e.g.
@@ -602,6 +604,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | organizations | Organizations, separated by commas | (keep the list given) |
    | discord | Leave `off` | `off` |
    | theme_background_url | Optional background picture for every portal page (section 6, step 8) | `https://example.github.io/rb1links/background.png` |
+   | theme_icon_url | Optional page icon for the browser tab and a phone's home screen: a square PNG at least 180 × 180 with a solid background (section 6, step 8) | (blank for now) |
    | theme_background_position | Optional: which part of that picture the top band shows: `top`, `center`, `bottom` or a percent (blank: the middle) | (blank) |
    | theme_accent | Optional accent colour, as `#` and six letters or digits | `#2f5d50` |
    | theme_font | Optional Google Fonts family name for the pages | `Lora` |
@@ -893,6 +896,14 @@ pages. The hub belongs to the ward; its owner adds the files.
      so the title over the band reads easily. A percent from `0%` (as it is) to `90%` (nearly
      white); `50%` is a good start. Blank or `0` keeps the picture as it is; anything else is
      ignored (Check health says so). Run **Make hub files** again after changing it.
+   - **theme_icon_url** (2.10.2): the ward's page icon, shown on the browser tab and, when
+     someone adds a page to a phone's home screen (**Share > Add to Home Screen** on an iPhone),
+     as its icon. The full `https://` address of a square PNG at least 180 × 180 pixels with a
+     solid background (not transparent: an iPhone fills transparent corners with black), e.g. a
+     file on the hub next to the background picture: `https://rb1.example.test/icon-180.png`.
+     The hub's copies of the pages get both; the script's own pages get the browser-tab icon
+     only. Blank: no icon. Anything else is ignored (Check health says so). Run **Make hub
+     files** again after changing it.
    - **theme_accent**: the hub's main colour as `#` and six letters or digits, e.g. `#2f5d50`.
      It colours the heading lines and fill bars; a dark enough colour also colours links and
      buttons (a light one would be hard to read, so it is left off them).
@@ -975,7 +986,7 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | Email left today | Today's 100 emails are nearly used. Wait a day; queued mail goes out by itself. |
 | Outbox failed | Open the System Sheet's Outbox tab and read the Error column (often a mistyped address). |
 | Time zone | Do what the line says (Project Settings, or File > Settings in the Sheet). |
-| theme_background_url / theme_background_position / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
+| theme_background_url / theme_icon_url / theme_background_position / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
 | form_template_url … | Paste the branded form's **edit** link from the form editor's address bar (section 6, step 8), or empty the cell. |
 | Settings admin_alerts_to: "…" is not an email address | Alerts go to the Executive Secretary until you fix or remove that entry in Settings **admin_alerts_to**. |
 | Google sign-in not set up (optional) / Google sign-in set up | Always OK. Google sign-in is optional (section 12). |

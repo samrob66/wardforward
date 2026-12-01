@@ -80,7 +80,15 @@ function doGet(e) {
       try {
         out.setFaviconUrl(icon);
       } catch (e) {
-        log_('favicon refused', clip(e && e.message ? e.message : e, 200));
+        // At most once an hour (the 'job refused' pattern), not one Log append per page view.
+        try {
+          if (!cache_().get('refused_favicon')) {
+            cache_().put('refused_favicon', '1', 3600);
+            log_('favicon refused', clip(e && e.message ? e.message : e, 200));
+          }
+        } catch (e2) {
+          // nothing more to do
+        }
       }
     }
     return out;
