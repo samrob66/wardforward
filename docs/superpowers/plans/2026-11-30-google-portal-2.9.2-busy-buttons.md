@@ -253,3 +253,30 @@ the row (as 2.9 did for the christmas_card_* rows).
   picture on the leader page and the public pages; a bad value is ignored and Check health names
   it".
 - [ ] **Step 6: Commit** `google-portal 2.9.2: theme_background_position for the top band`.
+
+### Task 5 (scope addition, coordinator 2026-11-30): FIELD_NOTES that disagree with the code
+
+Notes only; no behaviour change. `origin/main` moved to a585feb (docs only:
+`google-portal/SETTINGS-MANUAL.md` plus one line each in SETUP-GUIDE and LEADER-GUIDE): **rebase
+the branch onto origin/main before the final verification and report** (then `npm run gp:build`
+if needed and re-run everything).
+
+**Files:** `google-portal/apps-script/00-config.js` (FIELD_NOTES), `google-portal/SETUP-GUIDE.md`
+§9, `google-portal/SETTINGS-MANUAL.md` (keep in step wherever it repeats these notes), rebuilt
+`dist/`.
+
+1. Categories **Also warn**: the note says "Blank: only the coordinators (or owners)". The code
+   warns only Coordinators plus Also warn, so with both blank nobody is warned. Say that (check
+   the fill-warning code to confirm before writing).
+2. Settings **ward_prefix**: no script, page or build reads it. Call it a label for the ward's
+   own reference (confirm with a grep first).
+3. Leaders **Calling**: the note says the match is "exact", but matching ignores capitals. Say
+   that (confirm in the matching code).
+4. SETUP-GUIDE §9 says the Volunteers tab is bishopric-only; since 2.5 every leader sees it. Fix
+   it.
+
+- [ ] Step 1: confirm each claim in code; if any is not true, stop and report it as Blocked.
+- [ ] Step 2: edit the notes and docs; update any test that pins the old note text (FIELD_NOTES
+  are rewritten by Set up and the upgrade, so the new text reaches sheets with the 2.9.2 upgrade).
+- [ ] Step 3: `npm run gp:build`, `npm run gp:test`.
+- [ ] Step 4: Commit `google-portal 2.9.2: field notes match the code`.
