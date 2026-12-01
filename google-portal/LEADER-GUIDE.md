@@ -193,15 +193,19 @@ council, when the category allows it) make and edit its opportunities; you can a
 the ones you made. A category without coordinators belongs to its owning organizations'
 leaders (or to any leader, when it has no owner).
 
-**Volunteers.** Every leader has the **Volunteers** tab: everyone who has signed up, with their
-mark (the red **Declined** and **Revoked** too), how many sign-ups they have coming up, their
-first sign-up, and the children they signed up, listed under them. Search by name, filter by
-mark, and sort by name or most recent. The bishopric and the approvers also see each person's
-address and who decided and when, with the buttons: **Approve** / **Decline** for someone
-waiting, **Revoke** to stop an approved volunteer signing up again (their current sign-ups
-stay; remove them if needed) and **Undo decline** / **Undo revoke** (their next sign-up waits
-for approval). The **Pre-approve list** (paste box, **Add**, the total, **Clear the list**) is
-at the bottom of this tab for them.
+**Volunteers.** Every leader has the **Volunteers** tab: everyone who has signed up, one line
+each, with their name and mark (the red **Declined** and **Revoked** too), and their address for
+the bishopric and the approvers (a long one is cut short with "…"). Those waiting for a decision
+come first. Tap a name to open it (tap it again, or another name, to close it): their upcoming
+sign-ups, soonest first (a waiting one says so, and a child's sign-up names the child), their
+last 10 past sign-ups (**Show all** for the rest), their first sign-up, who decided and when (for
+the bishopric and the approvers), and the children they signed up. You only see sign-ups on
+opportunities you can already see on this page. Search by name (children too) and filter by
+mark with the buttons above the list. In an opened row the bishopric and the approvers also have
+the buttons: **Approve** / **Decline** for someone waiting, **Revoke** to stop an approved
+volunteer signing up again (their current sign-ups stay; remove them if needed) and **Undo
+decline** / **Undo revoke** (their next sign-up waits for approval). The **Pre-approve list**
+(paste box, **Add**, the total, **Clear the list**) is at the bottom of this tab for them.
 
 **Change a post.** Open it, then **•••** > **Edit**. It opens with its dates in **Pick days**
 (or **Once**, for one date). A date or start time with people signed up can't be moved or
