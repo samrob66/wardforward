@@ -1,0 +1,2 @@
+# Golden files (test/themeGolden.test.ts) are compared byte for byte: keep LF on every checkout.
+test/__golden__/*.html text eol=lf

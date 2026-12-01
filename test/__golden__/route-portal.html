@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Golden Route Ward Links</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Georgia,serif;color:#2c3a4a;min-height:100vh;
+    background:linear-gradient(160deg,#eef2f8,#e2e8f2 60%,#dbe3ef);
+    display:flex;flex-direction:column;align-items:center;padding:2.5rem 1rem 4rem}
+  .header{text-align:center;margin-bottom:1.6rem}
+  .ward-name{font-size:1.5rem;font-weight:700;letter-spacing:.02em;color:#1d3557}
+  .ward-sub{font-size:.68rem;color:#6b7a8d;letter-spacing:.06em;text-transform:uppercase;margin-top:.5rem}
+  .divider{width:60px;height:3px;background:#c9b882;border-radius:2px;margin:1rem auto 0}
+  .portal{width:100%;max-width:1000px;display:flex;flex-direction:column;align-items:center}
+  .sections{display:grid;grid-template-columns:1fr;gap:1.8rem 2rem;width:100%;justify-items:center;margin-bottom:1.8rem}
+  @media (min-width:900px){.sections.pair{grid-template-columns:1fr 1fr;align-items:start}}
+  .psection{width:100%;max-width:480px}
+  /* The M44 hub's column heading, with the portal's gold line underneath. */
+  .section-heading{font-size:1rem;font-weight:700;color:#1d3557;letter-spacing:.05em;text-transform:uppercase;
+    text-align:center;padding-bottom:.35rem;border-bottom:2px solid #c9b882;margin-bottom:.9rem}
+  .links{display:flex;flex-direction:column;gap:.9rem;width:100%;max-width:480px}
+  .card{background:#fff;border:1px solid #dde3ed;border-radius:14px;
+    box-shadow:0 2px 10px rgba(29,53,87,.07);overflow:hidden;transition:box-shadow .2s,transform .15s}
+  .card:hover{box-shadow:0 6px 20px rgba(29,53,87,.13);transform:translateY(-1px)}
+  .card-top{display:flex;align-items:stretch}
+  .main-link{flex:1;display:flex;align-items:center;gap:.75rem;padding:.9rem 1rem;
+    text-decoration:none;color:#1d3557;transition:background .15s}
+  .main-link:hover{background:#f4f7fc}
+  .chev{flex-shrink:0;width:20px;height:20px;color:#4a6fa5;opacity:.7;display:flex}
+  .chev svg{width:100%;height:100%}
+  .main-link:hover .chev{opacity:1;transform:translateX(2px)}
+  .link-label{font-size:.98rem;font-weight:600;line-height:1.3}
+  .qr-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;
+    padding:0 .85rem;min-width:64px;background:#f9fafc;border-left:1px solid #dde3ed;
+    color:#4a6fa5;font-size:.66rem;text-align:center;line-height:1.15;text-decoration:none;
+    transition:background .15s,color .15s}
+  .qr-btn:hover{background:#eaf0fb;color:#1d3557}
+  .qr-ico{width:18px;height:18px;display:block}.qr-ico svg{width:100%;height:100%}
+  .short-url{font-size:.68rem;color:#8fa0b5;padding:.32rem 1rem .46rem 3.7rem;
+    border-top:1px solid #f0f3f8;font-family:'Courier New',monospace}
+  /* Master QR */
+  .master{width:100%;max-width:480px;margin-top:1.8rem;background:#1d3557;border-radius:16px;
+    padding:1.5rem 1.25rem;display:flex;flex-direction:column;align-items:center;gap:.7rem;
+    box-shadow:0 4px 20px rgba(29,53,87,.25)}
+  .master-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#c9b882}
+  .master-title{font-size:1rem;font-weight:700;color:#fff;text-align:center}
+  .master-qr{width:180px;height:180px;background:#fff;border-radius:10px;padding:8px;border:4px solid #fff}
+  .master-qr svg{width:100%;height:100%;display:block}
+  .master-url{font-size:.7rem;color:#9fb0c6;font-family:'Courier New',monospace;letter-spacing:.03em}
+  .footer{margin-top:1.8rem;font-size:.7rem;color:#8695a8;text-align:center}
+  .footer a{color:#4a6fa5}
+  /* Pure-CSS QR modal (no JS, no external requests) */
+  .modal{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;padding:1rem}
+  .modal:target{display:flex}
+  .modal-backdrop{position:absolute;inset:0;background:rgba(20,30,48,.5);display:block}
+  .modal-card{position:relative;background:#fff;border-radius:18px;padding:1.6rem 1.8rem;
+    width:min(90vw,300px);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.28)}
+  .modal-title{font-size:1rem;font-weight:700;color:#1d3557}
+  .modal-url{font-size:.7rem;color:#8fa0b5;font-family:'Courier New',monospace;margin:.25rem 0 1rem}
+  .modal-qr{width:min(70vw,240px);height:min(70vw,240px);margin:0 auto;border:1px solid #e0e6ef;border-radius:8px;padding:8px}
+  .modal-qr svg{width:100%;height:100%;display:block}
+  .modal-close{display:inline-block;margin-top:1.1rem;padding:.45rem 1.4rem;border-radius:20px;
+    border:1.5px solid #c2cfe0;color:#4a6fa5;text-decoration:none;font-size:.85rem}
+  .modal-close:hover{background:#f0f4fb}
+</style>
+</head>
+<body>
+  <header class="header">
+    <div class="ward-name">Golden Route Ward</div>
+    <div class="ward-sub">Not an official website of The Church of Jesus Christ of Latter-day Saints</div>
+    <div class="divider"></div>
+  </header>
+  <main class="portal"><div class="sections pair"><section class="psection"><h2 class="section-heading">Service Opportunities</h2>
+        <div class="links">
+    <article class="card">
+      <div class="card-top">
+        <a class="main-link" href="http://localhost:8787/serve/PREFIX" target="_blank" rel="noopener">
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></span>
+          <span class="link-label">Sign up for Service Opportunities</span>
+        </a>
+        <a class="qr-btn" href="#qr-0" aria-label="Show QR code for Sign up for Service Opportunities">
+          <span class="qr-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/></svg></span><span class="qr-txt">Show<br>QR</span>
+        </a>
+      </div>
+      
+    </article>
+    <div class="modal" id="qr-0">
+      <a class="modal-backdrop" href="#!" aria-label="Close"></a>
+      <div class="modal-card">
+        <div class="modal-title">Sign up for Service Opportunities</div>
+        
+        <div class="modal-qr"><svg data-qr/></div>
+        <a class="modal-close" href="#!">Close</a>
+      </div>
+    </div></div></section><section class="psection"><h2 class="section-heading">Service Requests</h2>
+        <div class="links">
+    <article class="card">
+      <div class="card-top">
+        <a class="main-link" href="http://localhost:8787/help/PREFIX" target="_blank" rel="noopener">
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></span>
+          <span class="link-label">Request Help or Service</span>
+        </a>
+        <a class="qr-btn" href="#qr-1" aria-label="Show QR code for Request Help or Service">
+          <span class="qr-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/></svg></span><span class="qr-txt">Show<br>QR</span>
+        </a>
+      </div>
+      
+    </article>
+    <div class="modal" id="qr-1">
+      <a class="modal-backdrop" href="#!" aria-label="Close"></a>
+      <div class="modal-card">
+        <div class="modal-title">Request Help or Service</div>
+        
+        <div class="modal-qr"><svg data-qr/></div>
+        <a class="modal-close" href="#!">Close</a>
+      </div>
+    </div></div></section></div></main>
+  <section class="master">
+    <div class="master-label">Scan to share this page</div>
+    <div class="master-title">Golden Route Ward Links</div>
+    <div class="master-qr"><svg data-qr/></div>
+    <div class="master-url">localhost:8787/p/PREFIX</div>
+  </section>
+  <footer class="footer">
+    Powered by WardForward · <a href="/p/PREFIX/print">Printable version</a>
+  </footer>
+  <footer class="wf-footer" style="max-width:44rem;margin:2.5rem auto 1.5rem;padding:0 1.25rem;font-size:.75rem;color:#6b7a8d;text-align:center;line-height:1.5"><p>WardForward is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.</p><p><a href="https://wardforward.com/privacy">Privacy</a></p></footer>
+</body>
+</html>

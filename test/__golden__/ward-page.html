@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maple Grove Ward — WardForward</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Georgia,serif;color:#2c3a4a;background:linear-gradient(160deg,#eef2f8,#dbe3ef);
+    min-height:100vh;line-height:1.55}
+  .nav{display:flex;justify-content:space-between;align-items:center;padding:.9rem 1.25rem;
+    background:#1d3557;color:#fff}
+  .nav a{color:#c9b882;text-decoration:none}.nav .brand{color:#fff;font-weight:700;letter-spacing:.02em}
+  .nav .who{color:#9fb0c6}
+  main{max-width:44rem;margin:0 auto;padding:2rem 1.25rem}
+  h1{color:#1d3557;font-size:1.5rem;margin-bottom:.4rem}
+  h2{color:#1d3557;font-size:1.1rem;margin:1.6rem 0 .6rem}
+  p{margin:.5rem 0}
+  a{color:#4a6fa5}
+  .card{background:#fff;border:1px solid #dde3ed;border-radius:12px;padding:1rem 1.15rem;
+    margin:.7rem 0;box-shadow:0 2px 10px rgba(29,53,87,.06)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+  .badge{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;background:#eaf0fb;
+    color:#4a6fa5;border-radius:20px;padding:.15rem .6rem}
+  .badge.super{background:#1d3557;color:#c9b882}
+  label{display:block;font-size:.85rem;color:#516074;margin:.8rem 0 .25rem}
+  input,select,textarea{width:100%;padding:.55rem .7rem;border:1px solid #c2cfe0;border-radius:8px;
+    font-family:inherit;font-size:.95rem;background:#fff}
+  input[readonly]{background:#f4f7fc;color:#6b7a8d}
+  .btn{display:inline-block;margin-top:1rem;padding:.6rem 1.3rem;border:none;border-radius:22px;
+    background:#1d3557;color:#fff;font-family:inherit;font-size:.9rem;cursor:pointer;text-decoration:none}
+  .btn.ghost{background:none;border:1.5px solid #c2cfe0;color:#4a6fa5}
+  .btn.danger{background:none;border:1.5px solid #d9a2a2;color:#b45454}
+  .btn.sm{margin-top:0;padding:.4rem .9rem;font-size:.82rem}
+  .muted{color:#8695a8;font-size:.85rem}
+  .err{background:#fbeaea;border:1px solid #e6bcbc;color:#a33;border-radius:8px;padding:.6rem .8rem;margin:.8rem 0}
+  .ok{background:#e9f5ec;border:1px solid #b8dcc2;color:#2b6b43;border-radius:8px;padding:.6rem .8rem;margin:.8rem 0}
+  form.inline{display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap}
+  form.inline label{margin:0}
+  code{font-family:'Courier New',monospace;color:#4a6fa5}
+</style>
+
+</head>
+<body>
+  <div class="nav"><a class="brand" href="/">WardForward</a><span><span class="who">pat.leader@example.com</span> · <a href="/auth/logout">Sign out</a></span></div>
+  <main><h1>Maple Grove Ward</h1>
+      <p class="muted">Your role: <span class="badge super">superadmin</span></p>
+      <div class="ok">Saved.</div>
+      
+      
+      <div class="card">
+        <p>Public portal: <a href="/p/mgw">/p/mgw</a></p>
+        <p>Share link: <a href="https://zippa.run/mgwLinks" target="_blank" rel="noopener"><code>zippa.run/mgwLinks</code></a></p>
+      </div>
+      <p><a class="btn" href="/w/wrd_golden/catalog">Open solutions catalog</a> <a class="btn ghost" href="/w/wrd_golden/service">Service opportunities &amp; requests</a></p>
+      <h2>Portals</h2><div class="card"><div class="row">
+            <span><a href="/w/wrd_golden/space/spc_pub"><strong>Public</strong></a></span>
+            <span class="badge">public</span>
+          </div></div>
+      
+      <h2>Members &amp; roles</h2>
+       <p class="muted">Superadmins can manage everything in the ward (break-glass). A ward must
+       keep at least one superadmin.</p><div class="card"><div class="row">
+            <span>pat.leader@example.com · Bishop</span>
+            <span><span class="badge super">superadmin</span>
+              <form method="post" action="/w/wrd_golden/members/usr_golden/role" style="display:inline">
+                <input type="hidden" name="role" value="member">
+                <button class="btn sm ghost" type="submit">Make member</button></form>
+            </span></div></div>
+      <h2>Time zone</h2>
+       <form method="post" action="/w/wrd_golden/timezone" class="inline card">
+         <div style="flex:1"><label>Volunteer reminders and cutoffs use this time zone</label>
+           <select name="timezone"><option value="America/New_York">Eastern</option><option value="America/Chicago">Central</option><option value="America/Denver" selected>Mountain (Denver)</option><option value="America/Phoenix">Arizona (Phoenix)</option><option value="America/Los_Angeles">Pacific</option><option value="America/Anchorage">Alaska</option><option value="Pacific/Honolulu">Hawaii</option></select></div>
+         <button class="btn sm" type="submit">Save</button>
+       </form>
+      <h2>Portal service sections</h2>
+       <form method="post" action="/w/wrd_golden/service-links" class="card">
+         <p class="muted" style="margin-top:0">The two sections at the top of the public portal. Paste a short link you made
+           on zippa.run for each (the QR codes use it), or leave it blank to use the direct address.</p>
+         <label>Service Opportunities link</label>
+         <input name="serve_short_url" value="" placeholder="e.g. zippa.run/mgwServe">
+         <p class="muted" style="margin:.2rem 0">Direct address: <code>http://localhost:8787/serve/mgw</code></p>
+         <label>Service Requests link</label>
+         <input name="help_short_url" value="https://zippa.run/mgwHelp" placeholder="e.g. zippa.run/mgwHelp">
+         <p class="muted" style="margin:.2rem 0">Direct address: <code>http://localhost:8787/help/mgw</code></p>
+         <label style="display:flex;gap:.4rem;align-items:center;color:#2c3a4a"><input type="checkbox" name="serve_section_on" value="1" style="width:auto" checked> Show "Service Opportunities" on the portal</label>
+         <label style="display:flex;gap:.4rem;align-items:center;color:#2c3a4a"><input type="checkbox" name="help_section_on" value="1" style="width:auto" checked> Show "Service Requests" on the portal</label>
+         <button class="btn sm" type="submit">Save</button>
+       </form>
+      <h2>Invite a leader (callings chart)</h2>
+      <p class="muted">Add people by email and assign them to a space. Set presidency members
+         (president / secretary) as <strong>owners</strong> of their org's space. Re-submitting the
+         same email adds another space assignment.</p>
+      <form method="post" action="/w/wrd_golden/invite" class="card">
+        <label>Email</label><input name="email" type="email" required>
+        <label>Calling (optional)</label><input name="calling" placeholder="e.g. Elders Quorum President">
+        <div class="row">
+          <div style="flex:1"><label>Ward role</label>
+            <select name="ward_role"><option value="member">Member</option><option value="superadmin">Superadmin</option></select></div>
+          <div style="flex:1"><label>Space</label><select name="space_id" required><option value="spc_pub">Public</option></select></div>
+          <div style="flex:1"><label>Space role</label>
+            <select name="space_role"><option value="owner">Owner</option><option value="member">Member</option></select></div>
+        </div>
+        <button class="btn" type="submit">Create / update invite</button>
+      </form>
+      
+      <p style="margin-top:1rem"><a href="/">Back to home</a></p></main>
+  <footer class="wf-footer" style="max-width:44rem;margin:2.5rem auto 1.5rem;padding:0 1.25rem;font-size:.75rem;color:#6b7a8d;text-align:center;line-height:1.5"><p>WardForward is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.</p><p><a href="https://wardforward.com/privacy">Privacy</a></p></footer>
+</body>
+</html>
