@@ -4,7 +4,7 @@ Renamed from Wardest to WardForward on 2026-11-22.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Status: Phase 0 + 1 + 2 + 3 COMPLETE, built & local-verified; built-in shortener retired (2026-10, short links are pasted `zippa.run` links). Volunteer sign-ups built & local-verified 2026-11-21 (IMPLEMENTATION.md §10 item 9; Turnstile + Discord owner steps pending). Renamed to WardForward and email moved to Cloudflare Email Service 2026-11-22. Service opportunities, requests, bulk invitations and portal sections built & local-verified 2026-11-22 (IMPLEMENTATION.md §10 item 10). Executive Secretary Start here track phase A (page, home card, setup_step, 14-step seed with placeholder how-tos) built & local-verified 2026-11-23 (IMPLEMENTATION.md §10 item 3; content phases B–D next). Deploy + real Google/email pending owner (IMPLEMENTATION.md §2 O2–O11, §5b). Next: see IMPLEMENTATION.md §10 (roadmap)
+## Status: Phase 0 + 1 + 2 + 3 COMPLETE, built & local-verified; built-in shortener retired (2026-10, short links are pasted `zippa.run` links). Volunteer sign-ups built & local-verified 2026-11-21 (IMPLEMENTATION.md §10 item 9; Turnstile + Discord owner steps pending). Renamed to WardForward and email moved to Cloudflare Email Service 2026-11-22. Service opportunities, requests, bulk invitations and portal sections built & local-verified 2026-11-22 (IMPLEMENTATION.md §10 item 10). Executive Secretary Start here track phase A (page, home card, setup_step, 14-step seed with placeholder how-tos) built & local-verified 2026-11-23 (IMPLEMENTATION.md §10 item 3; content phases B–D next). Deploy-ready 2026-12-01 (production `wrangler.toml`, M44 unit number, `/privacy`, landing without Donate; IMPLEMENTATION.md §10 item 2); not deployed: Sam runs every production command from `docs/deploy-runbook-2026-12.md`. Next: see IMPLEMENTATION.md §10 (roadmap)
 
 Reading order: `BLUEPRINT.md` (what WardForward is) → `SCHEMA.md` + `db/schema.sql` (data model +
 canonical visibility rules) → `IMPLEMENTATION.md` (the execution playbook: stack decisions,
@@ -21,7 +21,11 @@ implementation tracker) and **Publish & Share** (portals).
 
 ## Surfaces
 
-- `wardforward.com` — static marketing/landing + Google sign-in + Donate (Cloudflare Pages, no WordPress).
+- `wardforward.com` — the landing (served by the Worker): a Sign in link to `APP_URL`, a Privacy
+  link, no Donate (closed 2026-12-01). `www.wardforward.com` 301s to it (path and query kept).
+- `wardforward.com/privacy` — the privacy page (`src/views/privacy.ts`), served by both host
+  routers, public and indexable (Google's OAuth consent screen links it); `siteFooter()` links
+  `PRIVACY_URL` (absolute) on every page shell, print included.
 - `app.wardforward.com` — the authenticated app.
 - `zippa.run` — short links for deliverables and portals (e.g. `zippa.run/m44Links`). A **separate,
   live project** (`../zipa.run`), not part of this Worker. It has no API by design (its decision
@@ -172,7 +176,12 @@ deprecated). Prefix with `npx ` if not installed globally. The lockfile pins **w
 
 - Local: `npm run db:init:local` → `npm run db:seed:local` → `npm run db:seed:solutions:local` →
   `npm run db:seed:start-here:local` → `npm run dev` (portal at `http://localhost:8787/p/m44`;
-  `/auth/dev-login?email=…` needs `.dev.vars`). `db/schema.sql` has no `IF NOT EXISTS`, so to
+  `/auth/dev-login?email=…` needs `.dev.vars`). `wrangler.toml` is the **production** config, so
+  `.dev.vars` must override it: `APP_URL=http://localhost:8787` and the Turnstile test keys
+  `TURNSTILE_SITE_KEY=1x00000000000000000000AA` / `TURNSTILE_SECRET_KEY=1x0000…AA` (copy the
+  lines from `.dev.vars.example`; the real site key fails on localhost). With the Custom Domain
+  routes, `wrangler dev` would rewrite every host to `wardforward.com`; `[dev] host = "localhost"`
+  keeps it on the app surface, so the landing is checked by the tests, not locally. `db/schema.sql` has no `IF NOT EXISTS`, so to
   reset, delete `.wrangler/state` first — or point at a scratch DB with `--persist-to <dir>` on
   both `d1 execute` and `dev`.
   An existing local DB made before 2026-11-22 needs
@@ -214,8 +223,12 @@ deprecated). Prefix with `npx ` if not installed globally. The lockfile pins **w
 - Cron locally: `npx wrangler dev --test-scheduled`, then
   `curl "http://localhost:8787/__scheduled?cron=0+*+*+*+*"` (hourly: reminders, nudges, lapses,
   fill warnings, request purges) or `cron=*+*+*+*+*` (every minute: the invitation pump).
-- `wrangler deploy` — deploy (full owner steps: IMPLEMENTATION.md §5b + §10 item 2).
+- `wrangler deploy` — deploy. **Production commands are Sam's**: the first deploy, in order, is
+  `docs/deploy-runbook-2026-12.md` (D1 + R2 create, remote schema + three seeds, seven secrets,
+  deploy, checks, `db/ops/2026-12-m44-owner.sql`, publish the OAuth app, rollback / D1 backups).
+  Build sessions never run `--remote`, `deploy` or `secret put`.
 - `wrangler d1 execute wardforward-db --remote --file=<sql>` — run schema/seeds against prod D1.
+  One-off production SQL lives in `db/ops/` (never a seed).
 - `wrangler email sending enable send.wardforward.com` — onboard the sending domain (owner, once).
 
 ## Anti-abuse posture

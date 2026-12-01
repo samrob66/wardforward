@@ -13,44 +13,50 @@ gone), fix pragmatically, note the deviation in the commit message, and keep the
 
 ---
 
-## 1. Current state (updated 2026-11-22: renamed to WardForward, email on Cloudflare)
+## 1. Current state (updated 2026-12-01: deploy-ready; production steps are Sam's, runbook `docs/deploy-runbook-2026-12.md`)
 
 | Item | State |
 |---|---|
 | Repo | `github.com/samrob66/wardforward` once Sam renames it (O11), `main`, push access verified |
-| Code | Phases 0–3 built + local-verified (`src/` Worker, `db/` schema + seeds); built-in shortener retired 2026-10 (§10 item 1) |
-| `wardforward.com` DNS | Bought by Sam. Put it on Cloudflare if it isn't already (O9). Sam adds it to Google Workspace as an alias domain, so Workspace owns the apex MX — **do not touch apex MX** |
-| Email | Cloudflare Email Service (Email Sending) through the Worker's `EMAIL` `send_email` binding; no API key. Sending domain `send.wardforward.com`, not onboarded yet (O10). From: `no-reply@send.wardforward.com` (notify) and `invite@send.wardforward.com` (invitations). Needs the Workers Paid plan (O8) |
+| Code | Phases 0–3 built + local-verified (`src/` Worker, `db/` schema + seeds); built-in shortener retired 2026-10 (§10 item 1). **Deploy-ready 2026-12-01:** production `wrangler.toml` (account, `[vars]`, three Custom Domains), M44 unit number, landing without Donate, `/privacy` on both hosts, `db/ops/2026-12-m44-owner.sql`. Not deployed: Sam runs `docs/deploy-runbook-2026-12.md` |
+| `wardforward.com` DNS | On Cloudflare (O9 done). In the wirebriar.com Google Workspace, so Workspace owns the apex MX/SPF — **do not touch apex MX**. `wardforward.com`, `app` and `www` become Workers Custom Domains at the first deploy (Cloudflare makes those records) |
+| Email | Cloudflare Email Service (Email Sending) through the Worker's `EMAIL` `send_email` binding; no API key. Sending domain `send.wardforward.com`, onboarded (O10 done). From: `no-reply@send.wardforward.com` (notify) and `invite@send.wardforward.com` (invitations). Needs the Workers Paid plan (O8 done) |
 | `go4.cc` | **Dead (2026-10)** — the seller never transferred it; refunded. Short links are on `zippa.run`, a separate live project (`../zipa.run`). See BLUEPRINT §7 |
 
 ## 2. Owner tasks (blockers you cannot do — ask when you hit them)
 
 - ~~**O1.** Add `go4.cc` as a Cloudflare zone.~~ **Obsolete** — go4.cc is dead (2026-10).
-- **O2.** Supply the real M44 **unit number** for the seed (placeholder until then).
-- **O3.** `wrangler login` / Cloudflare API token for deploys from this machine.
-- **O4.** Create a **Google Cloud OAuth client** for WardForward (web app; authorized redirects
-  `https://app.wardforward.com/auth/callback` + `http://localhost:8787/auth/callback` for dev).
-- **O5.** Secrets: `wrangler secret put SESSION_SECRET`, `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET` (plus the Turnstile and Discord secrets in §10 item 9). Email needs no
-  secret: it goes through the `EMAIL` binding.
-- **O6.** Choose the donate link (Stripe Payment Link / Ko-fi / PayPal) for the landing page.
-- **O6b.** Set `CONTACT_EMAIL` in `wrangler.toml` `[vars]` to the address shown under the
-  "not an official Church product" disclaimer on every page and email (General Handbook
-  38.8.21.2 asks for contact information). Empty hides the contact line.
+- ✅ **O2.** M44 **unit number** `2331349` (Sam, 2026-12-01), in `db/seed-m44.sql`.
+- ✅ **O3.** `wrangler login` as the wirebriar account (`account_id`
+  `32118fd8b743720b15d9351b76701cc4` in `wrangler.toml`).
+- **O4.** ✅ Google Cloud OAuth client created (web app; authorized redirects
+  `https://app.wardforward.com/auth/callback` + `http://localhost:8787/auth/callback` for dev),
+  in **Testing** mode with `sam.roberts@wirebriar.com` as a test user; branding privacy link
+  `https://wardforward.com/privacy`. Still Sam's: **publish** the app once `/privacy` is live
+  (runbook step 8).
+- **O5.** Secrets (Sam, runbook step 4): `SESSION_SECRET`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, `TURNSTILE_SECRET_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`,
+  `DISCORD_CLIENT_SECRET`. Email needs no secret: it goes through the `EMAIL` binding.
+  `DEV_LOGIN` and `EMAIL_DELIVERY` are never set in production.
+- ~~**O6.** Choose the donate link for the landing page.~~ **Closed 2026-12-01: not wanted for
+  now** (Sam). The landing page has no Donate button.
+- ✅ **O6b.** `CONTACT_EMAIL = "contact@wardforward.com"` in `wrangler.toml` `[vars]` (the
+  address under the "not an official Church product" disclaimer on every page and email, and on
+  `/privacy`; General Handbook 38.8.21.2). Empty hides the contact link.
 - ~~**O7.** Confirm cutover timing for the old `M44 Link in Bio` page.~~ **Obsolete** — the M44
   site is the ward's property, already on zippa.run, and is never migrated (see §9).
-- **O8.** Put the Cloudflare account on the **Workers Paid** plan (Email Sending is not
+- ✅ **O8.** Put the Cloudflare account on the **Workers Paid** plan (Email Sending is not
   available on Workers Free; Paid includes 3,000 emails a month).
-- **O9.** Put **wardforward.com** on Cloudflare DNS if it isn't already (add the zone, move the
+- ✅ **O9.** Put **wardforward.com** on Cloudflare DNS if it isn't already (add the zone, move the
   nameservers). Sam adds it to Google Workspace as an alias domain, which sets the apex MX/SPF.
-- **O10.** Onboard the email sending subdomain (after O8 and O9; Email Service needs Cloudflare
+- ✅ **O10.** Onboard the email sending subdomain (after O8 and O9; Email Service needs Cloudflare
   DNS): `wrangler email sending enable send.wardforward.com` (or Dashboard → Compute → Email
   Service → Email Sending → Onboard Domain → pick `send.wardforward.com`). Onboarding adds the
   records on the subdomain (cf-bounce MX, SPF, DKIM, DMARC); check them with
   `wrangler email sending dns get send.wardforward.com` and `wrangler email sending list`. Until
   this is done the Worker can only send to verified destination addresses. The Worker's binding
   only allows `no-reply@` and `invite@send.wardforward.com` as senders.
-- **O11.** Rename the GitHub repo to `samrob66/wardforward` (Sam) and update the local remote
+- ✅ **O11.** Rename the GitHub repo to `samrob66/wardforward` (Sam) and update the local remote
   (`git remote set-url origin https://github.com/samrob66/wardforward.git`).
 
 ## 3. Stack decisions (settled)
@@ -150,7 +156,7 @@ crisp PDF at letter AND poster-24x36 (zoom to 400% — text/QR must stay vector-
 `X-Robots-Tag: noindex` present on portal; zero external requests in devtools network tab;
 Workers logs clean.
 
-## 5b. Phase 0 build status — BUILT, local-verified (deploy pending O1/O2/O3)
+## 5b. Phase 0 build status — BUILT, local-verified (deploy: Sam, `docs/deploy-runbook-2026-12.md`)
 
 Milestones 0.1–0.7 complete and verified against **local** D1/KV via `wrangler dev`. 0.8 (deploy)
 is blocked only by owner tasks. Code: `src/` (Hono, one Worker), `db/schema.sql` +
@@ -182,13 +188,13 @@ URLs).
 - Local reset = delete `.wrangler/state` (schema.sql has no `IF NOT EXISTS` — it's the prod
   migration, run once).
 
-**Deploy steps (owner; current as of 2026-11-22, WardForward):** Workers Paid (O8) and
-wardforward.com on Cloudflare (O9) first. `wrangler d1 create wardforward-db` (paste the real id
-into `wrangler.toml`) and `wrangler r2 bucket create wardforward-files`;
-`wrangler d1 execute wardforward-db --remote --file=./db/schema.sql`; same for `db/seed-m44.sql`
-and `db/seed-solutions.sql`; onboard `send.wardforward.com` for email (O10); set the secrets (O5);
-uncomment the `wardforward.com` + `app.wardforward.com` routes; `wrangler deploy`. Replace the
-`TBD-M44` unit number (O2) first.
+**Deploy steps (owner; current as of 2026-12-01):** the whole sequence, with what Sam should see
+at each step, is `docs/deploy-runbook-2026-12.md`: D1 create (id into `wrangler.toml`), R2
+bucket, remote `schema.sql` → `seed-m44.sql` → `seed-solutions.sql` → `seed-start-here.sql`
+(never the `upgrade-*.sql` files on a fresh DB), the seven secrets, OAuth / Discord / Turnstile /
+Email Sending checks, `npx wrangler deploy` (the three Custom Domains and both crons are in
+`wrangler.toml`), the click-through checks, `db/ops/2026-12-m44-owner.sql` after Sam's first
+sign-in, then publishing the OAuth app. Sam runs every production command himself.
 
 ## 6. Phases 1–4 (milestone level — detail when you get there)
 
@@ -344,11 +350,18 @@ Notion Master Tasks (Area `Wardest.com`) tracks the same list.
    links. Nothing had been deployed, so `db/schema.sql` was edited in place, with no migration.
    Verified locally on a fresh D1: portal, print, share-link set/clear/reject, deliverable
    create/reject, short-link permissions, file upload, and print for a non-public portal.
-2. **Deploy.** Owner: O2 (M44 unit number), O3 (`wrangler login`), O4 (Google OAuth client
-   for `app.wardforward.com`), O5 (secrets), O6 (donate link), O8 (Workers Paid), O9
-   (wardforward.com on Cloudflare DNS), O10 (`send.wardforward.com` onboarded for Email
-   Sending), O11 (repo rename). Then create D1 + R2 (`wardforward-db`, `wardforward-files`), migrate + seed,
-   deploy (§5b), and verify a real Google sign-in and a live invite email.
+2. **Deploy.** **Deploy-ready 2026-12-01** (spec
+   `docs/superpowers/specs/2026-12-01-wardforward-deploy-prep-design.md`, plan
+   `docs/superpowers/plans/2026-12-01-wardforward-deploy-prep.md`): production `wrangler.toml`
+   (account id, `[vars]` with `OPERATOR_EMAILS = sam.roberts@wirebriar.com` and
+   `CONTACT_EMAIL = contact@wardforward.com`, the real Turnstile site key, `wardforward.com` /
+   `app.` / `www.` as Workers Custom Domains, `[dev] host = "localhost"` so `wrangler dev`
+   stays on the app), M44 unit number, landing with a real Sign in link and no Donate (O6 closed),
+   `/privacy` on both hosts and in every footer, `www` → apex 301, and
+   `db/ops/2026-12-m44-owner.sql` (Sam's M44 superadmin row after his first sign-in). Owner
+   tasks O2, O3, O6b, O8–O11 done; O4 created (Testing; publish after `/privacy` is live); O5
+   and every production command are Sam's, in `docs/deploy-runbook-2026-12.md`. Then verify a
+   real Google sign-in and a live invite email (runbook step 7).
 3. **Spec the Executive Secretary setup track** — the guided, ordered path for a new bishopric's
    Exec Sec. Settled 2026-10-06: it's a "Start here" page in the app that lists existing catalog
    solutions in order, not a new kind of object; Exec Sec first, a Ward Clerk track later.
