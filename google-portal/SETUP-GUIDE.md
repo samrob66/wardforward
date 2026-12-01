@@ -477,7 +477,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | Key | What to type | Riverbend example |
    |---|---|---|
    | ward_name | The ward name as members know it | `Riverbend 1st Ward (example)` |
-   | ward_prefix | Short prefix for short links | `rb1` |
+   | ward_prefix | A label for your own reference: the prefix of the ward's short links (nothing reads it) | `rb1` |
    | time_zone | The same zone as steps 2.3 and 2.8, as a name | `America/Denver` |
    | contact_email | The address members may write to | `help@riverbend.example` |
    | hub_url | The hub folder address (where `index.html` lives); blank if no hub | `https://example.github.io/rb1links/` |
@@ -510,7 +510,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    |---|---|
    | Name | e.g. `Sister Example` |
    | Email | The address their leader link goes to |
-   | Calling | e.g. `Relief Society President`. The bishop must be exactly `Bishop`; the Executive Secretary exactly `Executive Secretary` (the Executive Secretary gets the alert emails unless Settings admin_alerts_to names others; the bishop only when there is no Executive Secretary row) |
+   | Calling | e.g. `Relief Society President`. The bishop's row must say `Bishop` and the Executive Secretary's `Executive Secretary` (capitals don't matter, but nothing else may be added) (the Executive Secretary gets the alert emails unless Settings admin_alerts_to names others; the bishop only when there is no Executive Secretary row) |
    | Organization | Pick from the list |
    | Bishopric | Tick for the bishop, both counselors, the Executive Secretary and the Ward Clerk, and nobody else. They edit the Service Sheet, read the Christmas and Other requests, and on the leader page see and edit every opportunity, approve any volunteer, and can undo a decline or revoke an approval (see section 1, step 5) |
    | Ward council | Tick for ward council members: they see every opportunity and its names, edit their own organization's, approve volunteers whose first sign-up was in their organization, and see **Needs help soon** |
@@ -950,7 +950,7 @@ Do this before the ward starts using the portal.
 
 - [ ] Open your leader link. The page says *Signed in as …* and shows the tabs **My
       opportunities**, **Waiting for approval**, **Needs help soon** (ward council and
-      bishopric) and **New opportunity** (and **Volunteers** for bishopric members).
+      bishopric), **New opportunity** and **Volunteers** (every leader since 2.5).
 - [ ] **New opportunity**: Category **Service project** (Category comes first; it has no
       owning organization, so any leader who makes opportunities may use it), tick **Sisters**,
       a title, two dates (**tomorrow** and **in three days**), each with role `Bring a meal`,

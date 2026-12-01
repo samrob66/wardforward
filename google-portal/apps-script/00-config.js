@@ -217,7 +217,7 @@ var CHECKBOX_COLS = ['Bishopric', 'Ward council', 'Org editor', 'Coordinator', '
 /** Settings rows: [key, default, help]. */
 var SETTINGS_ROWS = [
   ['ward_name', '', 'The ward name as members know it, e.g. Riverbend 1st Ward.'],
-  ['ward_prefix', '', 'Short ward prefix used for short links, e.g. rb1.'],
+  ['ward_prefix', '', 'A label for your own reference: the prefix of the ward\'s zippa.run short links, e.g. rb1. Nothing in the portal reads it.'],
   ['time_zone', '', 'The ward time zone, e.g. America/Denver. Must match the script project time zone.'],
   ['contact_email', '', 'The address members may write to. Shown on every page and email.'],
   ['hub_url', '', "The ward hub address (folder holding serve.html), e.g. https://example.github.io/rb1links/. Leave blank if there is no hub."],
@@ -260,7 +260,7 @@ var NUMBER_SETTINGS = ['reminder_hour', 'default_cancel_cutoff_hours', 'email_re
 var FIELD_NOTES = {
   settings: {
     ward_name: ['The ward name as members know it, on every page and email.', 'Required (Check health asks for it).', 'Example: Riverbend 1st Ward (example)'],
-    ward_prefix: ['Short ward prefix for the ward\'s zippa.run short links: letters and digits.', 'Blank: no prefix.', 'Example: rb1'],
+    ward_prefix: ['A label for your own reference: the prefix of the ward\'s zippa.run short links. No page, email or job reads it.', 'Blank: fine.', 'Example: rb1'],
     time_zone: ['The ward time zone, as a name. Must match the script project time zone.', 'Required.', 'Example: America/Denver'],
     contact_email: ['The address members may write to. Shown on every page and email.', 'Required. Blank hides the Contact line.', 'Example: help@riverbend.example.test'],
     hub_url: ['The hub folder address (where index.html and serve.html live), https.', 'Blank: no hub; links open the web app pages.', 'Example: https://rb1.example.test/links/'],
@@ -296,7 +296,7 @@ var FIELD_NOTES = {
     Leaders: {
       Name: ['The leader\'s name, as shown to other leaders and on "Decided by".', 'Required.', 'Example: Sister Example'],
       Email: ['The address their leader link goes to.', 'Required: one address.', 'Example: sister.example@example.test'],
-      Calling: ['Their calling. The bishop must be exactly Bishop, the Executive Secretary exactly Executive Secretary.', 'Blank: no calling-based emails.', 'Example: Relief Society President'],
+      Calling: ['Their calling. The bishop\'s row must say Bishop and the Executive Secretary\'s Executive Secretary: capitals don\'t matter, but nothing else may be added.', 'Blank: no calling-based emails.', 'Example: Relief Society President'],
       Organization: ['Their organization, from the Settings organizations list.', 'Pick from the dropdown.', 'Example: Relief Society'],
       Bishopric: ['Tick for the bishop, both counselors, the Executive Secretary and the Ward Clerk only.', 'They edit the Service Sheet, read Christmas and Other requests, see and edit every opportunity and approve anyone.', 'Unticked: not bishopric.', 'Example: ticked'],
       'Ward council': ['Tick for ward council members: they see every opportunity and its names, edit their organization\'s, approve its first-timers and see Needs help soon.', 'Unticked: not ward council.', 'Example: ticked'],
@@ -316,7 +316,7 @@ var FIELD_NOTES = {
       'Any ward council may create': ['Tick to let every ward council member make opportunities in it.', 'Unticked: only its owners, coordinators and the bishopric.', 'Example: ticked'],
       Confidential: ['Request rows: only the bishopric and that kind\'s Coordinators read it (Christmas, Other).', 'Unticked: owning organizations\' leaders read it too.', 'Example: ticked'],
       'Warn hours': ['Hours before a date to warn when a role is still short.', 'Blank: 48. 0 turns warnings off.', 'Example: 72'],
-      'Also warn': ['More emails for the "Still short" warning, commas.', 'Blank: only the coordinators (or owners).', 'Example: brother.clerk@example.test'],
+      'Also warn': ['More emails for the "Still short" warning, commas.', 'Blank: only the Coordinators. With Coordinators blank too, nobody is warned.', 'Example: brother.clerk@example.test'],
       Discord: ['Discord announcements for this category. Not used yet.', 'Leave unticked.', 'Example: ticked'],
       Archived: ['Tick to retire a category: it disappears from pickers, pages and forms; its history stays.', 'Unticked: in use.', 'Example: ticked'],
       Notify: ['Request rows: who gets the short "New ... request" email. Bishop, Owners, Coordinators or emails, commas.', 'Blank: everyone who can open the folder.', 'Example: Bishop, brother.counselor@example.test'],
