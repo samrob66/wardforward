@@ -154,8 +154,8 @@ describe('meals pages against the real script (2.6)', () => {
     expect(page.main.textContent).not.toContain('Example Lane');
     expect(page.main.textContent).not.toContain('555-0100');
     expect(page.main.textContent).not.toContain('anna@example.test');
-    // The meal block sits after the organization line, before the note and the sign-up rows.
-    expect(page.main.children[0].children.map((c) => c.className)).toEqual(['gp-meta', 'gp-meal', 'gp-note']);
+    // 2.10.3: the greeting (Public note) follows the organization line, then the meal block, then the sign-up rows.
+    expect(page.main.children[0].children.map((c) => c.className)).toEqual(['gp-meta', 'gp-note', 'gp-meal']);
     const serve = await openPage('serve', '', gp);
     expect(serve.main.textContent).not.toContain('Meals for the Example family');
   });
