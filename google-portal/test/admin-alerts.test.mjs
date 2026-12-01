@@ -68,6 +68,7 @@ describe('admin alerts (decision 26)', () => {
     gp.fakes.mail.sent.length = 0;
     gp.apiSignup_({ publicId: 'pubmeals01', slotId: 'm1', name: 'Brother New', email: 'brother.new@example.test' });
     gp.apiConfirm_({ t: tokenFrom(gp.fakes.mail.sent[0].body, 'confirm') });
+    gp.drainOutbox_(); // 2.10: the waiting notice goes through the Outbox
     const waiting = gp.fakes.mail.sent.filter((m) => m.subject.startsWith('Waiting for approval')).map((m) => m.to).sort();
     expect(waiting).toEqual(['bishop.example@example.test', 'brother.clerk@example.test', 'brother.counselor@example.test', 'sister.example@example.test']);
     expect(gp.fakes.mail.sent.some((m) => m.to === ME)).toBe(false);

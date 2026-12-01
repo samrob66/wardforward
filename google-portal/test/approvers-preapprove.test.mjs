@@ -30,6 +30,7 @@ function confirmNew(gp, email = NEW) {
   const t = tokenFrom(gp.fakes.mail.sent.find((m) => m.to === email).body, 'confirm');
   gp.fakes.mail.sent.length = 0;
   expect(plain(gp.apiConfirm_({ t })).ok).toBe(true);
+  gp.drainOutbox_(); // 2.10: the waiting notice goes through the Outbox
 }
 
 describe('approverEmailsFor', () => {

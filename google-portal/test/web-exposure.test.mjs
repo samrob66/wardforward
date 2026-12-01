@@ -40,6 +40,7 @@ describe('functions a web visitor can call', () => {
     gp.gpMenuInstallTriggers();
     seedPost(gp, {}, [{ 'Slot id': 'm1', Date: '2026-12-02' }]);
     gp.apiSignup_({ publicId: 'pubmeals01', slotId: 'm1', name: 'Brother Volunteer', email: 'brother.volunteer@example.test' });
+    gp.drainOutbox_(); // 2.10: the fully-filled notice waits in the Outbox; send it now
     gp.systemTab_('Outbox').append({ Id: 'mx', 'Queued at': '2026-11-01 10:00', To: 'leaky@example.test', Subject: 'Old', Status: 'Failed', Priority: 'normal' });
     const t = gp.serviceTab_('Leaders');
     t.update(t.find('Email', 'sister.helper@example.test'), { 'Send leader link': true });

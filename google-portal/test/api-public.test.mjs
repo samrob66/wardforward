@@ -149,6 +149,8 @@ describe('apiCancel_', () => {
     gp.fakes.mail.sent.length = 0;
     const r = plain(gp.apiCancel_({ t }));
     expect(r).toEqual({ ok: true, message: 'Your sign-up is cancelled. Thank you for letting us know.' });
+    expect(gp.fakes.mail.sent).toEqual([]); // 2.10: the cancel notice waits in the Outbox
+    gp.drainOutbox_();
     expect(gp.fakes.mail.sent.map((m) => [m.to, m.subject])).toEqual([['sister.example@example.test', 'Cancellation: Meals for the Sample family']]);
     expect(gp.fakes.spreadsheet.rowsOf('Sign-ups')[0]).toMatchObject({ Status: 'Cancelled', 'Cancelled at': '2026-12-01 10:00' });
     expect(gp.fakes.spreadsheet.rowsOf('Slots').find((s) => s['Slot id'] === 'm1').Filled).toBe(0);
@@ -164,6 +166,7 @@ describe('apiCancel_', () => {
     const t = tokenFrom(gp.fakes.mail.sent[0].body);
     gp.fakes.setNow('2026-12-02 17:00');
     gp.apiCancel_({ t });
+    gp.drainOutbox_(); // 2.10: the cancel notice goes through the Outbox
     expect(gp.fakes.mail.sent.at(-1).subject).toBe("You're now short: Meals for the Sample family");
   });
 

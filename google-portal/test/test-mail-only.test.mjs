@@ -69,6 +69,7 @@ describe('test_mail_only', () => {
     const confirm = gp.fakes.mail.sent.find((m) => m.subject.includes('[TEST for brother.new@example.test] Please confirm'));
     expect(confirm).toBeTruthy();
     expect(plain(gp.apiConfirm_({ t: tokenFrom(confirm.body, 'confirm') })).ok).toBe(true);
+    gp.drainOutbox_(); // 2.10: the approval notice goes through the Outbox (already addressed to the tester)
     expect(gp.fakes.mail.sent.some((m) => m.subject === '[TEST for bishop.example@example.test] Waiting for approval: Brother New')).toBe(true);
     // A request notice.
     gp.fakes.props.delete('SYSTEM_ID');

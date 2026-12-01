@@ -323,9 +323,14 @@ describe('task 7: the family and the Sign-up notices to address hear about every
     gp.fakes.mail.sent.length = 0;
     return gp;
   }
-  const familyMail = (gp) => gp.fakes.mail.sent.filter((m) => ['anna.sample@example.test', 'ben.sample@example.test', GROUP].includes(m.to));
+  // 2.10: family notices go through the Outbox; send what is waiting before looking.
+  const familyMail = (gp) => {
+    gp.drainOutbox_();
+    return gp.fakes.mail.sent.filter((m) => ['anna.sample@example.test', 'ben.sample@example.test', GROUP].includes(m.to));
+  };
   const signUp = (gp, slotId = 'sm1') => {
     gp.apiSignup_({ publicId: 'pubbaby001', slotId, name: 'Brother Volunteer', email: VOL });
+    gp.drainOutbox_();
     gp.gpBegin_();
   };
 
@@ -404,6 +409,7 @@ describe('task 7: the family and the Sign-up notices to address hear about every
     gp.fakes.mail.sent.length = 0;
     gp.apiDecide_({ k: linkFor(gp, 'bishop.example@example.test'), email: 'sister.new@example.test', decision: 'approve' });
     const over = gp.fakes.mail.sent.find((m) => m.to === 'sister.new@example.test' && m.subject.startsWith('Thank you:'));
+    gp.drainOutbox_();
     gp.fakes.mail.sent.length = 0;
     expect(plain(gp.apiWithdraw_({ t: tokenFrom(over.body, 'confirm') })).ok).toBe(true);
     expect(familyMail(gp).map((m) => m.subject)).toEqual(Array(3).fill('Cancelled: Bring a meal, Sat, Dec 5 (Meals for the Sample family)'));

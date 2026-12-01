@@ -134,6 +134,7 @@ describe('gpDaily: the health email', () => {
     const gp = afterSetUp();
     seedPost(gp, {}, [{ 'Slot id': 'm1', Date: '2026-12-03' }]);
     gp.apiSignup_({ publicId: 'pubmeals01', slotId: 'm1', name: 'Brother Volunteer', email: 'brother.volunteer@example.test' });
+    gp.drainOutbox_(); // 2.10: the fully-filled notice waits in the Outbox; send it now
     sys(gp).getSheetByName('Outbox');
     gp.systemTab_('Outbox').append({ Id: 'mf', 'Queued at': '2026-11-30 10:00', To: 'brother.volunteer@example.test', Subject: 'Reminder: Meals for the Sample family tomorrow', Status: 'Failed', Priority: 'high', Error: 'boom' });
     gp.fakes.mail.sent.length = 0;

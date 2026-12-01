@@ -98,8 +98,10 @@ function budgetAllows_(priority, reserve) {
 }
 
 /**
- * msg: {to, subject, html, text, priority: 'high'|'normal'} → 'sent' | 'queued' | 'refused' | 'dropped'
- * ('dropped': test mode with no valid test address; see sendMailNow_).
+ * msg: {to, subject, html, text, priority: 'high'|'normal', queue?} → 'sent' | 'queued' | 'refused'
+ * | 'dropped' ('dropped': test mode with no valid test address; see sendMailNow_). queue (2.10): a
+ * notice nobody waits for at a page goes straight into the Outbox, as an email over the budget
+ * does, and the ten-minute job sends it (up to 10 minutes later).
  */
 function sendOrQueue_(msg) {
   var s = settings_();
@@ -114,7 +116,7 @@ function sendOrQueue_(msg) {
   var text = msg.text + emailFooterText_(s);
   var from = mailFrom_(s);
   var error = '';
-  if (budgetAllows_(priority, s.email_reserve)) {
+  if (!msg.queue && budgetAllows_(priority, s.email_reserve)) {
     try {
       var how = sendMailNow_({ to: to, subject: msg.subject, html: html, text: text, name: from.name, replyTo: from.replyTo });
       // Test mode may have dropped it (logged there) or sent it to the test address instead.

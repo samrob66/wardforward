@@ -258,8 +258,15 @@ function cleanText_(v) {
     .trim();
 }
 
-function mailMsg_(to, t, priority) {
-  return { to: to, subject: t.subject, html: t.html, text: t.text, priority: priority || 'normal' };
+/**
+ * One email to send. queue (2.10, decision 34): a notice to leaders, approvers, coordinators or
+ * the family, which nobody waits for at a page, goes into the Outbox and the ten-minute job sends
+ * it (sendOrQueue_); everything else is sent at once.
+ */
+function mailMsg_(to, t, priority, queue) {
+  var m = { to: to, subject: t.subject, html: t.html, text: t.text, priority: priority || 'normal' };
+  if (queue) m.queue = true;
+  return m;
 }
 
 /**
@@ -509,7 +516,7 @@ function approverMsgs_(firstPost, name, items) {
   var s = settings_();
   var t = tplWaitingNotice_(s, name, items);
   return approverEmailsFor(firstPost, indexBy_(serviceTab_(TAB.categories).rows(), 'Id'), s, leaders_()).map(function (to) {
-    return mailMsg_(to, t);
+    return mailMsg_(to, t, 'normal', true);
   });
 }
 
@@ -667,7 +674,7 @@ function familyNoticeMsgs_(items, cancelled) {
     if (!toByPost[id].length) return;
     var t = tplFamilyNotice_(s, it.post, it.slot, firstName_(it.signup), cancelled);
     toByPost[id].forEach(function (to) {
-      msgs.push(mailMsg_(to, t, cancelled ? 'high' : 'normal'));
+      msgs.push(mailMsg_(to, t, cancelled ? 'high' : 'normal', true));
     });
   });
   return msgs;
@@ -725,7 +732,7 @@ function filledMsgsLocked_(postIds, d) {
     log_('filled notice', id);
     var t = tplFullyFilled_(s, post);
     uniq_(noticeRecipients(post, leaders_()).concat(categoryCoordinators_(post.Category))).forEach(function (to) {
-      msgs.push(mailMsg_(to, t));
+      msgs.push(mailMsg_(to, t, 'normal', true));
     });
   });
   return msgs;
@@ -831,7 +838,7 @@ function apiConfirm_(data) {
 function cancelNoticeMsgs_(f, late, stillFull) {
   var t = tplCancelNotice_(settings_(), f.post, f.slot, f.signup, late, stillFull);
   return uniq_(noticeRecipients(f.post, leaders_()).concat(categoryCoordinators_(f.post.Category))).map(function (to) {
-    return mailMsg_(to, t, 'high');
+    return mailMsg_(to, t, 'high', true);
   });
 }
 

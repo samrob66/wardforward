@@ -207,6 +207,7 @@ describe('confirming the address', () => {
     expect(plain(gp.apiConfirm_({ t })).ok).toBe(true);
     expect(rows(gp).map((r) => r.Status)).toEqual(['Waiting-approval', 'Waiting-approval']);
     expect(rows(gp, 'Volunteers').find((v) => v.Email === 'brother.new@example.test')['Email confirmed at']).toBe('2026-12-01 10:00');
+    gp.drainOutbox_(); // 2.10: notices to approvers go through the Outbox
     expect(gp.fakes.mail.sent.map((m) => m.to).sort()).toEqual(RS_APPROVERS);
     expect(gp.fakes.mail.sent[0].body).toContain('Brother New');
     expect(gp.fakes.mail.sent[0].body).not.toContain('brother.new@example.test');
@@ -217,6 +218,7 @@ describe('confirming the address', () => {
     signup(gp, { slotId: 'm1' });
     expect(rows(gp).at(-1).Status).toBe('Waiting-approval');
     expect(mailTo(gp, 'brother.new@example.test')).toEqual([]);
+    gp.drainOutbox_();
     expect(gp.fakes.mail.sent.map((m) => m.to).sort()).toEqual(RS_APPROVERS);
   });
 
@@ -241,6 +243,7 @@ describe('confirming the address', () => {
     gp.fakes.mail.sent.length = 0;
     expect(plain(gp.apiConfirm_({ t }))).toEqual({ ok: true, message: 'Your address is confirmed. The date you signed up for has passed, so that sign-up has ended.' });
     expect(rows(gp).map((r) => r.Status)).toEqual(['Lapsed', 'Waiting-approval']);
+    gp.drainOutbox_();
     expect(gp.fakes.mail.sent.map((m) => m.to).sort()).toEqual(RS_APPROVERS);
   });
 });
@@ -292,6 +295,7 @@ describe('over the number, withdraw and cancel', () => {
     const bt = gp.issueToken_('cancel', 'sb', '2026-12-04 23:59');
     gp.fakes.setNow('2026-12-03 09:00');
     expect(plain(gp.apiCancel_({ t: bt })).ok).toBe(true);
+    gp.drainOutbox_(); // 2.10: the cancel notice goes through the Outbox
     const notice = gp.fakes.mail.sent.find((m) => m.to === 'sister.example@example.test');
     expect(notice.subject).toMatch(/^Cancellation/);
     expect(notice.body).toContain('still has the people it needs');
@@ -306,6 +310,7 @@ describe('over the number, withdraw and cancel', () => {
     gp.gpBegin_();
     approve(gp, 'sister.approved@example.test');
     signup(gp, { slotId: 'm1', name: 'Sister Approved', email: 'sister.approved@example.test' });
+    gp.drainOutbox_(); // 2.10: the fully filled notice goes through the Outbox
     const filled = gp.fakes.mail.sent.filter((m) => /fully filled/i.test(m.subject));
     expect(filled.map((m) => m.to).sort()).toEqual(['sister.coordinator@example.test', 'sister.example@example.test']);
     expect(filled[0].body).not.toContain('sister.approved@example.test');
@@ -382,6 +387,8 @@ describe('review round 1: withdraw timing and coordinators on cancellations', ()
     const t = tokenFrom(mailTo(gp, 'sister.approved@example.test')[0].body, 'confirm.html');
     gp.fakes.mail.sent.length = 0;
     expect(plain(gp.apiCancel_({ t })).ok).toBe(true);
+    expect(gp.fakes.mail.sent).toEqual([]); // 2.10: cancel notices wait in the Outbox
+    gp.drainOutbox_();
     expect(gp.fakes.mail.sent.map((m) => m.to).sort()).toEqual(['sister.coordinator@example.test', 'sister.example@example.test']);
   });
 });
