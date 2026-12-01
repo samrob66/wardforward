@@ -104,3 +104,19 @@ apple-touch-icon. This changes the version: **GP_VERSION becomes `phase-2.10.2`*
 7. Update the CLAUDE.md 2.10.2 line to mention `theme_icon_url` and `phase-2.10.2`. Keep
    `test/sheets-call-counts.test.mjs` green (no new Sheets calls on the main actions). Rebuild dist,
    run all four verification commands, commit.
+
+## Task 5 — Allergies row colour (scope addition, Sam via coordinator 2026-12-01)
+
+Sam: "We need to change the background color of the "Allergies" field (which is currently
+slightly red) to instead be this color: #f2d884."
+
+1. Test first: pin that `.gp-meal-row.gp-allergy` in `pages/gp.css` has `background: #f2d884`
+   and that `--gp-warn-bg` itself is unchanged.
+2. In `pages/gp.css` (~line 458) change `.gp-meal-row.gp-allergy` from `var(--gp-warn-bg)` to
+   `#f2d884`. Don't change `--gp-warn-bg` (other warnings use it).
+3. Keep the label and value text readable: compute the contrast of the colours used in that block
+   against #f2d884 and meet WCAG AA for the font size (4.5:1 for normal text). If not met, darken
+   the colour for this block only. If the border looks wrong against yellow, use a darker gold
+   border for this block only. Say the ratios in the report.
+4. Docs that describe the allergy row's colour (grep), CLAUDE.md 2.10.2 line gets a few words.
+   Rebuild dist, run the four verification commands, commit.
