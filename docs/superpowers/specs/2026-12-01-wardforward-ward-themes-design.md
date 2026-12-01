@@ -61,3 +61,37 @@ backup to `S:\Data\Backups\WardForward\wardforward-db-<date>.sql`, run the upgra
 - The upgrade file applies cleanly to the old schema; `accessQueryCount` budgets don't grow
   (load the theme with the ward row, not as an extra query per page if avoidable).
 - `npm test && npm run typecheck`.
+
+## § Builder-check answers (coordinator, 2026-12-01; override the spec where they differ)
+
+1. **Public pages, by file:** `/p/:prefix` (`src/views/portal.ts`, its own shell); `serve.ts` and
+   `help.ts` (serve/help routes and their POST answers); `volPublic.ts` (`/v/:publicId` + signup
+   POST); `volMine.ts` and `renderConfirmAction` (`/vol/:prefix/me`, its POSTs, and
+   `/vol/verify|cancel|withdraw|access/:token`); `/vol/discord/*`. The token-only pages
+   (`/help/verify/:token`, `/unsub/:token`, `/vol/*/:token`) are themed when the ward is known
+   from the token row they already read; otherwise they use the default look. Portal print stays
+   plain. `layout()` gets an optional `theme` param; only these views pass it.
+2. **Fonts:** add `[assets] directory = "public"`, `binding = "ASSETS"`, with woff2 under
+   `/assets/fonts/`. Served on the app host only, checked against the host split in
+   `src/index.ts` and the custom domains. Only OFL fonts; each licence listed in
+   `public/assets/fonts/LICENSES.md`. Update `deployConfig.test`. No theme = no font CSS emitted at
+   all (byte-identical).
+3. **Theme files:** a new route `GET /theme/:wardId/:kind/:version` (kind = `band` | `icon`),
+   outside deliverables, public for active wards only (404 when suspended), `nosniff`,
+   `Cache-Control: public, max-age=31536000, immutable`. R2 key `themes/<wardId>/<kind>-<hash>`;
+   replacing a file deletes the old object. No SVG.
+4. **Storage:** nullable columns on `wards`. Widen `WardRow` and the `wardByPrefix`/`getWard`
+   select once; add one `themeFor(ward)` helper. For the `/v/` and token routes, extend their
+   existing join; no new query.
+5. **Query budgets:** `accessQueryCount` budgets must not move. The leader accent bar uses ward
+   data those pages already load; if a leader page has no ward row beyond the access snapshot, the
+   accent column joins the snapshot's existing ward read rather than a new statement. Public-page
+   statement-count guards are welcome.
+6. The existing font stack stays when no theme is set.
+7. **Contrast:** accent vs white ≥ 4.5:1 (used for links and headings on white/card backgrounds);
+   button text is white or near-black, chosen by luminance for ≥ 4.5:1 against the accent; the
+   leader accent bar's text is chosen the same way. The fade veil is a fixed pale page colour, and
+   body text never sits on the band without a card or veil.
+8. **Upgrade + audit:** plain `ALTER TABLE wards ADD COLUMN …` (nullable, no CHECK); update
+   `test/schema.test.ts`. Audit uses the same table/mechanism the other ward-settings changes use,
+   with actions `ward.theme.update` / `ward.theme.reset`.
