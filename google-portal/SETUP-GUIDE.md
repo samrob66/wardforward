@@ -43,7 +43,8 @@ How a volunteer is known (no Google account needed):
 > it is now cut from the left part of the Categories **Picture**, about a fifth of the way in,
 > where the drawing is, instead of from the centre (the wide strip at the top of a post is
 > unchanged). It also gives the pages an icon: a new Settings row, **theme_icon_url**, puts the
-> ward's icon on the browser tab and on a phone's home screen when a leader adds the page there.
+> ward's icon on the browser tab and on a phone's home screen when a leader adds the page there,
+> and the **Allergies** row on meal opportunities is now gold (`#f2d884`) instead of pale red.
 > Do this once, signed in to the shared account in a private window. Nothing you typed changes,
 > and the sign-in project is unchanged:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
@@ -67,7 +68,7 @@ How a volunteer is known (no Google account needed):
 > 6. Try it: open the Service Opportunities page from the hub. Each card's small square now shows
 >    the drawing (pictures need not be remade), and the browser tab shows the icon. On an iPhone,
 >    open the leader page from the hub and use **Share > Add to Home Screen**: the icon is on the
->    home screen.
+>    home screen. Open a meal opportunity: its **Allergies** row is now gold (`#f2d884`).
 >
 > Coming from before 2.10.1: do the 2.10 box (below) first; its steps 1–2 cover steps 1–2 here,
 > and its Set up and Make hub files steps can wait for steps 3–5 here.
