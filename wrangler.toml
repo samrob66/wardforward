@@ -3,8 +3,11 @@ main = "src/index.ts"
 compatibility_date = "2026-06-01"
 # The wirebriar Cloudflare account (public id, not a secret): `npx wrangler whoami` shows it.
 account_id = "32118fd8b743720b15d9351b76701cc4"
-# Served only on the custom domains below; no second copy on *.workers.dev.
+# Served only on the custom domains below: no second copy on *.workers.dev, and no per-version
+# preview URLs (<version>-wardforward.<subdomain>.workers.dev). Both are set explicitly: left
+# unset, preview_urls keeps whatever the Worker already has.
 workers_dev = false
+preview_urls = false
 
 # Apps Script templates (templates/*.gs) are bundled as text and served at /templates/<name>
 # (Start here step 6). Text module rule, so `import x from '../templates/x.gs'` is a string.

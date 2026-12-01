@@ -57,6 +57,13 @@ describe('production config', () => {
     expect(dev).toMatch(/^upstream_protocol = "http"$/m);
   });
 
+  it('has no *.workers.dev copy and no per-version preview URLs', () => {
+    // Unset, preview_urls keeps whatever the Worker already has (runbook step 4 can create the
+    // Worker through `secret put` before the first deploy).
+    expect(toml).toMatch(/^workers_dev = false$/m);
+    expect(toml).toMatch(/^preview_urls = false$/m);
+  });
+
   it('keeps the storage names', () => {
     expect(toml).toMatch(/^bucket_name = "wardforward-files"$/m);
     expect(toml).toMatch(/^database_name = "wardforward-db"$/m);

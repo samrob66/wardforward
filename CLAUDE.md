@@ -43,7 +43,10 @@ implementation tracker) and **Publish & Share** (portals).
 - **D1** (SQLite) — structured data: wards, users, memberships, spaces, solutions, implementations,
   portals, tasks. **Row-level tenancy** (`ward_id` on every row); one DB, not one-per-ward.
 - **R2** — uploaded files/images (free egress).
-- **Pages** — the static `wardforward.com` site.
+- **Custom Domains** — the same Worker serves `wardforward.com` (landing, `/privacy`),
+  `app.wardforward.com` and `www.wardforward.com` (301 to the apex) as Workers Custom Domains
+  (`wrangler.toml` `[[routes]]`, `custom_domain = true`); no Cloudflare Pages project, no
+  `*.workers.dev` copy or preview URLs.
 - **Auth: Sign in with Google (OAuth/OIDC) implemented in-app.** NOT Cloudflare Access (50-user free
   cap; can't do per-space authz). We manage sessions + authorization; Google manages credentials.
 - **Email: Cloudflare Email Service** (Email Sending) through the `EMAIL` `send_email` binding in

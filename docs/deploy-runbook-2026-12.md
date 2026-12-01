@@ -19,7 +19,8 @@ What the deploy gives you:
 
 All three are Workers **Custom Domains** (`wrangler.toml` `[[routes]]` with
 `custom_domain = true`): Cloudflare makes their DNS records and certificates during the deploy.
-The `*.workers.dev` address is off (`workers_dev = false`).
+The `*.workers.dev` address and per-version preview URLs are off (`workers_dev = false`,
+`preview_urls = false`).
 
 ---
 
@@ -301,7 +302,16 @@ npx wrangler rollback
 fix forward, or take the site down by removing the custom domains in the dashboard
 (Workers & Pages → `wardforward` → Settings → Domains & Routes).
 
-Rollback is code only: it never changes the database or secrets.
+A rollback never touches the database. It does go back to everything that version was deployed
+with: its code, its `[vars]` and its secret values. If any secret has changed since that version,
+Wrangler lists them and asks: "The following secrets have changed since version … was deployed.
+Please confirm you wish to continue with the rollback".
+- If you changed a secret on purpose since then (for example, replaced a leaked one), answer
+  **no**: going ahead would bring the old value back. Ask the coordinator, and fix forward
+  instead.
+- If you're not sure why a secret is listed, answer **no** and ask the coordinator.
+- Only answer **yes** when you're sure the old values are fine to use again. If one isn't, set it
+  again afterwards with `npx wrangler secret put <NAME>` (which deploys a new version).
 
 **Data.** D1 changes are not undone by a rollback. Two tools:
 - **Before any later schema change or data fix**, export a backup:
