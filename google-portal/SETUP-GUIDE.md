@@ -39,6 +39,26 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.10.2**, 2.10.3 puts an opportunity's **Public note** (the greeting, e.g.
+> *Let's show them love and support by dropping off some meals!*) right under the organization
+> line at the top of the opportunity page, before the meal details (Allergies, Favorite foods,
+> Serves and so on), instead of at the bottom just above **Sign up**. It also spells the meal
+> label **Favorite foods** the US way (on the opportunity page and the leader page's form). Do
+> this once, signed in to the shared account in a private window. Nothing you typed changes,
+> nothing in the sheets changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+>    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
+> 4. Try it: open a meal opportunity from the Service Opportunities page. The greeting is right
+>    under the organization line, above **Allergies**, and the next row says **Favorite foods**.
+>
+> Coming from before 2.10.2: do the 2.10.1 box (below) first; its steps 1–2 cover steps 1–2
+> here, and its Make hub files step can wait for step 3 here.
+
 > **If you already run 2.10.1**, 2.10.2 moves the small square on the Service Opportunities card:
 > it is now cut from the left part of the Categories **Picture**, about a fifth of the way in,
 > where the drawing is, instead of from the centre (the wide strip at the top of a post is
