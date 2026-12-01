@@ -719,7 +719,7 @@ describe('no Request Help page (2.7, decision 29)', () => {
 });
 
 describe('post.html: picture and meal block (2.6)', () => {
-  it('the picture goes above the title; the meal block sits after the organization line, before the note and the rows', async () => {
+  it('the picture goes above the title; the greeting (Public note) follows the organization line, then the meal block, then the rows (2.10.3)', async () => {
     const doc = await renderPage('post', '#p=pubmeal', {
       post: { ok: true, ward: WARD, post: post({ title: 'Meals for the Example family', organization: 'Relief Society', audiences: ['Sisters'], publicNote: 'Thank you!', picture: PIC, meal: MEAL }) },
     });
@@ -728,12 +728,22 @@ describe('post.html: picture and meal block (2.6)', () => {
     expect(pic.className).not.toContain('gp-hidden');
     const main = doc.ids['gp-main'];
     const intro = main.children[0];
-    expect(intro.children.map((c) => c.className)).toEqual(['gp-meta', 'gp-meal', 'gp-note']);
-    const rows = intro.children[1].children;
+    expect(intro.children.map((c) => c.className)).toEqual(['gp-meta', 'gp-note', 'gp-meal']);
+    expect(intro.children[1].textContent).toBe('Thank you!');
+    const rows = intro.children[2].children;
     expect(rows[0].className).toBe('gp-meal-row gp-allergy');
     expect(rows[0].textContent).toBe('AllergiesPeanuts');
     expect(intro.textContent).toContain('Quiet drop-off — text on arrival');
     expect(main.children[1].children[0].className).toBe('gp-signup');
+  });
+
+  it('a meals post with no Public note: the organization line is followed straight by the meal block (2.10.3)', async () => {
+    const doc = await renderPage('post', '#p=pubmeal', {
+      post: { ok: true, ward: WARD, post: post({ title: 'Meals for the Example family', organization: 'Relief Society', audiences: ['Sisters'], publicNote: '', meal: MEAL }) },
+    });
+    const intro = doc.ids['gp-main'].children[0];
+    expect(intro.children.map((c) => c.className)).toEqual(['gp-meta', 'gp-meal']);
+    expect(doc.ids['gp-main'].all().some((n) => n.className === 'gp-note')).toBe(false);
   });
 
   it('an answer without picture or meal renders as on main: no image, no meal block, the picture box stays hidden', async () => {
