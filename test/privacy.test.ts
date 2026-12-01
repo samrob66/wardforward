@@ -83,3 +83,52 @@ describe('www.wardforward.com', () => {
     expect(res.headers.get('location')).toBe('https://wardforward.com/');
   });
 });
+
+describe('the approved privacy text (Sam, 2026-12-01)', () => {
+  const HEADINGS = [
+    'Who we are',
+    'Leaders who sign in with Google',
+    'Your ward',
+    'What leaders build',
+    'Volunteer sign-ups',
+    'Requests for help',
+    'Invitation emails and unsubscribing',
+    'Cookies',
+    'Who can see what',
+    'Services we use',
+    'Stopping abuse',
+    'How long we keep things',
+    'Getting a copy or deleting your information',
+    'Changes',
+  ];
+
+  it('has every section heading, in order, as an h2, and no placeholder', async () => {
+    const { html } = await get('http://wardforward.com/privacy');
+    const found = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+    expect(found).toEqual(HEADINGS);
+    expect(html).not.toContain('PRIVACY TEXT PENDING');
+    expect(html).not.toContain('Notes for Sam');
+    expect(html).toMatch(/<h1>WardForward Privacy<\/h1>/);
+  });
+
+  it('carries the effective date and Sam\'s changes', async () => {
+    mutable.CONTACT_EMAIL = 'contact@wardforward.com';
+    const { html } = await get('http://wardforward.com/privacy');
+    expect(html).toContain('Effective date: December 1, 2026');
+    expect(html).toContain('On this page, &quot;we&quot; and &quot;us&quot; mean the WardForward operator.');
+    expect(html).toContain('while your ward uses WardForward, or until you ask us to delete it');
+    expect(html).toContain('within 30 days');
+    expect(html).toContain('WardForward is meant for adults. A parent may give a child’s first name when signing the child up.');
+    expect(html).toContain('We never sell your information.');
+    expect(html).toContain('We delete these records after 48 hours.');
+    // Both contact lines are mailto links to the configured address.
+    expect(html.match(/href="mailto:contact@wardforward\.com"/g)?.length).toBe(3); // 2 in the text + footer
+  });
+
+  it('with no CONTACT_EMAIL, both contact lines name the operator instead', async () => {
+    mutable.CONTACT_EMAIL = '';
+    const { html } = await get('http://wardforward.com/privacy');
+    expect(html).toContain('Questions? Ask the WardForward operator.');
+    expect(html).toContain('Ask the WardForward operator and tell us your ward');
+  });
+});
