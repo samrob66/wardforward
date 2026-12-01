@@ -546,7 +546,8 @@ function insertBeforeHeader_(html, markup) {
 /** A page from GP_PAGES with the ward's values filled in, and the ward's look when set. */
 function renderPage_(name, s, fallback) {
   var html = GP_PAGES[name];
-  if (!s.preview_image_url) html = html.replace(/[^\n]*\{\{PREVIEW_IMAGE\}\}[^\n]*\n/g, '');
+  // Anchored at line starts (m): the same lines go, in one pass however long the page's lines (2.12).
+  if (!s.preview_image_url) html = html.replace(/^[^\n]*\{\{PREVIEW_IMAGE\}\}[^\n]*\n/gm, '');
   // The theme goes in after the placeholders are filled, so nothing in it is ever read as one.
   var theme = themeOf_(s);
   var head = themeHead_(theme) + iconHead_(theme);

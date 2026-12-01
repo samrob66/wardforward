@@ -1,6 +1,10 @@
 # Service Portal: a page for leaders
 
-**Getting in.** On the ward's hub, under **Service Opportunities**, click the small **Leader
+## Signing in
+
+### Getting in
+
+On the ward's hub, under **Service Opportunities**, click the small **Leader
 sign-in** link (2.10; it is also at the foot of the Service Opportunities page). It opens the
 leader page. Click **Sign in with Google**
 (2.8, when your ward has set it up). Use the Google account whose address is on the ward's
@@ -12,12 +16,16 @@ signed in to more than one), click **Use a different account** and pick the righ
 button works for 5 minutes and only once; if it says it expired or was already used, just
 click **Sign in with Google** again.
 
-**Your emailed link (the backup).** You can also open your leader page from a personal link
+### Your emailed link (the backup)
+
+You can also open your leader page from a personal link
 emailed to you. If you don't have one (or it expired after 90 days), open the leader page, type
 your email and click **Email me a leader link**. Keep the link to yourself: whoever has it can
 act as you on the leader page.
 
-**This device remembers you** (2.8.2). Once you are in, the leader page remembers you on that
+### This device remembers you
+
+(2.8.2). Once you are in, the leader page remembers you on that
 device and browser: next time, just open the leader page from the hub (bookmark it, or add it
 to your phone's home screen) and you are in, with no link and no sign-in. Your link no longer
 shows in the address bar. The top of Opportunities says **Signed in as** your name, so on a
@@ -26,7 +34,9 @@ your link in the address bar instead, as before; bookmark the page while it is o
 Remembering works best on the leader page on the ward's hub; the script's own page (an address
 ending in `/exec?page=leader`) may not remember you.
 
-**Up to 5 devices** (2.8.1, 2.8.2). You stay signed in on up to 5 devices (a phone, a computer,
+### Up to 5 devices
+
+(2.8.1, 2.8.2). You stay signed in on up to 5 devices (a phone, a computer,
 a tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
 sign you out on the others. Each device is signed in on its own, even when you open the same
 emailed link on two of them: each gets a sign-in of its own, so signing out on one leaves the
@@ -38,7 +48,9 @@ that link (90 days from when it was sent). A 6th signs you out on the one made l
 open there then says the link expired, so sign in there again. **Sign out everywhere** (below)
 signs you out on all of them.
 
-**On a shared computer** (a ward clerk's office, a library), get in with **Sign in with
+### On a shared computer
+
+(A ward clerk's office, a library.) Get in with **Sign in with
 Google**, not your emailed link: a Google sign-in works once and leaves no link behind, while
 an emailed link stays in the browser's history and keeps working after you leave. Before you
 start, check the **Signed in as** line at the top: if it isn't you, sign that person out on this
@@ -52,7 +64,23 @@ works. You are signed in on this device as …*. If the page can't reach the
 portal at that moment, it still forgets you and says so; then use **Sign out everywhere** when
 you can if others use that computer.
 
-**Finding your way** (2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
+### Sign out everywhere
+
+If your link may have been forwarded, tap **•••** at the top of
+Opportunities, then **Sign out everywhere**.
+You are signed out on every device (every link you had stops working, and this device forgets
+you) and a new link is emailed to you. Open the newest link on every device you use (phone, computer), or **Sign in with
+Google** again on each. If a page is still open with an old link, it shows *This leader link
+has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
+open a form. Nothing you type there can be saved: copy it, then open the newest link. A device
+that remembered you forgets the old link by itself; next time it shows **Sign in with Google**
+and **Email me a leader link**.
+
+## The leader page
+
+### Finding your way
+
+(2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
 open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
 **Short soon** (ward council and bishopric), **Volunteers** and **Forms** (the request forms
 you send, 2.7). When people are waiting, a
@@ -62,13 +90,17 @@ top right holds what isn't used every day: on the main tabs, **Sign out on this 
 **Edit**, **Copy the link**, **Copy for Discord**, **Copy for email** (2.11), **Copy this post**,
 **Close** and **Cancel this opportunity**.
 
-**Buttons show they are working** (2.9.2). The portal takes a few seconds to answer. While it
+### Buttons show they are working
+
+(2.9.2). The portal takes a few seconds to answer. While it
 does, the button you pressed greys out, shows a small turning ring and says what it is doing
 (*Publishing…*, *Saving…*, *Approving…*, *Working…*); after 8 seconds it adds *still
 working…*. Wait for it: pressing again does nothing, and the button comes back (or the page
 moves on) when the answer arrives. A tick box or switch shows the ring beside it.
 
-**Faster pages** (2.10). The leader page now opens on the list this device showed you last,
+### Faster pages
+
+(2.10). The leader page now opens on the list this device showed you last,
 marked *Updating…*, and swaps in the fresh list a moment later (nothing on the old list can be
 tapped until then). Opening a post is instant. After **Approve**, **Publish**, **Remove** and
 the like, the page shows the answer at once and refreshes the list behind it (*Updating…* at
@@ -76,14 +108,20 @@ the top). The device keeps only titles, dates and counts for this, never anyone'
 phone, address or notes, and forgets them when you use **Sign out on this device**, when your
 link stops working, or when another leader signs in on it.
 
-**Emails to leaders come within 10 minutes** (2.10). The emails telling leaders that someone is
+### Emails to leaders come within 10 minutes
+
+(2.10). The emails telling leaders that someone is
 waiting for approval, that a post is fully filled or that someone cancelled, and the family's
 sign-up and cancellation notices, now go out with the portal's next ten-minute run, so they
 arrive up to 10 minutes after it happens. Emails a person is waiting for at that moment (a
 volunteer's *Please confirm your email*, their confirmation, *You're approved*, a leader link)
 still go at once.
 
-**Create an opportunity.** Tap **New**. The form fills the screen, in four parts: **What**,
+## Opportunities
+
+### Create an opportunity
+
+Tap **New**. The form fills the screen, in four parts: **What**,
 **When**, **Roles** and **Notes**, with **Save draft** and **Publish** always at the bottom. Pick the **category** first (Meals,
 Moving, Service project, …; every new opportunity needs one, and its usual audiences are ticked
 for you; **Copy this post** keeps the category when you may use it), then the organization, a
@@ -110,14 +148,38 @@ starts on **Pick days**, 2.10; tap **Once** or **Every week** to change it):
 
 Never put a family's name, address or situation in a post's public note — posts are public.
 
-**Publish and share.** **Save draft** keeps it hidden; **Publish** puts it on the Service
+### Publish and share
+
+**Save draft** keeps it hidden; **Publish** puts it on the Service
 Opportunities page. Open the post from **Opportunities**: its public link is at the top with a
 **Copy** button (also **•••** > **Copy the link**). Paste it into a ward email (addresses in
 **Bcc**) or a message.
 A draft may be saved with no dates yet (a meal post waiting for the baby); **Publish** needs at
 least one date and says *Add at least one date before publishing.* until there is one.
 
-**Copy for Discord and Copy for email** (2.11). On a post you can edit (a draft or a hidden meal
+### Change a post
+
+Open it, then **•••** > **Edit**. It opens with its dates in **Pick days**
+(or **Once**, for one date). A date or start time with people signed up can't be moved or
+removed until you remove them (or cancel that date, below); everyone signed up keeps their
+place when you change other dates or roles. **•••** > **Copy this post** starts a new draft
+from it.
+
+### Close or cancel?
+
+(In the post's **•••**, except Cancel this date.)
+- **Close**: no one new can sign up, but it is still happening. People already signed up keep
+  their place and still get their reminder. (**Save as draft** on a published post does the
+  same and also hides it from the public page.)
+- **Cancel this opportunity**: it isn't happening. Everyone signed up gets an email (with your
+  short note, if you add one), anyone still waiting simply drops off, no reminders go out, and
+  it can't be reopened.
+- **Cancel this date**: one date of a longer post isn't happening. The people signed up for that
+  date get the email; the other dates carry on.
+
+### Copy for Discord and Copy for email
+
+(2.11). On a post you can edit (a draft or a hidden meal
 post too), **•••** > **Copy for Discord** copies a ready-made message for your organization's
 Discord channel: the title in bold, the public note (or the category's name), its dates from
 today on in one line (none left: no dates line), *Tap the link to see open spots.* and the link
@@ -129,7 +191,9 @@ Discord** or **Ward email sent** on the post's checklist (with your name and the
 yet** closes the question. If your browser won't let the page copy (Safari sometimes doesn't),
 the message shows in a box instead: select it, copy it, paste it, then answer the question.
 
-**Posted to Discord by itself** (2.11). When the Executive Secretary has set a Discord channel for
+### Posted to Discord by itself
+
+(2.11). When the Executive Secretary has set a Discord channel for
 a category, each new opportunity in it is posted to that channel within 10 minutes of being open
 to members (published, **Show on Service Opportunities page** on, with a date today or later).
 Under the switch the post says, e.g., *Turning this on also posts this opportunity to the Discord
@@ -151,7 +215,74 @@ opportunity that is open while its category has a channel but is switched off is
 posted* for good and is never posted, even after the box is ticked again. Such a post shows no
 Discord line.
 
-**Approve first-timers.** Someone signing up for the first time gets an email asking them to
+### Watch sign-ups
+
+Opportunities shows each post with its next date and how full it is, e.g.
+**7 of 10 · 3 waiting**: 7 count, 3 are still waiting (for their email click or for approval)
+and don't hold a place yet. Tap a post to see each date and role with one line per person:
+their name, their mark, and what they're bringing. A post with several dates has a **day strip**
+at the top (each day with its weekday and a dot, green when that day is filled): tap a day to
+see only it, or **All** to see every date. You get an email when someone cancels (*You're now short* after the cancel cutoff), and
+a *Fully filled* email once every role has its people.
+
+### Over the number
+
+A waiting person approved after a role filled still counts: the role can
+show **12 of 10**, and the person is told the need is already met and offered **Withdraw my
+offer** (withdrawing sends you nothing, since the role is still full). Remove anyone you don't
+need with **Remove**; they get an email.
+
+### Private details
+
+They go only to approved volunteers (and leaders) who are signed up: in
+their confirmation email, their reminder the day before and their **My sign-ups** page, and
+only until the date is over. Never on a public page.
+
+### What volunteers' emails offer
+
+The one button is **See all your sign-ups**, in the
+*You're signed up* email and in the day-before reminder; cancelling, or withdrawing an offer
+that came in after a role filled, is a small text link under it, *Can't make it? Cancel my
+sign-up*, so the email doesn't invite people to cancel. The newest email's My sign-ups link is
+the one that works.
+
+### The buttons on a person's line
+
+In order: **Approve** and **Decline** (someone waiting
+for approval, if you may decide for them), **Remove**, and on the last line of each date
+**Cancel this date** (posts with more than one date). On a phone they wrap onto the line under
+the name. A post you see only because you approve for its kind shows names and marks, and
+Approve / Decline where you may decide, but no Remove, Cancel or •••.
+
+### Needs help soon
+
+(Ward council and bishopric.) Every open role still short in the next 14
+days, soonest first, with a link to share. The same list is the Service Sheet's **Needs help
+soon** tab.
+
+### Coordinators
+
+The Categories tab can name coordinators for a kind of opportunity (a meal
+coordinator, a building specialist). A coordinator sees and edits every opportunity in their
+categories, whatever its organization, can make new ones there, and gets the category's
+*Fully filled*, *Still short* and cancellation emails (a *Still short* email comes once per
+date, at the category's Warn hours before it, when a role is still short). They don't approve
+volunteers. A category with coordinators is theirs: only they, the bishopric (and the ward
+council, when the category allows it) make and edit its opportunities; you can always edit
+the ones you made. A category without coordinators belongs to its owning organizations'
+leaders (or to any leader, when it has no owner).
+
+### The hub's QR codes
+
+On the ward's hub, each link's **Show QR Code** pop-up has **Print**: a
+one-page poster with the link's title, a big QR code, the short link and the ward's name, for a
+bulletin board or a table at church.
+
+## Volunteers and approval
+
+### Approve first-timers
+
+Someone signing up for the first time gets an email asking them to
 confirm their address. Once they click it, they appear under **Waiting for approval** for the
 leaders of the organization whose opportunity they first signed up for, and for the bishopric.
 You can decide in either place: on the **Waiting** tab, or right on the post (open it from
@@ -167,14 +298,18 @@ organization's leaders and the bishopric only; a category coordinator doesn't ap
 someone is still waiting 48 hours before they would serve, you get an *Urgent: waiting for
 approval* email. Leaders on the ward's leader list never need approval.
 
-**Who gets the approval emails.** The Executive Secretary can name **Approvers** for each kind
+### Who gets the approval emails
+
+The Executive Secretary can name **Approvers** for each kind
 of opportunity in the Service Sheet (or one list for all of them). When a list is set, the
 *Waiting for approval* and *Urgent* emails go only to the people on it. They may approve or
 decline, and they see that kind's opportunities with the names (but can't edit them). The
 bishopric and the organization's leaders can still approve; they just aren't emailed. With no
 list, the emails go to the organization's leaders and the bishopric, as before.
 
-**Pre-approving members.** The bishopric and the approvers can paste members' email addresses
+### Pre-approving members
+
+The bishopric and the approvers can paste members' email addresses
 into the **Pre-approve** list (with the bishop's permission). When one of them signs up, they
 count at once: no confirm email, no waiting, and the Volunteers list shows *Pre-approve list*
 as who decided. Nobody declined or revoked is ever approved this way. The addresses themselves
@@ -183,7 +318,9 @@ someone off, clear the list and paste it again without them. Someone who types a
 member's address can sign up in their name without a confirm click, but the member gets the
 confirmation email and can cancel it.
 
-**What each person's word means.** Next to each volunteer, a small ringed mark and a word:
+### What each person's word means
+
+Next to each volunteer, a small ringed mark and a word:
 - **Approved**: counts at once, gets the private details.
 - **Leader**: on the ward's leader list; never needs approval.
 - **Needs approval**: confirmed their email, waiting for a leader to approve them.
@@ -191,44 +328,9 @@ confirmation email and can cancel it.
 - **Declined**: can't sign up until a bishopric member undoes it.
 - **Revoked**: was approved, now can't sign up again until a bishopric member undoes it.
 
-**Watch sign-ups.** Opportunities shows each post with its next date and how full it is, e.g.
-**7 of 10 · 3 waiting**: 7 count, 3 are still waiting (for their email click or for approval)
-and don't hold a place yet. Tap a post to see each date and role with one line per person:
-their name, their mark, and what they're bringing. A post with several dates has a **day strip**
-at the top (each day with its weekday and a dot, green when that day is filled): tap a day to
-see only it, or **All** to see every date. You get an email when someone cancels (*You're now short* after the cancel cutoff), and
-a *Fully filled* email once every role has its people.
+### Volunteers
 
-**Over the number.** A waiting person approved after a role filled still counts: the role can
-show **12 of 10**, and the person is told the need is already met and offered **Withdraw my
-offer** (withdrawing sends you nothing, since the role is still full). Remove anyone you don't
-need with **Remove**; they get an email.
-
-**Private details.** They go only to approved volunteers (and leaders) who are signed up: in
-their confirmation email, their reminder the day before and their **My sign-ups** page, and
-only until the date is over. Never on a public page.
-
-**What volunteers' emails offer.** The one button is **See all your sign-ups**, in the
-*You're signed up* email and in the day-before reminder; cancelling, or withdrawing an offer
-that came in after a role filled, is a small text link under it, *Can't make it? Cancel my
-sign-up*, so the email doesn't invite people to cancel. The newest email's My sign-ups link is
-the one that works.
-
-**Needs help soon** (ward council and bishopric). Every open role still short in the next 14
-days, soonest first, with a link to share. The same list is the Service Sheet's **Needs help
-soon** tab.
-
-**Coordinators.** The Categories tab can name coordinators for a kind of opportunity (a meal
-coordinator, a building specialist). A coordinator sees and edits every opportunity in their
-categories, whatever its organization, can make new ones there, and gets the category's
-*Fully filled*, *Still short* and cancellation emails (a *Still short* email comes once per
-date, at the category's Warn hours before it, when a role is still short). They don't approve
-volunteers. A category with coordinators is theirs: only they, the bishopric (and the ward
-council, when the category allows it) make and edit its opportunities; you can always edit
-the ones you made. A category without coordinators belongs to its owning organizations'
-leaders (or to any leader, when it has no owner).
-
-**Volunteers.** Every leader has the **Volunteers** tab: everyone who has signed up, one line
+Every leader has the **Volunteers** tab: everyone who has signed up, one line
 each, with their name and mark (the red **Declined** and **Revoked** too), and their address for
 the bishopric and the approvers (a long one is cut short with "…"; open the row to read it whole).
 Those waiting for a decision come first. Tap a name to open it (tap it again, or another name, to
@@ -242,46 +344,11 @@ volunteer signing up again (their current sign-ups stay; remove them if needed) 
 decline** / **Undo revoke** (their next sign-up waits for approval). The **Pre-approve list**
 (paste box, **Add**, the total, **Clear the list**) is at the bottom of this tab for them.
 
-**Change a post.** Open it, then **•••** > **Edit**. It opens with its dates in **Pick days**
-(or **Once**, for one date). A date or start time with people signed up can't be moved or
-removed until you remove them (or cancel that date, below); everyone signed up keeps their
-place when you change other dates or roles. **•••** > **Copy this post** starts a new draft
-from it.
+## Requests and forms
 
-**Close or cancel?** (in the post's **•••**, except Cancel this date)
-- **Close**: no one new can sign up, but it is still happening. People already signed up keep
-  their place and still get their reminder. (**Save as draft** on a published post does the
-  same and also hides it from the public page.)
-- **Cancel this opportunity**: it isn't happening. Everyone signed up gets an email (with your
-  short note, if you add one), anyone still waiting simply drops off, no reminders go out, and
-  it can't be reopened.
-- **Cancel this date**: one date of a longer post isn't happening. The people signed up for that
-  date get the email; the other dates carry on.
+### Request forms: the Forms tab
 
-**Sign out everywhere.** If your link may have been forwarded, tap **•••** at the top of
-Opportunities, then **Sign out everywhere**.
-You are signed out on every device (every link you had stops working, and this device forgets
-you) and a new link is emailed to you. Open the newest link on every device you use (phone, computer), or **Sign in with
-Google** again on each. If a page is still open with an old link, it shows *This leader link
-has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
-open a form. Nothing you type there can be saved: copy it, then open the newest link. A device
-that remembered you forgets the old link by itself; next time it shows **Sign in with Google**
-and **Email me a leader link**.
-
-**The buttons on a person's line** are, in order: **Approve** and **Decline** (someone waiting
-for approval, if you may decide for them), **Remove**, and on the last line of each date
-**Cancel this date** (posts with more than one date). On a phone they wrap onto the line under
-the name. A post you see only because you approve for its kind shows names and marks, and
-Approve / Decline where you may decide, but no Remove, Cancel or •••.
-
-**The hub's QR codes.** On the ward's hub, each link's **Show QR Code** pop-up has **Print**: a
-one-page poster with the link's title, a big QR code, the short link and the ward's name, for a
-bulletin board or a table at church.
-
-**Gemini.** Do not ask Gemini to read, summarize or draft from the Service Sheet, the request
-sheets or request notices.
-
-**Request forms: the Forms tab** (2.7). There is no public page where anyone can ask for help.
+(2.7). There is no public page where anyone can ask for help.
 Members go to their ministering brothers or sisters or to an organization leader (or to the
 Executive Secretary to see the bishop). Talk it through first and decide together whether there
 is a real need; then send the right form. Every leader has the **Forms** tab: every request form
@@ -297,7 +364,9 @@ A form that says *Form not ready: run Set up* isn't made yet; ask the Executive 
 Send a form only after you've talked with the member. Their answers come to you and the people
 that kind notifies, never by email: see *Requests* below.
 
-**Requests.** Requests for help never come to the leader page or your inbox. You get a short
+### Requests
+
+Requests for help never come to the leader page or your inbox. You get a short
 email saying a request came in; open your **Requests** folder in Google Drive, where each
 request is a row. Fill in **Status** (New, In progress, Done, Declined), **Assigned to** and a
 short **Leader note**. Contact the person directly. Never copy request details into an email.
@@ -311,7 +380,9 @@ Requests are removed 30 days after they are Done or Declined.
   and to their coordinators. The email for a new Moving request goes to those leaders and
   coordinators, not to the whole bishopric.
 
-**Answers to questions you added** (2.9.1). The Executive Secretary may add questions to a
+### Answers to questions you added
+
+(2.9.1). The Executive Secretary may add questions to a
 request form (for example the Christmas coordinators' own questions on the giving form). Each
 answer to such a question is kept in a column of its own at the end of the request sheet,
 named after the question, or **Form: <question>** when that name is already taken. Hover over
@@ -319,8 +390,10 @@ the header to see which question it holds. You may rename the column; answers ke
 while its note stays. These columns are as private as the rest of the row: never shown on a page
 or in an email, never copied by **Make opportunity**, and removed with the row.
 
-**Turning a request into an opportunity** (for example, the Relief Society president with a
-*Lend a hand* request). The request itself never leaves its sheet; only a blank draft is made.
+### Turning a request into an opportunity
+
+(For example, the Relief Society president with a
+*Lend a hand* request.) The request itself never leaves its sheet; only a blank draft is made.
 1. Read the request in its sheet (your **Requests** folder in Drive).
 2. Tick **Make opportunity** on that row. Tick **Copy contact to private details** too only if
    the volunteers will need the requester's name and phone or email on the day (they go into
@@ -341,7 +414,11 @@ A **Moving** request turned into an opportunity becomes an **Elders Quorum** dra
 ask the Elders Quorum president, or the bishopric can set Moving's **Opportunity category** to a
 Relief Society category.
 
-**Meals for new parents and members in hardship (for the meal coordinators).** After talking
+## Meals
+
+### Meals for new parents and members in hardship (for the meal coordinators)
+
+After talking
 with the family, a leader sends them one of two forms from the **Forms** tab: *Meals for New
 Moms & Dads* (about the parents, the due date and the baby) or *Meals for Members in Hardship*
 (about the person and an optional second adult; nothing about a baby). You get a short email
@@ -381,20 +458,30 @@ On the leader page (2.6):
 - **Add dates.** A draft with no dates says *No dates yet*; tap **Add dates** on the post (or
   **•••** > **Edit**) and the form opens at **When**. The schedule the family asked for is in
   the request sheet. **Publish** needs at least one date.
-- **Show on Service Opportunities page** is a switch on the post and a box in the form, under
-  **Sharing**. Two lines under it say what it means (2.10): *Turned OFF: Members can't see it
-  yet unless we send them the link directly (this lets us hold off sign-ups until the parents
-  have approved, the baby has arrived, and the ministering circle has had the chance to sign
-  up).* *Turned ON: The rest of the members see it in the Service Portal (but we still want to
-  send out the link via Discord and email).* Off keeps it off the Service Opportunities page,
-  Other ways to serve and Needs help soon. New meal posts start off; other new posts start on.
-- **Progress** is open on meal posts and behind **Progress** on other posts. *Shown on portal*
-  can't be ticked by hand: it follows the switch. Leaders who can't edit the post see it
-  without boxes.
 - **Family emails** (in the form, under **Sharing**; comma-separated, up to 10). **Copy this
   post** starts with none.
 
-**Matching Christmas offers (for the Christmas gift coordinators).** Families offer gifts on the
+### Show on Service Opportunities page
+
+**Show on Service Opportunities page** is a switch on the post and a box in the form, under
+**Sharing**. Two lines under it say what it means (2.10): *Turned OFF: Members can't see it
+yet unless we send them the link directly (this lets us hold off sign-ups until the parents
+have approved, the baby has arrived, and the ministering circle has had the chance to sign
+up).* *Turned ON: The rest of the members see it in the Service Portal (but we still want to
+send out the link via Discord and email).* Off keeps it off the Service Opportunities page,
+Other ways to serve and Needs help soon. New meal posts start off; other new posts start on.
+
+### Progress
+
+**Progress** is open on meal posts and behind **Progress** on other posts. *Shown on portal*
+can't be ticked by hand: it follows the switch. Leaders who can't edit the post see it
+without boxes.
+
+## Christmas
+
+### Matching Christmas offers (for the Christmas gift coordinators)
+
+Families offer gifts on the
 Christmas giving form, from a link a leader sends from the **Forms** tab (or puts in the
 bulletin as a QR code), from the *Offer to give at Christmas* card on the hub's home page
 during the Christmas season or, if the ward turned it on, from the same card on the Service
@@ -413,7 +500,18 @@ match.
 5. Closed rows are deleted 30 days after they are Done or Declined.
 Never copy request or offer details into an email or into Gemini.
 
-**The Service Sheet.** The bishopric edits it; other ward council members can view it. To change
+## Sheets and settings
+
+### The Service Sheet
+
+The bishopric edits it; other ward council members can view it. To change
 Settings, Leaders or Categories, ask the Executive Secretary.
 
-**What every setting and column does.** SETTINGS-MANUAL.md explains each Settings row, Leaders and Categories column, and request-sheet column, one entry each.
+### What every setting and column does
+
+SETTINGS-MANUAL.md explains each Settings row, Leaders and Categories column, and request-sheet column, one entry each.
+
+### Gemini
+
+Do not ask Gemini to read, summarize or draft from the Service Sheet, the request
+sheets or request notices.

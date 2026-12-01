@@ -13,6 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildHelpHtml } from './help-md.mjs';
 
 export const GP_DIR = dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = join(GP_DIR, 'apps-script');
@@ -41,7 +42,9 @@ const HEADER = `// GENERATED FILE: do not edit. Built by google-portal/build.mjs
 
 /**
  * One page with gp.css and gp.js inlined. A page that says <!-- GP:JS+QR --> (the leader page's
- * Forms tab, 2.7) also gets the vendored QR encoder qr.js, in the same script.
+ * Forms tab, 2.7) also gets the vendored QR encoder qr.js, in the same script. The leader page's
+ * <!-- GP:HELP --> (2.12, decision 40) becomes LEADER-GUIDE.md and SETTINGS-MANUAL.md as Help
+ * (help-md.mjs), so a change to a guide makes dist/ stale.
  */
 export function buildPage(name) {
   const css = read(join(PAGES_DIR, 'gp.css'));
@@ -52,7 +55,8 @@ export function buildPage(name) {
   return read(join(PAGES_DIR, `${name}.html`))
     .replace('<!-- GP:CSS -->', () => `<style>\n${css}</style>`)
     .replace('<!-- GP:JS+QR -->', () => `<script>\n${js}${qr}</script>`)
-    .replace('<!-- GP:JS -->', () => `<script>\n${js}</script>`);
+    .replace('<!-- GP:JS -->', () => `<script>\n${js}</script>`)
+    .replace('<!-- GP:HELP -->', () => (name === 'leader' ? buildHelpHtml() : ''));
 }
 
 export function buildCode() {
