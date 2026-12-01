@@ -110,6 +110,9 @@ class FakeRange {
     }
     Object.assign(this, { sheet, r, c, nr, nc });
   }
+  getSheet() {
+    return this.sheet;
+  }
   getRow() {
     return this.r;
   }

@@ -337,13 +337,17 @@ describe('Install triggers, hub files, leader links, health', () => {
     gp.gpMenuInstallTriggers();
     const t = gp.fakes.triggers.map((x) => [x.handler, x.kind]);
     expect(t.filter((x) => x[0] === 'gpOnRequestSubmit')).toHaveLength(6);
-    // 2.10: and one change trigger on each spreadsheet (gpOnSheetChange).
+    // 2.10: and one change trigger on each spreadsheet (gpOnSheetChange), and one Make opportunity
+    // edit trigger per request sheet whose kind has an Opportunity category.
     expect(t.filter((x) => x[0] !== 'gpOnRequestSubmit')).toEqual([
       ['gpTenMinute', 'CLOCK'],
       ['gpHourly', 'CLOCK'],
       ['gpDaily', 'CLOCK'],
       ['gpOnSheetChange', 'ON_CHANGE'],
       ['gpOnSheetChange', 'ON_CHANGE'],
+      ['gpOnRequestEdit', 'ON_EDIT'],
+      ['gpOnRequestEdit', 'ON_EDIT'],
+      ['gpOnRequestEdit', 'ON_EDIT'],
     ]);
     expect(gp.fakes.triggers.filter((x) => x.handler === 'gpOnSheetChange').map((x) => x.detail.sheetId).sort()).toEqual(
       [gp.fakes.spreadsheet.getId(), gp.fakes.props.get('SYSTEM_ID')].sort()

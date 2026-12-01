@@ -799,7 +799,16 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
  * the draft, and say nothing about the request. A file that fails is reported at the end; the
  * others still run.
  */
-function makeDraftsFromRequests_() {
+function makeDraftsFromRequests_(only) {
+  // 2.10 (decision 34, spec 5.1): only = {sheetId, rows: [row numbers]} from gpOnRequestEdit: just
+  // that request sheet and just those ticked rows, at once. Without it: every sheet (hourly).
+  var onlyRows = null;
+  if (only && only.sheetId) {
+    onlyRows = {};
+    (only.rows || []).forEach(function (n) {
+      onlyRows[Number(n)] = true;
+    });
+  }
   var s = settings_();
   var today = todayLocal_();
   var categories = categories_();
@@ -807,13 +816,14 @@ function makeDraftsFromRequests_() {
   var made = [];
   var errors = [];
   var isMarked = function (r) {
-    return isTicked(r['Make opportunity']);
+    return isTicked(r['Make opportunity']) && (!onlyRows || onlyRows[r._row]);
   };
   systemTab_(SYS_TAB.requestFiles)
     .rows()
     .forEach(function (f) {
       var kind = catsById[f['Category id']];
       if (!f['Sheet id'] || !kind) return;
+      if (onlyRows && String(f['Sheet id']) !== String(only.sheetId)) return;
       try {
         var ss = SpreadsheetApp.openById(f['Sheet id']);
         var peek = tabOf_(ss, REQUEST_TAB);
@@ -877,6 +887,70 @@ function makeDraftsFromRequests_() {
   }
   if (errors.length) throw new Error(errors.join(' ; '));
   return made.length;
+}
+
+/**
+ * Installable onEdit trigger on each request sheet whose kind has an Opportunity category (2.10,
+ * decision 34, spec 5.1; Install triggers makes them): ticking Make opportunity makes the Draft
+ * at once, by the same rules, lock and "never twice" as the hourly job, for those rows only. Any
+ * other edit returns at once. Runs only for a real edit event (a web visitor can't send a range or
+ * a spreadsheet). Never throws; the hourly job stays the backstop.
+ */
+function gpOnRequestEdit(e) {
+  if (!isEditEvent_(e)) return;
+  gpBegin_();
+  logBegin_();
+  try {
+    onRequestEdit_(e);
+  } catch (err) {
+    log_('request edit error', clip(err && err.message ? err.message : err, 200));
+  } finally {
+    logFlush_();
+  }
+}
+
+/** A real onEdit event carries functions; JSON from a web visitor can't. */
+function isEditEvent_(e) {
+  return !!(
+    e &&
+    e.range &&
+    e.source &&
+    typeof e.range.getSheet === 'function' &&
+    typeof e.range.getRow === 'function' &&
+    typeof e.range.getColumn === 'function' &&
+    typeof e.source.getId === 'function'
+  );
+}
+
+function onRequestEdit_(e) {
+  var range = e.range;
+  var sh = range.getSheet();
+  if (sh.getName() !== REQUEST_TAB) return;
+  var c0 = range.getColumn();
+  var c1 = c0 + range.getNumColumns() - 1;
+  var lastCol = sh.getLastColumn();
+  if (!lastCol || c0 > lastCol) return;
+  var headers = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
+    return String(h).trim();
+  });
+  var col = headers.indexOf('Make opportunity') + 1;
+  if (!col || col < c0 || col > c1) return;
+  var r0 = Math.max(2, range.getRow());
+  var r1 = range.getRow() + range.getNumRows() - 1;
+  if (r1 < r0) return;
+  var rows = [];
+  sh.getRange(r0, col, r1 - r0 + 1, 1)
+    .getValues()
+    .forEach(function (v, i) {
+      if (isTicked(v[0])) rows.push(r0 + i);
+    });
+  if (!rows.length) return;
+  makeDraftsFromRequests_({ sheetId: String(e.source.getId()), rows: rows });
+}
+
+/** Whether a request kind's rows can be turned into drafts (its Opportunity category is set). */
+function hasOpportunityCategory_(kind) {
+  return !!kind && kind.Kind === CATEGORY_KIND.request && splitList(kind['Opportunity category']).length > 0;
 }
 
 /** The request kind's Notify people who can edit the draft, else the post's notice recipients. */
@@ -1291,6 +1365,34 @@ function dailyRequests_() {
   return problems;
 }
 
+/**
+ * The new month's sheet takes over the old one's Make opportunity trigger (2.10): the old sheet's
+ * gpOnRequestEdit trigger is deleted and one is made for the new sheet (only when the old had one,
+ * so the trigger budget Install triggers chose is kept). A failure is logged; the hourly job
+ * covers the sheet meanwhile.
+ */
+function moveRequestEditTrigger_(oldId, newId) {
+  try {
+    var moved = false;
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() !== 'gpOnRequestEdit') return;
+      var src = '';
+      try {
+        src = String(t.getTriggerSourceId() || '');
+      } catch (e) {
+        src = '';
+      }
+      if (src === String(oldId)) {
+        ScriptApp.deleteTrigger(t);
+        moved = true;
+      }
+    });
+    if (moved) ScriptApp.newTrigger('gpOnRequestEdit').forSpreadsheet(newId).onEdit().create();
+  } catch (err) {
+    log_('request edit trigger not moved', clip(err && err.message ? err.message : err, 200));
+  }
+}
+
 function rotateRequestFile_(f, filesT, oldTable, cat, today, trashed) {
   var month = today.slice(0, 7);
   var name = cat ? cat.Name : f['Category id'];
@@ -1302,6 +1404,7 @@ function rotateRequestFile_(f, filesT, oldTable, cat, today, trashed) {
   table_(fresh.getSheetByName(REQUEST_TAB)).appendMany(carry);
   var oldId = f['Sheet id'];
   filesT.update(f, { 'Sheet id': fresh.getId(), Month: month });
+  moveRequestEditTrigger_(oldId, fresh.getId());
   try {
     if (typeof Drive.Files.remove === 'function') Drive.Files.remove(oldId);
     else Drive.Files['delete'](oldId);

@@ -3,7 +3,9 @@
  * which owns every file, form, script and trigger.
  */
 
-var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit', 'gpOnSheetChange'];
+var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit', 'gpOnSheetChange', 'gpOnRequestEdit'];
+/** Google allows 20 triggers per user per script (Install triggers stays within it). */
+var TRIGGER_LIMIT = 20;
 var HUB_FOLDER_NAME = 'Hub files (copy to the hub)';
 /** Hub files an older version made that Make hub files now moves to the Trash (2.7: help.html). */
 var RETIRED_HUB_FILES = ['help.html'];
@@ -297,21 +299,41 @@ function gpMenuInstallTriggers() {
   ScriptApp.newTrigger('gpHourly').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('gpDaily').timeBased().everyDays(1).atHour(2).inTimezone(tz).create();
   var forms = 0;
-  systemTab_(SYS_TAB.requestFiles)
-    .rows()
-    .forEach(function (f) {
-      if (!f['Form id']) return;
-      ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
-      forms++;
-    });
+  var files = systemTab_(SYS_TAB.requestFiles).rows();
+  files.forEach(function (f) {
+    if (!f['Form id']) return;
+    ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
+    forms++;
+  });
   // 2.10 (decision 34): a hand edit to either spreadsheet forgets the cached Settings, Leaders,
   // Categories and tokens at once (gpOnSheetChange).
   ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(serviceSs_().getId()).onChange().create();
   ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(systemSs_().getId()).onChange().create();
+  // 2.10 (spec 5.1): Make opportunity makes its draft at once: one edit trigger per request sheet
+  // whose kind has an Opportunity category, as many as the 20-trigger budget leaves room for (the
+  // hourly job covers the rest).
+  var edits = requestEditFiles_(files);
+  var room = Math.max(0, TRIGGER_LIMIT - ScriptApp.getProjectTriggers().length);
+  edits.slice(0, room).forEach(function (f) {
+    ScriptApp.newTrigger('gpOnRequestEdit').forSpreadsheet(String(f['Sheet id'])).onEdit().create();
+  });
+  var skipped = Math.max(0, edits.length - room);
   setProp_('INSTALLED_AT', nowLocal_());
   ui_().alert(
-    'Triggers installed: every 10 minutes, hourly, daily at 2 am, ' + forms + ' request form trigger(s), and 2 change triggers (Service Sheet and System Sheet).'
+    'Triggers installed: every 10 minutes, hourly, daily at 2 am, ' + forms + ' request form trigger(s), 2 change triggers (Service Sheet and System Sheet), and ' +
+      Math.min(edits.length, room) + ' Make opportunity trigger(s).' +
+      (skipped
+        ? ' ' + skipped + ' request sheet(s) got no Make opportunity trigger (Google allows ' + TRIGGER_LIMIT + ' triggers): the hourly job makes their drafts instead.'
+        : '')
   );
+}
+
+/** Request files whose kind has an Opportunity category (and a sheet): each gets gpOnRequestEdit. */
+function requestEditFiles_(files) {
+  var cats = indexBy_(categories_(), 'Id');
+  return (files || []).filter(function (f) {
+    return f['Sheet id'] && hasOpportunityCategory_(cats[f['Category id']]);
+  });
 }
 
 // ---------- hub files ----------
@@ -602,11 +624,23 @@ function healthLines_(opts) {
   var formCount = files.filter(function (f) {
     return f['Form id'];
   }).length;
-  var trigOk = have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount && (have.gpOnSheetChange || 0) >= 2;
+  // 2.10: Make opportunity triggers, one per request sheet whose kind has an Opportunity category,
+  // as many as the 20-trigger budget leaves room for.
+  var total = 0;
+  Object.keys(have).forEach(function (h) {
+    total += have[h];
+  });
+  var editWant = systemOk ? requestEditFiles_(files).length : 0;
+  var editHave = have.gpOnRequestEdit || 0;
+  var editExpected = Math.min(editWant, Math.max(0, TRIGGER_LIMIT - (total - editHave)));
+  var trigOk =
+    have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount && (have.gpOnSheetChange || 0) >= 2 && editHave >= editExpected;
   add(
     !!trigOk,
     'Triggers: gpTenMinute ' + (have.gpTenMinute || 0) + ', gpHourly ' + (have.gpHourly || 0) + ', gpDaily ' + (have.gpDaily || 0) +
       ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + ', gpOnSheetChange ' + (have.gpOnSheetChange || 0) + ' of 2' +
+      ', gpOnRequestEdit ' + editHave + ' of ' + editWant + ' (' + total + ' of ' + TRIGGER_LIMIT + ' triggers in all' +
+      (trigOk && editHave < editWant ? '; the other request sheets get their drafts from the hourly job' : '') + ')' +
       (trigOk ? '.' : '. Run Install triggers.')
   );
   // getProjectTriggers lists only the running account's triggers: say whose they are.
