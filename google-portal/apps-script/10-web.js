@@ -368,7 +368,7 @@ function themeBandFade_(v) {
 var THEME_VEIL_RGB = '238, 240, 237';
 
 function themeOf_(s) {
-  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, icon: '', problems: [] };
+  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, icon: '', leaderBanner: '', problems: [] };
   var val = function (k) {
     return String(s[k] == null ? '' : s[k]).trim();
   };
@@ -382,6 +382,12 @@ function themeOf_(s) {
   if (icon) {
     if (isThemeImageUrl_(icon)) t.icon = icon;
     else t.problems.push('theme_icon_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
+  }
+  // 2.11.1: the leader page's banner, checked exactly like the icon.
+  var banner = val('leader_banner_url');
+  if (banner) {
+    if (isThemeImageUrl_(banner)) t.leaderBanner = banner;
+    else t.problems.push('leader_banner_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
   }
   var pos = val('theme_background_position');
   if (pos) {
@@ -460,6 +466,33 @@ function iconHead_(t) {
   return '<link rel="icon" href="' + href + '">\n<link rel="apple-touch-icon" href="' + href + '">\n';
 }
 
+/** The banner across the top of the leader page (2.11.1, decision 39), or '' when none is set. */
+function bannerHtml_(t, s) {
+  if (!t.leaderBanner) return '';
+  return '<img class="gp-leader-banner" src="' + esc(t.leaderBanner) + '" alt="' + esc(s.ward_name ? s.ward_name + ' leaders' : 'Leaders') + '">\n';
+}
+
+/** The banner's CSS (2.11.1): 4:1, full width, rounded like the category pictures, not printed. */
+var BANNER_CSS =
+  '<style id="gp-leader-banner-css">\n' +
+  '.gp-leader-banner { display: block; width: 100%; aspect-ratio: 4 / 1; object-fit: cover; border-radius: 4px; margin: 0 0 0.8rem; }\n' +
+  '@media print { .gp-leader-banner { display: none; } }\n' +
+  '</style>\n';
+
+/**
+ * html with markup (lines, each ending in a new line) inserted just before the page's first
+ * <header class="gp-head, each line indented like the header. markup '' leaves html as it is.
+ */
+function insertBeforeHeader_(html, markup) {
+  if (!markup) return html;
+  return html.replace(/([ \t]*)(<header class="gp-head)/, function (m, indent, header) {
+    var lines = markup.replace(/\n$/, '').split('\n');
+    var out = '';
+    for (var i = 0; i < lines.length; i++) out += indent + lines[i] + '\n';
+    return out + indent + header;
+  });
+}
+
 /** A page from GP_PAGES with the ward's values filled in, and the ward's look when set. */
 function renderPage_(name, s, fallback) {
   var html = GP_PAGES[name];
@@ -475,6 +508,17 @@ function renderPage_(name, s, fallback) {
     FALLBACK: !!fallback,
     PAGE_TITLE: PAGE_TITLES[name] || '',
   });
+  // 2.11.1: the leader page's banner, drawn here like the theme so Make hub files carries it,
+  // with its own <style> only when it is set (blank: the page is byte-identical).
+  var top = '';
+  if (name === 'leader') {
+    var banner = bannerHtml_(theme, s);
+    if (banner) {
+      top += banner;
+      head += BANNER_CSS;
+    }
+  }
+  filled = insertBeforeHeader_(filled, top);
   if (!head) return filled;
   return filled.replace('</head>', function () {
     return head + '</head>';

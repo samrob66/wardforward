@@ -1,13 +1,13 @@
 // 2.11 (decision 38): the Discord message column, its notes, the Discord notes and GP_VERSION.
 import { describe, it, expect } from 'vitest';
-import { loadPortal } from './harness.mjs';
+import { loadPortal, versionAtLeast } from './harness.mjs';
 
 const text = (lines) => [].concat(lines).join('\n');
 
 describe('2.11 config', () => {
-  it('GP_VERSION is phase-2.11', () => {
+  it('GP_VERSION is at least phase-2.11', () => {
     const gp = loadPortal();
-    expect(gp.GP_VERSION).toBe('phase-2.11');
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.11')).toBe(true);
   });
 
   it('Posts ends with Discord message (after Progress), a plain-text column', () => {
@@ -58,7 +58,7 @@ describe('2.11 config', () => {
     gp.gpBegin_();
     expect(posts.raw()[0]).not.toContain('Discord message');
     gp.ensureUpgraded_();
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.11');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const head = posts.raw()[0];
     const c2 = head.indexOf('Discord message') + 1;
     expect(c2).toBe(head.indexOf('Progress') + 2);
