@@ -216,6 +216,17 @@ function dispatch_(action, data) {
     },
   };
   if (!handlers.hasOwnProperty(action)) return { ok: false, error: TEXT.notFound };
+  // 2.10: the call's Log lines go out in one append at the end (and on the error path).
+  logBegin_();
+  try {
+    return runAction_(action, handlers[action]);
+  } finally {
+    logFlush_();
+  }
+}
+
+/** dispatch_'s body: the upgrade check, then the handler; errors logged and answered plainly. */
+function runAction_(action, handler) {
   try {
     ensureUpgraded_();
   } catch (e0) {
@@ -228,7 +239,7 @@ function dispatch_(action, data) {
     // not needed to answer
   }
   try {
-    return handlers[action]();
+    return handler();
   } catch (err) {
     if (err && err.gpBusy) return { ok: false, error: TEXT.busy };
     log_('api error', action + ' | ' + clip(err && err.message ? err.message : err, 300));

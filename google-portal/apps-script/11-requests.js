@@ -1192,6 +1192,15 @@ var REQ_STEP_HELP = {
 function gpOnRequestSubmit(e) {
   if (!isFormEvent_(e)) return;
   gpBegin_();
+  logBegin_();
+  try {
+    onRequestSubmit_(e);
+  } finally {
+    logFlush_();
+  }
+}
+
+function onRequestSubmit_(e) {
   var answers = {}; // every answer's text, only to scrub it from error messages
   var catId = '?';
   var catName = 'request';

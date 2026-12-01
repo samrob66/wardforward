@@ -776,8 +776,9 @@ function apiWaiting_(data) {
  * the number); one approved email. Decline: its waiting sign-ups lapse; one polite email. Both
  * record Decided by (the leader's name) and Decided at.
  */
-function apiDecide_(data) {
-  var lc = leaderCtx_(data);
+function apiDecide_(data, readyLc) {
+  // 2.10: decideVolunteer passes the leader check it already made (one check per call).
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   var decision = data && data.decision;
   if (decision !== 'approve' && decision !== 'decline') return { ok: false, error: TEXT.badRequest };
@@ -845,8 +846,8 @@ function apiDecide_(data) {
  * Pending again. Revoke an approval: Revoked, so new sign-ups are blocked; Confirmed sign-ups
  * stay and the answer says how many are still to come. Recorded like approvals.
  */
-function apiBishopric_(data) {
-  var lc = leaderCtx_(data);
+function apiBishopric_(data, readyLc) {
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   if (!lc.access.isBishopric) return { ok: false, error: TEXT.bishopricOnly };
   var decision = data && data.decision;
@@ -1006,7 +1007,7 @@ function apiDecideVolunteer_(data) {
   var email = emailForVid_(data.vid);
   if (!email) return { ok: false, error: TEXT.notFound };
   var pass = { k: data.k, email: email, decision: decision };
-  return decision === 'approve' || decision === 'decline' ? apiDecide_(pass) : apiBishopric_(pass);
+  return decision === 'approve' || decision === 'decline' ? apiDecide_(pass, lc) : apiBishopric_(pass, lc);
 }
 
 /** Any leader: how many addresses are on the Pre-approve list (0 unless they may manage it). */

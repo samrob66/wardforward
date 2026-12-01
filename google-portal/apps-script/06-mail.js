@@ -5,17 +5,71 @@
  * (reminders, cancel notices, request notices, admin alerts) may use the reserve.
  */
 
-/** One Log line in the System Sheet. Never throws. */
+/**
+ * One Log line in the System Sheet. Never throws. 2.10 (decision 34): while an entry point's
+ * buffer is open (logBegin_), the line waits and the whole call's lines are written with one
+ * append at its end (logFlush_); lines written while the script lock is held go out before the
+ * lock is let go (withLock_). Without a buffer the line is written at once, as before.
+ */
 function log_(what, detail) {
+  var line = null;
   try {
-    systemTab_(SYS_TAB.log).append({ At: nowLocal_(), What: String(what), Detail: clip(detail, 500) });
-  } catch (e) {
-    try {
-      console.error('log failed: ' + what + ' | ' + detail + ' | ' + e);
-    } catch (e2) {
-      // nothing more to do
+    line = { At: nowLocal_(), What: String(what), Detail: clip(detail, 500) };
+    if (GP_LOG_) {
+      GP_LOG_.lines.push(line);
+      if (GP_LOCK_DEPTH_ > 0) GP_LOG_.locked = true;
+      return;
     }
+    systemTab_(SYS_TAB.log).append(line);
+  } catch (e) {
+    logLost_(line || { What: what, Detail: detail }, e);
   }
+}
+
+function logLost_(line, e) {
+  try {
+    console.error('log failed: ' + line.What + ' | ' + line.Detail + ' | ' + e);
+  } catch (e2) {
+    // nothing more to do
+  }
+}
+
+/** Opens this execution's Log buffer (nested calls share it). */
+function logBegin_() {
+  if (GP_LOG_) GP_LOG_.depth++;
+  else GP_LOG_ = { lines: [], depth: 1, locked: false };
+}
+
+/** Writes the buffered lines with one append (under the lock). Never throws. */
+function logWrite_() {
+  if (!GP_LOG_ || !GP_LOG_.lines.length) return;
+  var lines = GP_LOG_.lines;
+  GP_LOG_.lines = [];
+  GP_LOG_.locked = false;
+  try {
+    systemTab_(SYS_TAB.log).appendMany(lines);
+  } catch (e) {
+    lines.forEach(function (l) {
+      logLost_(l, e);
+    });
+  }
+}
+
+/** Closes the buffer logBegin_ opened: the outermost one writes what is left. Never throws. */
+function logFlush_() {
+  if (!GP_LOG_) return;
+  if (--GP_LOG_.depth > 0) return;
+  try {
+    logWrite_();
+  } finally {
+    GP_LOG_ = null;
+  }
+}
+
+/** The Log tab's rows and this execution's lines not written yet (2.10). */
+function logLines_() {
+  var rows = systemTab_(SYS_TAB.log).rows();
+  return GP_LOG_ ? rows.concat(GP_LOG_.lines) : rows;
 }
 
 function emailFooterHtml_(s) {

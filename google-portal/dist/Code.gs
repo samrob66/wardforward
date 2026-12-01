@@ -622,6 +622,11 @@ var REQUEST_KEEP_DAYS = 30;
  */
 var GP_MEMO_ = {};
 var GP_LOCK_DEPTH_ = 0;
+/**
+ * 2.10: this execution's Log lines, written in one go (logBegin_ / logFlush_ in 06-mail.js).
+ * null: log_ writes each line at once (menus, tests calling a function directly).
+ */
+var GP_LOG_ = null;
 
 function gpBegin_() {
   GP_MEMO_ = {};
@@ -702,6 +707,9 @@ function withLock_(fn) {
   try {
     return fn();
   } finally {
+    // 2.10: Log lines written while the lock was held go out before it is let go, so a check
+    // another run makes under the lock (e.g. "filled notice" once per post) always sees them.
+    if (GP_LOG_ && GP_LOG_.locked) logWrite_();
     GP_LOCK_DEPTH_ = 0;
     // 2.9.1: write everything out before the next run gets the lock (Google's advice), so e.g. a
     // request column and its note added under the lock are what the next submit reads.
@@ -1110,7 +1118,7 @@ function isBlankCell_(v) {
  * header change) drops it. Any other table reads every time, as before, and a write through it
  * drops every remembered table.
  */
-function table_(sheet, memoKey) {
+function table_(sheet, memoKey, tabName) {
   var self = {};
   var cached = null;
   var lastCol = sheet.getLastColumn();
@@ -1165,6 +1173,7 @@ function table_(sheet, memoKey) {
   function wrote() {
     cached = null;
     if (!current()) gpMemoDrop_();
+    if (tabName === TAB.leaders) GP_MEMO_.leaderRows = null;
   }
 
   function rows() {
@@ -1224,15 +1233,48 @@ function table_(sheet, memoKey) {
     });
   }
 
+  /**
+   * Writes the changed cells of one row. 2.10 (decision 34): one setValues per run of adjacent
+   * changed columns (and one plain-text format per run of adjacent date, time or text columns in
+   * it), not one call per cell. A cell that is not changed is never written, so a formula, a
+   * hand edit or a column someone inserted between two changed ones is left exactly as it is.
+   */
   function update(rowObj, changes) {
+    var cols = Object.keys(changes)
+      .map(function (k) {
+        return { k: k, c: colOf(k) };
+      })
+      .sort(function (a, b) {
+        return a.c - b.c;
+      });
+    var i = 0;
+    while (i < cols.length) {
+      var j = i;
+      while (j + 1 < cols.length && cols[j + 1].c === cols[j].c + 1) j++;
+      var run = cols.slice(i, j + 1);
+      var f = 0;
+      while (f < run.length) {
+        if (!colType_(run[f].k)) {
+          f++;
+          continue;
+        }
+        var g = f;
+        while (g + 1 < run.length && colType_(run[g + 1].k)) g++;
+        sheet.getRange(rowObj._row, run[f].c, 1, g - f + 1).setNumberFormat('@');
+        f = g + 1;
+      }
+      sheet.getRange(rowObj._row, run[0].c, 1, run.length).setValues([
+        run.map(function (x) {
+          var v = changes[x.k];
+          return sanitizeCell(v === null || v === undefined ? '' : v);
+        }),
+      ]);
+      i = j + 1;
+    }
     Object.keys(changes).forEach(function (k) {
-      var c = colOf(k);
-      var v = changes[k];
-      if (colType_(k)) sheet.getRange(rowObj._row, c).setNumberFormat('@');
-      sheet.getRange(rowObj._row, c).setValue(sanitizeCell(v === null || v === undefined ? '' : v));
-      rowObj[k] = v;
+      rowObj[k] = changes[k];
     });
-    wrote();
+    if (cols.length) wrote();
   }
 
   /** Deletes rows bottom-up, in contiguous runs. */
@@ -1319,7 +1361,7 @@ function tabOf_(ss, name) {
   if (GP_MEMO_.tables[key]) return GP_MEMO_.tables[key];
   var sh = ss.getSheetByName(name);
   if (!sh) throw new Error('Tab "' + name + '" is missing. Run Service Portal > Set up.');
-  var t = table_(sh, key);
+  var t = table_(sh, key, name);
   GP_MEMO_.tables[key] = t;
   return t;
 }
@@ -2642,17 +2684,71 @@ function sharingDiff(current, desired, ownerEmail) {
  * (reminders, cancel notices, request notices, admin alerts) may use the reserve.
  */
 
-/** One Log line in the System Sheet. Never throws. */
+/**
+ * One Log line in the System Sheet. Never throws. 2.10 (decision 34): while an entry point's
+ * buffer is open (logBegin_), the line waits and the whole call's lines are written with one
+ * append at its end (logFlush_); lines written while the script lock is held go out before the
+ * lock is let go (withLock_). Without a buffer the line is written at once, as before.
+ */
 function log_(what, detail) {
+  var line = null;
   try {
-    systemTab_(SYS_TAB.log).append({ At: nowLocal_(), What: String(what), Detail: clip(detail, 500) });
-  } catch (e) {
-    try {
-      console.error('log failed: ' + what + ' | ' + detail + ' | ' + e);
-    } catch (e2) {
-      // nothing more to do
+    line = { At: nowLocal_(), What: String(what), Detail: clip(detail, 500) };
+    if (GP_LOG_) {
+      GP_LOG_.lines.push(line);
+      if (GP_LOCK_DEPTH_ > 0) GP_LOG_.locked = true;
+      return;
     }
+    systemTab_(SYS_TAB.log).append(line);
+  } catch (e) {
+    logLost_(line || { What: what, Detail: detail }, e);
   }
+}
+
+function logLost_(line, e) {
+  try {
+    console.error('log failed: ' + line.What + ' | ' + line.Detail + ' | ' + e);
+  } catch (e2) {
+    // nothing more to do
+  }
+}
+
+/** Opens this execution's Log buffer (nested calls share it). */
+function logBegin_() {
+  if (GP_LOG_) GP_LOG_.depth++;
+  else GP_LOG_ = { lines: [], depth: 1, locked: false };
+}
+
+/** Writes the buffered lines with one append (under the lock). Never throws. */
+function logWrite_() {
+  if (!GP_LOG_ || !GP_LOG_.lines.length) return;
+  var lines = GP_LOG_.lines;
+  GP_LOG_.lines = [];
+  GP_LOG_.locked = false;
+  try {
+    systemTab_(SYS_TAB.log).appendMany(lines);
+  } catch (e) {
+    lines.forEach(function (l) {
+      logLost_(l, e);
+    });
+  }
+}
+
+/** Closes the buffer logBegin_ opened: the outermost one writes what is left. Never throws. */
+function logFlush_() {
+  if (!GP_LOG_) return;
+  if (--GP_LOG_.depth > 0) return;
+  try {
+    logWrite_();
+  } finally {
+    GP_LOG_ = null;
+  }
+}
+
+/** The Log tab's rows and this execution's lines not written yet (2.10). */
+function logLines_() {
+  var rows = systemTab_(SYS_TAB.log).rows();
+  return GP_LOG_ ? rows.concat(GP_LOG_.lines) : rows;
 }
 
 function emailFooterHtml_(s) {
@@ -3349,12 +3445,19 @@ function revokeLeaderToken_(raw) {
   });
 }
 
+/**
+ * The Leaders rows with an address (read-only). 2.10: read once per execution, kept when the lock
+ * is taken (a leader's own rows change only by hand); a write to the Leaders tab drops it.
+ */
 function leaders_() {
-  return serviceTab_(TAB.leaders)
-    .rows()
-    .filter(function (l) {
-      return isEmail(l.Email);
-    });
+  if (!GP_MEMO_.leaderRows) {
+    GP_MEMO_.leaderRows = serviceTab_(TAB.leaders)
+      .rows()
+      .filter(function (l) {
+        return isEmail(l.Email);
+      });
+  }
+  return GP_MEMO_.leaderRows.slice();
 }
 
 function leaderByEmail_(email) {
@@ -3426,8 +3529,7 @@ function requestLeaderLink_(email) {
   if (!leader) return answer;
   var e = normEmail(email);
   var today = todayLocal_();
-  var count = systemTab_(SYS_TAB.log)
-    .rows()
+  var count = logLines_()
     .filter(function (r) {
       return r.What === 'leader link requested' && String(r.Detail) === e && String(r.At).slice(0, 10) === today;
     }).length;
@@ -3926,18 +4028,14 @@ function confirmEmailLocked_(signup, post, slot, dc, s, now) {
 /** True when the Log already has a line (what, detail) today. */
 function loggedToday_(what, detail) {
   var today = todayLocal_();
-  return systemTab_(SYS_TAB.log)
-    .rows()
-    .some(function (r) {
+  return logLines_().some(function (r) {
       return r.What === what && String(r.Detail) === String(detail) && String(r.At).slice(0, 10) === today;
     });
 }
 
 /** True when the Log has ever had this line (kept 90 days). */
 function loggedEver_(what, detail) {
-  return systemTab_(SYS_TAB.log)
-    .rows()
-    .some(function (r) {
+  return logLines_().some(function (r) {
       return r.What === what && String(r.Detail) === String(detail);
     });
 }
@@ -4502,8 +4600,7 @@ function apiRequestMeLink_(data) {
     if (!has) return [];
     var tag = addrTag_('me:' + email);
     var today = todayLocal_();
-    var count = systemTab_(SYS_TAB.log)
-      .rows()
+    var count = logLines_()
       .filter(function (r) {
         return r.What === 'me link requested' && String(r.Detail) === tag && String(r.At).slice(0, 10) === today;
       }).length;
@@ -5297,8 +5394,9 @@ function apiWaiting_(data) {
  * the number); one approved email. Decline: its waiting sign-ups lapse; one polite email. Both
  * record Decided by (the leader's name) and Decided at.
  */
-function apiDecide_(data) {
-  var lc = leaderCtx_(data);
+function apiDecide_(data, readyLc) {
+  // 2.10: decideVolunteer passes the leader check it already made (one check per call).
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   var decision = data && data.decision;
   if (decision !== 'approve' && decision !== 'decline') return { ok: false, error: TEXT.badRequest };
@@ -5366,8 +5464,8 @@ function apiDecide_(data) {
  * Pending again. Revoke an approval: Revoked, so new sign-ups are blocked; Confirmed sign-ups
  * stay and the answer says how many are still to come. Recorded like approvals.
  */
-function apiBishopric_(data) {
-  var lc = leaderCtx_(data);
+function apiBishopric_(data, readyLc) {
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   if (!lc.access.isBishopric) return { ok: false, error: TEXT.bishopricOnly };
   var decision = data && data.decision;
@@ -5527,7 +5625,7 @@ function apiDecideVolunteer_(data) {
   var email = emailForVid_(data.vid);
   if (!email) return { ok: false, error: TEXT.notFound };
   var pass = { k: data.k, email: email, decision: decision };
-  return decision === 'approve' || decision === 'decline' ? apiDecide_(pass) : apiBishopric_(pass);
+  return decision === 'approve' || decision === 'decline' ? apiDecide_(pass, lc) : apiBishopric_(pass, lc);
 }
 
 /** Any leader: how many addresses are on the Pre-approve list (0 unless they may manage it). */
@@ -5897,6 +5995,17 @@ function dispatch_(action, data) {
     },
   };
   if (!handlers.hasOwnProperty(action)) return { ok: false, error: TEXT.notFound };
+  // 2.10: the call's Log lines go out in one append at the end (and on the error path).
+  logBegin_();
+  try {
+    return runAction_(action, handlers[action]);
+  } finally {
+    logFlush_();
+  }
+}
+
+/** dispatch_'s body: the upgrade check, then the handler; errors logged and answered plainly. */
+function runAction_(action, handler) {
   try {
     ensureUpgraded_();
   } catch (e0) {
@@ -5909,7 +6018,7 @@ function dispatch_(action, data) {
     // not needed to answer
   }
   try {
-    return handlers[action]();
+    return handler();
   } catch (err) {
     if (err && err.gpBusy) return { ok: false, error: TEXT.busy };
     log_('api error', action + ' | ' + clip(err && err.message ? err.message : err, 300));
@@ -7325,6 +7434,15 @@ var REQ_STEP_HELP = {
 function gpOnRequestSubmit(e) {
   if (!isFormEvent_(e)) return;
   gpBegin_();
+  logBegin_();
+  try {
+    onRequestSubmit_(e);
+  } finally {
+    logFlush_();
+  }
+}
+
+function onRequestSubmit_(e) {
   var answers = {}; // every answer's text, only to scrub it from error messages
   var catId = '?';
   var catName = 'request';
@@ -8281,6 +8399,15 @@ var JOB_MAX_MINUTES = { gpTenMinute: 30, gpHourly: 120, gpDaily: 26 * 60 };
  */
 function runJob_(name, e, fn) {
   gpBegin_();
+  logBegin_();
+  try {
+    runJobBody_(name, e, fn);
+  } finally {
+    logFlush_();
+  }
+}
+
+function runJobBody_(name, e, fn) {
   if (!calledByOwner_(e)) {
     try {
       var key = 'refused_' + name;
@@ -8877,4 +9004,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "1db961709931";
+var GP_BUILD = "6c07a35f440e";

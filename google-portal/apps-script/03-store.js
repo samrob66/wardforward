@@ -37,7 +37,7 @@ function isBlankCell_(v) {
  * header change) drops it. Any other table reads every time, as before, and a write through it
  * drops every remembered table.
  */
-function table_(sheet, memoKey) {
+function table_(sheet, memoKey, tabName) {
   var self = {};
   var cached = null;
   var lastCol = sheet.getLastColumn();
@@ -92,6 +92,7 @@ function table_(sheet, memoKey) {
   function wrote() {
     cached = null;
     if (!current()) gpMemoDrop_();
+    if (tabName === TAB.leaders) GP_MEMO_.leaderRows = null;
   }
 
   function rows() {
@@ -151,15 +152,48 @@ function table_(sheet, memoKey) {
     });
   }
 
+  /**
+   * Writes the changed cells of one row. 2.10 (decision 34): one setValues per run of adjacent
+   * changed columns (and one plain-text format per run of adjacent date, time or text columns in
+   * it), not one call per cell. A cell that is not changed is never written, so a formula, a
+   * hand edit or a column someone inserted between two changed ones is left exactly as it is.
+   */
   function update(rowObj, changes) {
+    var cols = Object.keys(changes)
+      .map(function (k) {
+        return { k: k, c: colOf(k) };
+      })
+      .sort(function (a, b) {
+        return a.c - b.c;
+      });
+    var i = 0;
+    while (i < cols.length) {
+      var j = i;
+      while (j + 1 < cols.length && cols[j + 1].c === cols[j].c + 1) j++;
+      var run = cols.slice(i, j + 1);
+      var f = 0;
+      while (f < run.length) {
+        if (!colType_(run[f].k)) {
+          f++;
+          continue;
+        }
+        var g = f;
+        while (g + 1 < run.length && colType_(run[g + 1].k)) g++;
+        sheet.getRange(rowObj._row, run[f].c, 1, g - f + 1).setNumberFormat('@');
+        f = g + 1;
+      }
+      sheet.getRange(rowObj._row, run[0].c, 1, run.length).setValues([
+        run.map(function (x) {
+          var v = changes[x.k];
+          return sanitizeCell(v === null || v === undefined ? '' : v);
+        }),
+      ]);
+      i = j + 1;
+    }
     Object.keys(changes).forEach(function (k) {
-      var c = colOf(k);
-      var v = changes[k];
-      if (colType_(k)) sheet.getRange(rowObj._row, c).setNumberFormat('@');
-      sheet.getRange(rowObj._row, c).setValue(sanitizeCell(v === null || v === undefined ? '' : v));
-      rowObj[k] = v;
+      rowObj[k] = changes[k];
     });
-    wrote();
+    if (cols.length) wrote();
   }
 
   /** Deletes rows bottom-up, in contiguous runs. */
@@ -246,7 +280,7 @@ function tabOf_(ss, name) {
   if (GP_MEMO_.tables[key]) return GP_MEMO_.tables[key];
   var sh = ss.getSheetByName(name);
   if (!sh) throw new Error('Tab "' + name + '" is missing. Run Service Portal > Set up.');
-  var t = table_(sh, key);
+  var t = table_(sh, key, name);
   GP_MEMO_.tables[key] = t;
   return t;
 }

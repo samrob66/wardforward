@@ -143,12 +143,19 @@ function revokeLeaderToken_(raw) {
   });
 }
 
+/**
+ * The Leaders rows with an address (read-only). 2.10: read once per execution, kept when the lock
+ * is taken (a leader's own rows change only by hand); a write to the Leaders tab drops it.
+ */
 function leaders_() {
-  return serviceTab_(TAB.leaders)
-    .rows()
-    .filter(function (l) {
-      return isEmail(l.Email);
-    });
+  if (!GP_MEMO_.leaderRows) {
+    GP_MEMO_.leaderRows = serviceTab_(TAB.leaders)
+      .rows()
+      .filter(function (l) {
+        return isEmail(l.Email);
+      });
+  }
+  return GP_MEMO_.leaderRows.slice();
 }
 
 function leaderByEmail_(email) {
@@ -220,8 +227,7 @@ function requestLeaderLink_(email) {
   if (!leader) return answer;
   var e = normEmail(email);
   var today = todayLocal_();
-  var count = systemTab_(SYS_TAB.log)
-    .rows()
+  var count = logLines_()
     .filter(function (r) {
       return r.What === 'leader link requested' && String(r.Detail) === e && String(r.At).slice(0, 10) === today;
     }).length;

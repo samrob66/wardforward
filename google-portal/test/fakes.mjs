@@ -145,6 +145,7 @@ class FakeRange {
       throw new Error('The number of rows or columns in the data does not match the range.');
     }
     this.sheet.ss.counters.writes++;
+    this.sheet.setValuesCalls = (this.sheet.setValuesCalls || 0) + 1;
     for (let i = 0; i < this.nr; i++) {
       for (let j = 0; j < this.nc; j++) this.sheet.write(this.r + i, this.c + j, values[i][j]);
     }
@@ -1009,7 +1010,10 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
 
   const LockService = {
     getScriptLock: () => ({
-      tryLock: () => !state.lockBusy,
+      tryLock: () => {
+        state.lockTakes = (state.lockTakes || 0) + 1;
+        return !state.lockBusy;
+      },
       waitLock: () => {
         if (state.lockBusy) throw new Error('Lock timeout');
       },

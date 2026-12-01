@@ -483,18 +483,14 @@ function confirmEmailLocked_(signup, post, slot, dc, s, now) {
 /** True when the Log already has a line (what, detail) today. */
 function loggedToday_(what, detail) {
   var today = todayLocal_();
-  return systemTab_(SYS_TAB.log)
-    .rows()
-    .some(function (r) {
+  return logLines_().some(function (r) {
       return r.What === what && String(r.Detail) === String(detail) && String(r.At).slice(0, 10) === today;
     });
 }
 
 /** True when the Log has ever had this line (kept 90 days). */
 function loggedEver_(what, detail) {
-  return systemTab_(SYS_TAB.log)
-    .rows()
-    .some(function (r) {
+  return logLines_().some(function (r) {
       return r.What === what && String(r.Detail) === String(detail);
     });
 }
@@ -1059,8 +1055,7 @@ function apiRequestMeLink_(data) {
     if (!has) return [];
     var tag = addrTag_('me:' + email);
     var today = todayLocal_();
-    var count = systemTab_(SYS_TAB.log)
-      .rows()
+    var count = logLines_()
       .filter(function (r) {
         return r.What === 'me link requested' && String(r.Detail) === tag && String(r.At).slice(0, 10) === today;
       }).length;

@@ -29,6 +29,15 @@ var JOB_MAX_MINUTES = { gpTenMinute: 30, gpHourly: 120, gpDaily: 26 * 60 };
  */
 function runJob_(name, e, fn) {
   gpBegin_();
+  logBegin_();
+  try {
+    runJobBody_(name, e, fn);
+  } finally {
+    logFlush_();
+  }
+}
+
+function runJobBody_(name, e, fn) {
   if (!calledByOwner_(e)) {
     try {
       var key = 'refused_' + name;
