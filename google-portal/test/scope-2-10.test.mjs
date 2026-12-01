@@ -144,9 +144,8 @@ describe('theme_background_fade (spec 5.5)', () => {
     expect(gp.THEME_VEIL_RGB).toBe(rgb);
   });
 
-  it('the upgrade from phase-2.9.2 adds the row as plain text with its note; GP_VERSION is phase-2.10', () => {
+  it('the upgrade from phase-2.9.2 adds the row as plain text with its note; GP_VERSION is phase-2.10 or later', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.10');
     expect(versionAtLeast(gp.GP_VERSION, 'phase-2.10')).toBe(true);
     const t = gp.serviceTab_('Settings');
     t.remove(t.find('Key', 'theme_background_fade'));
@@ -154,7 +153,7 @@ describe('theme_background_fade (spec 5.5)', () => {
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.9.2');
     gp.gpBegin_();
     gp.ensureUpgraded_();
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.10');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');
     const i = rows.findIndex((r) => r.Key === 'theme_background_fade');

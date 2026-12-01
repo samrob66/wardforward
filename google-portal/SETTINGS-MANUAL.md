@@ -354,6 +354,29 @@ ignored, and Check health names it.
 **After a change:** run **Make hub files** and give the hub owner the new files. The script's own
 pages show it at once.
 
+### theme_icon_url (from 2.10.2)
+
+Optional. The ward's page icon: it shows on the browser tab and, when someone adds a page to a
+phone's home screen (**Share > Add to Home Screen** on an iPhone), as the home-screen icon. A full
+`https://` address of a picture, e.g. `https://rb1.example.test/icon-180.png` (a file on the hub
+next to the background picture works well).
+
+**The picture:** a square PNG at least 180 × 180 pixels, with a solid background. Not
+transparent: an iPhone fills transparent corners with black, so put the icon on white (or the
+ward's colour) first.
+
+**Where it shows.** The hub's copies of the pages (from **Make hub files**) carry it for the
+browser tab and the home screen. The script's own pages (`…/exec?page=…`) run inside Google's
+frame, so they get it on the browser tab only.
+
+**Blank:** no icon: the pages carry no icon tags at all.
+
+**A value the script can't use** (not `https://`, spaces or quotes in it, over 500 characters) is
+ignored, and Check health names it. The cell is plain text.
+
+**After a change:** run **Make hub files** and give the hub owner the new files. The script's own
+pages show it at once.
+
 ### theme_background_position (from 2.9.2)
 
 Optional. Which part of the **theme_background_url** picture shows in the top band. The band is

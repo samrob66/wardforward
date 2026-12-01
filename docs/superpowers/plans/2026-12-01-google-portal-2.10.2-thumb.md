@@ -67,3 +67,40 @@ Commit.
 - `dist/` is generated; never hand-edit it.
 - Never touch Google or the live Sheet.
 - Don't push, merge or open a PR.
+
+## Task 4 — page icon (scope addition, Sam via coordinator 2026-12-01)
+
+Sam: "The leader hub needs an icon. We already created one for 44th ward (we could use the same
+one, with a white background maybe?)" Today no page has a `<link rel="icon">` or
+apple-touch-icon. This changes the version: **GP_VERSION becomes `phase-2.10.2`** (overrides
+"GP_VERSION unchanged" above, in this plan and in the CLAUDE.md line).
+
+1. Tests first (set / blank / unsafe / Check health), then:
+2. New Settings key **`theme_icon_url`** in `apps-script/00-config.js` next to
+   `theme_background_url`: default `''`, short description ending "Run Make hub files after a
+   change.", added to `TEXT_SETTINGS` (plain-text cell), and a `FIELD_NOTES` entry saying: a
+   square PNG at least 180 × 180 with a solid (not transparent) background, since iPhones fill
+   transparent corners with black; shown as the browser-tab icon and the Add to Home Screen icon;
+   blank: no icon; run Make hub files after a change; example on `example.test`.
+3. The upgrade adds the row (the same way earlier versions added theme rows; follow
+   `theme_background_position` in 2.9.2) — bump GP_VERSION to `phase-2.10.2`.
+4. Validation exactly like `theme_background_url` (`10-web.js` theme reading): a safe plain
+   `https://` address (no spaces or quotes) is used; blank or anything else gives no icon, and a
+   non-blank bad value is named by Check health.
+5. Every page shell — the hub copies made by Make hub files (`leader`, `serve`, `post`, `confirm`,
+   `me`) and the pages the web app serves itself — emits, in `<head>`, with the URL HTML-escaped:
+   `<link rel="icon" href="…">` and `<link rel="apple-touch-icon" href="…">`. Blank/unsafe: no
+   tags, output byte-identical to today. Note: pages served from the Apps Script web app run in
+   Google's sandbox iframe, so `<link>` tags there don't reach the browser tab; for those also call
+   `HtmlOutput.setFaviconUrl(url)` when the icon is set (check the in-memory fakes support it; add
+   it to the fake if not). Say in your report what the exec pages actually get.
+   `hub-sections.html` (a snippet inside the hub's own page) gets nothing.
+6. Docs: SETTINGS-MANUAL entry for `theme_icon_url` (with the theme rows; in the "Run Make hub
+   files after a change" group); SETUP-GUIDE: fold into the new "If you already run 2.10.1" box —
+   the upgrade now runs on its own after deploy and adds the row, so Set up is not needed just for
+   the note; add a step "type the icon's address in Settings theme_icon_url" before Make hub
+   files; keep the steps accurate to what the code does. No real addresses in the repo (use
+   `example.test`).
+7. Update the CLAUDE.md 2.10.2 line to mention `theme_icon_url` and `phase-2.10.2`. Keep
+   `test/sheets-call-counts.test.mjs` green (no new Sheets calls on the main actions). Rebuild dist,
+   run all four verification commands, commit.

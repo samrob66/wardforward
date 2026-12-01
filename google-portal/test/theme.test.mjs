@@ -251,3 +251,131 @@ describe('theme_background_position (2.9.2)', () => {
     expect(note).toMatch(/Example: .*bottom/);
   });
 });
+
+// ---------- 2.10.2: theme_icon_url (the page icon: browser tab and Add to Home Screen) ----------
+
+describe('theme_icon_url (2.10.2)', () => {
+  const ICON = 'https://rb1.example.test/icon-180.png';
+  const ICON_PROBLEM = 'theme_icon_url must be a full https address of a picture (no spaces or quotes); it is ignored.';
+  const tags = (u) => `<link rel="icon" href="${u}">\n<link rel="apple-touch-icon" href="${u}">\n`;
+  const hubFile = (gp, name) => [...gp.fakes.drive.files.values()].find((x) => x.name === name && !x.trashed).content;
+
+  it('set: every page shell carries both icon links inside <head>, the address HTML-escaped', () => {
+    const gp = themed({ theme_icon_url: ICON });
+    expect(gp.themeOf_(gp.settings_()).icon).toBe(ICON);
+    for (const name of PAGE_NAMES) {
+      for (const fallback of [false, true]) {
+        const html = gp.renderPage_(name, gp.settings_(), fallback);
+        const i = html.indexOf(tags(ICON));
+        expect(i).toBeGreaterThan(-1);
+        expect(i).toBeLessThan(html.indexOf('</head>'));
+        expect(html.split('rel="apple-touch-icon"')).toHaveLength(2);
+      }
+    }
+    const amp = themed({ theme_icon_url: 'https://rb1.example.test/icon.png?v=2&s=180' });
+    expect(amp.renderPage_('serve', amp.settings_(), false)).toContain(tags('https://rb1.example.test/icon.png?v=2&amp;s=180'));
+    expect(gp.gpMenuCheckHealth().filter((l) => l.includes('theme_icon_url'))).toEqual([]);
+  });
+
+  it('set, with no other theme value: the icon links still go in (and no theme block)', () => {
+    const gp = themed({ theme_background_url: '', theme_accent: '', theme_font: '', theme_icon_url: ICON });
+    const html = gp.renderPage_('leader', gp.settings_(), false);
+    expect(html).toContain(tags(ICON));
+    expect(html).not.toContain('gp-theme');
+  });
+
+  it("the web app page gets the links and setFaviconUrl (the tab is outside Google's frame)", () => {
+    const gp = themed({ theme_icon_url: ICON });
+    const out = gp.doGet({ parameter: { page: 'serve' } });
+    expect(out.favicon).toBe(ICON);
+    expect(out.html).toContain(tags(ICON));
+  });
+
+  it('a refused setFaviconUrl never breaks the page', () => {
+    const gp = themed({ theme_icon_url: ICON });
+    const make = gp.HtmlService.createHtmlOutput;
+    gp.HtmlService.createHtmlOutput = (h) => {
+      const o = make(h);
+      o.setFaviconUrl = () => {
+        throw new Error('Invalid argument: url');
+      };
+      return o;
+    };
+    const out = gp.doGet({ parameter: { page: 'post' } });
+    expect(out.html).toContain(tags(ICON));
+    expect(out.title).toContain('·');
+  });
+
+  it('blank: no icon tags, no favicon, pages byte-identical to a sheet without the row', () => {
+    const gp = themed({ theme_icon_url: '' });
+    const s = gp.settings_();
+    const without = { ...s };
+    delete without.theme_icon_url;
+    for (const name of PAGE_NAMES) {
+      const html = gp.renderPage_(name, s, false);
+      expect(html).toBe(gp.renderPage_(name, without, false));
+      expect(html).not.toMatch(/rel="(icon|apple-touch-icon)"/);
+    }
+    expect(gp.doGet({ parameter: { page: 'serve' } }).favicon).toBeUndefined();
+    expect(gp.themeOf_(s).problems).toEqual([]);
+  });
+
+  it('unsafe: ignored, nothing of it reaches the page, no favicon, and Check health names it', () => {
+    for (const v of ['http://rb1.example.test/icon.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'https://rb1.example.test/a b.png', 'https://rb1.example.test/"><script>x()</script>', "https://rb1.example.test/a'.png", 'icon.png']) {
+      const gp = themed({ theme_icon_url: v });
+      expect(gp.themeOf_(gp.settings_()).icon).toBe('');
+      expect(gp.themeOf_(gp.settings_()).problems).toEqual([ICON_PROBLEM]);
+      const html = gp.renderPage_('serve', gp.settings_(), false);
+      expect(html).not.toMatch(/rel="(icon|apple-touch-icon)"/);
+      for (const bit of ['x()', 'alert(1)', 'base64']) expect(html).not.toContain(bit);
+      expect(gp.doGet({ parameter: { page: 'serve' } }).favicon).toBeUndefined();
+      expect(gp.gpMenuCheckHealth().filter((l) => l.includes('theme_icon_url'))).toEqual(['PROBLEM ' + ICON_PROBLEM]);
+    }
+  });
+
+  it('Make hub files writes the icon into all five pages, and nothing into hub-sections.html', () => {
+    const gp = themed({ theme_icon_url: ICON });
+    gp.fakes.props.delete('SYSTEM_ID');
+    gp.gpMenuSetUp();
+    gp.gpMenuMakeHubFiles();
+    for (const name of ['leader', 'serve', 'post', 'confirm', 'me']) expect(hubFile(gp, name + '.html')).toContain(tags(ICON));
+    expect(hubFile(gp, 'hub-sections.html')).not.toMatch(/rel="(icon|apple-touch-icon)"|icon-180/);
+  });
+
+  it('GP_VERSION is phase-2.10.2: the upgrade from phase-2.10 adds the row as plain text with its note and rewrites the Picture note', () => {
+    const gp = loadPortal({ seed: true });
+    expect(gp.GP_VERSION).toBe('phase-2.10.2');
+    const keys = gp.SETTINGS_ROWS.map((r) => r[0]);
+    expect(keys.indexOf('theme_icon_url')).toBe(keys.indexOf('theme_background_url') + 1);
+    expect(gp.TEXT_SETTINGS).toContain('theme_icon_url');
+    const t = gp.serviceTab_('Settings');
+    t.remove(t.find('Key', 'theme_icon_url'));
+    t.update(t.find('Key', 'theme_accent'), { Value: '#2f5d50' });
+    const cats = gp.fakes.spreadsheet.getSheetByName('Categories');
+    const pcol = cats.raw()[0].indexOf('Picture') + 1;
+    cats.getRange(1, pcol).setNote('old note');
+    gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.10');
+    gp.gpBegin_();
+    gp.ensureUpgraded_();
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.10.2');
+    const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
+    const rows = gp.fakes.spreadsheet.rowsOf('Settings');
+    const i = rows.findIndex((r) => r.Key === 'theme_icon_url');
+    expect(i).toBeGreaterThan(-1);
+    expect(rows.filter((r) => r.Key === 'theme_icon_url')).toHaveLength(1);
+    expect(rows[i].Value).toBe('');
+    expect(sh.formats.get(`${i + 2},2`)).toBe('@');
+    expect(sh.getRange(i + 2, 1).getNote()).toBe([].concat(gp.FIELD_NOTES.settings.theme_icon_url).join('\n'));
+    expect(rows.find((r) => r.Key === 'theme_accent').Value).toBe('#2f5d50');
+    expect(cats.getRange(1, pcol).getNote()).toBe([].concat(gp.FIELD_NOTES.tabs.Categories.Picture).join('\n'));
+  });
+
+  it('its Help and field note say: square PNG, 180 x 180, solid background, where it shows, blank, Make hub files, an example', () => {
+    const gp = loadPortal({ seed: true });
+    const help = gp.SETTINGS_ROWS.find((r) => r[0] === 'theme_icon_url');
+    expect(help[1]).toBe('');
+    expect(help[2]).toMatch(/Run Make hub files after a change\.$/);
+    const note = [].concat(gp.FIELD_NOTES.settings.theme_icon_url).join('\n');
+    for (const re of [/square PNG/, /180 × 180/, /solid/, /transparent/, /black/, /tab/, /Add to Home Screen/, /Blank: no icon/, /Make hub files/, /Example: https:\/\/[a-z0-9.]*example\.test\//]) expect(note).toMatch(re);
+  });
+});

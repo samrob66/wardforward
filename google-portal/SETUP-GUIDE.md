@@ -41,23 +41,34 @@ How a volunteer is known (no Google account needed):
 
 > **If you already run 2.10.1**, 2.10.2 moves the small square on the Service Opportunities card:
 > it is now cut from the left part of the Categories **Picture**, about a fifth of the way in,
-> where the drawing is, instead of from the centre. The wide strip at the top of a post is
-> unchanged. Do this once, signed in to the shared account in a private window. Nothing you typed
-> changes, and the sign-in project is unchanged:
+> where the drawing is, instead of from the centre (the wide strip at the top of a post is
+> unchanged). It also gives the pages an icon: a new Settings row, **theme_icon_url**, puts the
+> ward's icon on the browser tab and on a phone's home screen when a leader adds the page there.
+> Do this once, signed in to the shared account in a private window. Nothing you typed changes,
+> and the sign-in project is unchanged:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
 >    `appsscript.json` hasn't changed.)
 > 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
 >    **Version** to **New version**, click **Deploy**.
-> 3. Open the Service Sheet and run **Service Portal > Set up** once. It only rewrites the note on
->    the Categories **Picture** header (hover it: it now says to put the drawing on the left). The
->    version hasn't changed, so the upgrade won't do this for you.
-> 4. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+> 3. Nothing to run: the version has changed, so the portal upgrades itself the first time it is
+>    used (the next page visit, or the ten-minute job). It adds the **theme_icon_url** row at the
+>    bottom of the Settings tab and rewrites the note on the Categories **Picture** header (hover
+>    it: it now says to put the drawing on the left). Check the row is there before step 4.
+> 4. Make the icon: a square PNG at least 180 × 180 pixels with a solid background (not
+>    transparent: an iPhone fills transparent corners with black). Put it on the hub next to the
+>    background picture, and type its full address in Settings **theme_icon_url**, e.g.
+>    `https://rb1.example.test/icon-180.png`. (Leave it blank for no icon.) Run **Check health**:
+>    a *theme_icon_url* PROBLEM line means the address isn't a plain `https://` one.
+> 5. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
 >    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
 >    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
-> 5. Try it: open the Service Opportunities page from the hub. Each card's small square now shows
->    the drawing. Pictures need not be remade.
+> 6. Try it: open the Service Opportunities page from the hub. Each card's small square now shows
+>    the drawing (pictures need not be remade), and the browser tab shows the icon. On an iPhone,
+>    open the leader page from the hub and use **Share > Add to Home Screen**: the icon is on the
+>    home screen.
 >
-> Coming from before 2.10.1: do the 2.10 box (below) first; its steps 1–4 cover steps 1–4 here.
+> Coming from before 2.10.1: do the 2.10 box (below) first; its steps 1–2 cover steps 1–2 here,
+> and its Set up and Make hub files steps can wait for steps 3–5 here.
 
 > **If you already run 2.10**, 2.10.1 tidies the leader page's **Volunteers** tab: no **Sort**
 > box, the status buttons wrap onto a second line on a phone, and each person is one line (name,

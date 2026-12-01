@@ -70,9 +70,20 @@ function doGet(e) {
   if (p.api === 'ping') return jsonOut_({ ok: true, at: nowLocal_(), build: GP_BUILD });
   if (p.page && PAGE_TITLES.hasOwnProperty(p.page) && GP_PAGES.hasOwnProperty(p.page)) {
     var s = settings_();
-    return HtmlService.createHtmlOutput(renderPage_(p.page, s, true))
+    var out = HtmlService.createHtmlOutput(renderPage_(p.page, s, true))
       .setTitle(PAGE_TITLES[p.page] + ' · ' + (s.ward_name || 'Ward'))
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    // 2.10.2: this page runs inside Google's frame, so its own <link> tags never reach the
+    // browser tab; setFaviconUrl does. A refusal from Google never stops the page.
+    var icon = themeOf_(s).icon;
+    if (icon) {
+      try {
+        out.setFaviconUrl(icon);
+      } catch (e) {
+        log_('favicon refused', clip(e && e.message ? e.message : e, 200));
+      }
+    }
+    return out;
   }
   return jsonOut_({ ok: false, error: TEXT.notFound });
 }
@@ -345,7 +356,7 @@ function themeBandFade_(v) {
 var THEME_VEIL_RGB = '238, 240, 237';
 
 function themeOf_(s) {
-  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, problems: [] };
+  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, icon: '', problems: [] };
   var val = function (k) {
     return String(s[k] == null ? '' : s[k]).trim();
   };
@@ -353,6 +364,12 @@ function themeOf_(s) {
   if (bg) {
     if (isThemeImageUrl_(bg)) t.bg = bg;
     else t.problems.push('theme_background_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
+  }
+  // 2.10.2: the page icon, checked exactly like the background picture.
+  var icon = val('theme_icon_url');
+  if (icon) {
+    if (isThemeImageUrl_(icon)) t.icon = icon;
+    else t.problems.push('theme_icon_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
   }
   var pos = val('theme_background_position');
   if (pos) {
@@ -421,12 +438,23 @@ function themeHead_(t) {
   return link + '<style id="gp-theme">\n:root {\n  ' + vars.join(';\n  ') + ';\n}\n' + band + '</style>\n';
 }
 
+/**
+ * The page icon's <link> tags (2.10.2: browser tab and Add to Home Screen), or '' when there is
+ * no (safe) icon, so a page without one is byte-identical to before.
+ */
+function iconHead_(t) {
+  if (!t.icon) return '';
+  var href = esc(t.icon);
+  return '<link rel="icon" href="' + href + '">\n<link rel="apple-touch-icon" href="' + href + '">\n';
+}
+
 /** A page from GP_PAGES with the ward's values filled in, and the ward's look when set. */
 function renderPage_(name, s, fallback) {
   var html = GP_PAGES[name];
   if (!s.preview_image_url) html = html.replace(/[^\n]*\{\{PREVIEW_IMAGE\}\}[^\n]*\n/g, '');
   // The theme goes in after the placeholders are filled, so nothing in it is ever read as one.
-  var head = themeHead_(themeOf_(s));
+  var theme = themeOf_(s);
+  var head = themeHead_(theme) + iconHead_(theme);
   var filled = fillTemplate_(html, {
     WARD_NAME: s.ward_name || '',
     WEB_APP_URL: s.web_app_url || '',

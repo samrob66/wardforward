@@ -1188,6 +1188,10 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
           out.metas.push([n, c]);
           return out;
         },
+        setFaviconUrl(u) {
+          out.favicon = u;
+          return out;
+        },
         setXFrameOptionsMode() {
           return out;
         },
