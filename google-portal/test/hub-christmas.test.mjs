@@ -365,8 +365,8 @@ describe('task 3: the two Settings keys', () => {
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.8');
     gp.gpBegin_();
     gp.ensureUpgraded_();
-    expect(gp.GP_VERSION).toBe('phase-2.9');
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.9');
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.9')).toBe(true);
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');
     expect(rows.filter((r) => r.Key === 'christmas_card_from')).toEqual([expect.objectContaining({ Value: '12-01' })]);
     expect(rows.filter((r) => r.Key === 'christmas_card_to')).toEqual([expect.objectContaining({ Value: '12-25' })]);

@@ -372,7 +372,7 @@ function ensureSettingsRows_(ss) {
   // locales, 01-06 into 1 June).
   var valueCol = t.headers.indexOf('Value') + 1;
   added.forEach(function (o) {
-    if (valueCol && MONTH_DAY_SETTINGS.indexOf(o.Key) >= 0) {
+    if (valueCol && TEXT_SETTINGS.indexOf(o.Key) >= 0) {
       ss.getSheetByName(TAB.settings).getRange(o._row, valueCol).setNumberFormat('@').setValue(String(o.Value));
     }
   });

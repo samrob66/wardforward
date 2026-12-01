@@ -51,7 +51,7 @@ with the Categories Name only; spec
 `docs/superpowers/specs/2026-11-29-google-portal-keep-every-answer-design.md`, decision 32):
 `docs/superpowers/plans/2026-11-29-google-portal-2.9.1-keep-every-answer.md`.
 2.9.2 plan (every button that waits on the portal shows it is working: `GP.busy` /
-`GP.busyCall` in `pages/gp.js`; spec
+`GP.busyCall` in `pages/gp.js`; and Settings `theme_background_position` for the top band; spec
 `docs/superpowers/specs/2026-11-30-google-portal-busy-buttons-design.md`, decision 33):
 `docs/superpowers/plans/2026-11-30-google-portal-2.9.2-busy-buttons.md`.
 

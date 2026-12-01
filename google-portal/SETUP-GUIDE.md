@@ -43,19 +43,28 @@ How a volunteer is known (no Google account needed):
 > working: it greys out, shows a small turning ring (a still, dotted one for people who turn
 > animation off) and says what it is doing (*Publishing…*, *Saving…*, *Approving…*,
 > *Confirming…*, *Signing up…*, *Sending…*, *Working…*), so nobody clicks twice; after 8
-> seconds it adds *still working…*. Do this once, signed in to the shared account in a private
-> window. Nothing in the sheets changes, and the sign-in project is unchanged:
+> seconds it adds *still working…*. It also adds a Settings row, **theme_background_position**,
+> that chooses which part of the background picture shows in the band across the top of every
+> page. Do this once, signed in to the shared account in a private window. Nothing you typed
+> changes, and the sign-in project is unchanged:
 > 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
 >    `appsscript.json` hasn't changed.)
 > 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
 >    **Version** to **New version**, click **Deploy**.
-> 3. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+> 3. Open the Service Sheet. The first job or page visit adds the Settings row
+>    **theme_background_position**, blank, as plain text (or run **Service Portal > Set up** to
+>    add it now). Blank shows the middle of the picture, as before. To see more of the bottom of
+>    the picture (the lambs, say), set it to `bottom`, or a percent such as `85%` (`0%` is the
+>    top, `100%` the bottom); `top` and `center` work too (section 6, step 8). Check health says
+>    PROBLEM for any other value, and the page then shows the middle.
+> 4. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
 >    (`serve.html`, `post.html`, `confirm.html`, `me.html`, `leader.html`) to replace the hub's
->    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
-> 4. Open the leader page from the hub, start a test opportunity and click **Publish** once: the
->    button greys out with the ring and *Publishing…* until the answer comes. Then delete the
->    test opportunity (or Cancel it).
-> 5. Send the leaders the new LEADER-GUIDE (*Buttons show they are working*).
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed. Run it
+>    again after any change to theme_background_position.
+> 5. Open the leader page from the hub, start a test opportunity and click **Publish** once: the
+>    button greys out with the ring and *Publishing…* until the answer comes. Then Cancel the
+>    test opportunity. Check the band at the top shows the part of the picture you chose.
+> 6. Send the leaders the new LEADER-GUIDE (*Buttons show they are working*).
 >
 > Coming from before 2.9.1: do the 2.9.1 box (below) first; its steps 1–2 cover steps 1–2 here.
 
@@ -486,6 +495,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | organizations | Organizations, separated by commas | (keep the list given) |
    | discord | Leave `off` | `off` |
    | theme_background_url | Optional background picture for every portal page (section 6, step 8) | `https://example.github.io/rb1links/background.png` |
+   | theme_background_position | Optional: which part of that picture the top band shows: `top`, `center`, `bottom` or a percent (blank: the middle) | (blank) |
    | theme_accent | Optional accent colour, as `#` and six letters or digits | `#2f5d50` |
    | theme_font | Optional Google Fonts family name for the pages | `Lora` |
    | theme_heading_font | Optional Google Fonts name for headings (blank: the same as theme_font) | (blank) |
@@ -764,6 +774,10 @@ pages. The hub belongs to the ward; its owner adds the files.
      after the hub address, e.g. `https://example.github.io/rb1links/background.png`. The
      picture is a band across the top of every page (taller on a computer, cropped to fit);
      text sits on plain paper below it, so any picture works. Blank shows a drawn landscape.
+   - **theme_background_position** (2.9.2): which part of the picture the band shows. Blank
+     shows the middle. `bottom` shows the bottom of the picture, `top` the top; a percent from
+     `0%` (top) to `100%` (bottom), e.g. `85%`, picks a point in between. Anything else is
+     ignored (Check health says so). Run **Make hub files** again after changing it.
    - **theme_accent**: the hub's main colour as `#` and six letters or digits, e.g. `#2f5d50`.
      It colours the heading lines and fill bars; a dark enough colour also colours links and
      buttons (a light one would be hard to read, so it is left off them).
@@ -846,7 +860,7 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | Email left today | Today's 100 emails are nearly used. Wait a day; queued mail goes out by itself. |
 | Outbox failed | Open the System Sheet's Outbox tab and read the Error column (often a mistyped address). |
 | Time zone | Do what the line says (Project Settings, or File > Settings in the Sheet). |
-| theme_background_url / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
+| theme_background_url / theme_background_position / theme_accent / theme_font / theme_heading_font … ignored | Fix the value in Settings as the line says (section 6, step 8), or empty the cell. |
 | form_template_url … | Paste the branded form's **edit** link from the form editor's address bar (section 6, step 8), or empty the cell. |
 | Settings admin_alerts_to: "…" is not an email address | Alerts go to the Executive Secretary until you fix or remove that entry in Settings **admin_alerts_to**. |
 | Google sign-in not set up (optional) / Google sign-in set up | Always OK. Google sign-in is optional (section 12). |

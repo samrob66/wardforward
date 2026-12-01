@@ -301,8 +301,20 @@ function contrastWithWhite_(hex) {
  * The Settings theme, checked: {bg, accent, font, headingFont, problems}. A value that fails its
  * check is left out (today's look for that part) and named in problems (Check health).
  */
+/**
+ * theme_background_position (2.9.2): top, center or bottom (any case), or a percent from 0% to
+ * 100% (whole or decimal); the vertical part of the band's background-position. '' otherwise.
+ */
+function themeBandPosition_(v) {
+  var p = String(v == null ? '' : v).trim().toLowerCase();
+  if (p === 'top' || p === 'center' || p === 'bottom') return p;
+  var m = /^(\d{1,3}(?:\.\d{1,3})?)%$/.exec(p);
+  if (m && Number(m[1]) <= 100) return m[1] + '%';
+  return '';
+}
+
 function themeOf_(s) {
-  var t = { bg: '', accent: '', font: '', headingFont: '', problems: [] };
+  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', problems: [] };
   var val = function (k) {
     return String(s[k] == null ? '' : s[k]).trim();
   };
@@ -310,6 +322,11 @@ function themeOf_(s) {
   if (bg) {
     if (isThemeImageUrl_(bg)) t.bg = bg;
     else t.problems.push('theme_background_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
+  }
+  var pos = val('theme_background_position');
+  if (pos) {
+    t.backgroundPosition = themeBandPosition_(pos);
+    if (!t.backgroundPosition) t.problems.push('theme_background_position must be top, center, bottom or a percent from 0% to 100%; it is ignored.');
   }
   var accent = val('theme_accent');
   if (accent) {
@@ -357,7 +374,9 @@ function themeHead_(t) {
       ) +
       '">\n'
     : '';
-  return link + '<style id="gp-theme">\n:root {\n  ' + vars.join(';\n  ') + ';\n}\n</style>\n';
+  // 2.9.2: which part of the ward's picture the band shows (only with a picture; blank: the middle).
+  var band = t.bg && t.backgroundPosition ? 'body::before { background-position: center ' + t.backgroundPosition + '; }\n' : '';
+  return link + '<style id="gp-theme">\n:root {\n  ' + vars.join(';\n  ') + ';\n}\n' + band + '</style>\n';
 }
 
 /** A page from GP_PAGES with the ward's values filled in, and the ward's look when set. */

@@ -162,3 +162,92 @@ describe('theme settings', () => {
   });
 });
 
+
+// ---------- 2.9.2: theme_background_position (which part of the picture the top band shows) ----------
+
+describe('theme_background_position (2.9.2)', () => {
+  const POS_PROBLEM = 'theme_background_position must be top, center, bottom or a percent from 0% to 100%; it is ignored.';
+  const head = (gp) => {
+    const m = /<style id="gp-theme">([\s\S]*?)<\/style>/.exec(gp.renderPage_('leader', gp.settings_(), false));
+    return m ? m[1] : '';
+  };
+
+  it('bottom, top, center and percents put the band\'s picture there, on every page', () => {
+    for (const [v, want] of [['bottom', 'center bottom'], ['Bottom ', 'center bottom'], ['TOP', 'center top'], ['center', 'center center'], ['85%', 'center 85%'], ['0%', 'center 0%'], ['100%', 'center 100%'], ['12.5%', 'center 12.5%']]) {
+      const gp = themed({ theme_background_position: v });
+      expect(gp.themeOf_(gp.settings_()).backgroundPosition).toBe(want.slice(7));
+      for (const name of PAGE_NAMES) {
+        const html = gp.renderPage_(name, gp.settings_(), name === 'leader');
+        expect(html).toContain(`background-position: ${want}`);
+      }
+      expect(gp.gpMenuCheckHealth().filter((l) => l.includes('theme_background_position'))).toEqual([]);
+    }
+  });
+
+  it('blank keeps the middle: no background-position override', () => {
+    const gp = themed();
+    expect(gp.themeOf_(gp.settings_()).backgroundPosition).toBe('');
+    expect(head(gp)).toContain('--gp-band');
+    expect(head(gp)).not.toContain('background-position');
+  });
+
+  it('no picture: no override even with a position', () => {
+    const gp = themed({ theme_background_url: '', theme_background_position: 'bottom' });
+    expect(gp.renderPage_('serve', gp.settings_(), false)).not.toContain('center bottom');
+  });
+
+  it('a bad value is ignored, nothing of it reaches the page, and Check health names it', () => {
+    for (const v of ['101%', '-5%', 'left', 'bottom; color:red', '85', '</style><script>x()</script>', '50 %', '1e2%', 0.85]) {
+      const gp = themed({ theme_background_position: v });
+      expect(gp.themeOf_(gp.settings_()).backgroundPosition).toBe('');
+      expect(gp.themeOf_(gp.settings_()).problems).toEqual([POS_PROBLEM]);
+      const html = gp.renderPage_('serve', gp.settings_(), false);
+      expect(html).not.toMatch(/body::before \{ background-position/);
+      for (const bit of ['color:red', 'x()', '101%', '-5%']) expect(html).not.toContain(bit);
+      const lines = gp.gpMenuCheckHealth().filter((l) => l.includes('theme_background_position'));
+      expect(lines).toEqual(['PROBLEM ' + POS_PROBLEM]);
+    }
+  });
+
+  it('Make hub files writes the hub pages with the position too', () => {
+    const gp = themed({ theme_background_position: 'bottom' });
+    gp.fakes.props.delete('SYSTEM_ID');
+    gp.gpMenuSetUp();
+    gp.gpMenuMakeHubFiles();
+    for (const name of PAGE_NAMES) {
+      const f = [...gp.fakes.drive.files.values()].find((x) => x.name === name + '.html' && !x.trashed).content;
+      expect(f).toContain('background-position: center bottom');
+    }
+  });
+
+  it('Set up and the phase-2.9.2 upgrade add the row as plain text with its note; other rows are kept', () => {
+    const gp = loadPortal({ seed: true });
+    const rows0 = gp.fakes.spreadsheet.rowsOf('Settings');
+    expect(rows0.map((r) => r.Key)).toContain('theme_background_position');
+    const t = gp.serviceTab_('Settings');
+    t.remove(t.find('Key', 'theme_background_position'));
+    t.update(t.find('Key', 'theme_accent'), { Value: '#2f5d50' });
+    gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.9');
+    gp.gpBegin_();
+    gp.ensureUpgraded_();
+    expect(gp.GP_VERSION).toBe('phase-2.9.2');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.9.2');
+    const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
+    const rows = gp.fakes.spreadsheet.rowsOf('Settings');
+    const i = rows.findIndex((r) => r.Key === 'theme_background_position');
+    expect(i).toBeGreaterThan(-1);
+    expect(rows[i].Value).toBe('');
+    expect(sh.formats.get(`${i + 2},2`)).toBe('@');
+    expect(sh.getRange(i + 2, 1).getNote()).toBe([].concat(gp.FIELD_NOTES.settings.theme_background_position).join('\n'));
+    expect(rows.filter((r) => r.Key === 'theme_accent')).toEqual([expect.objectContaining({ Value: '#2f5d50' })]);
+    expect(rows.filter((r) => r.Key === 'theme_background_position')).toHaveLength(1);
+  });
+
+  it('its field note says what it does, the default and an example', () => {
+    const gp = loadPortal({ seed: true });
+    const note = [].concat(gp.FIELD_NOTES.settings.theme_background_position).join('\n');
+    expect(note).toMatch(/band/);
+    expect(note).toMatch(/Blank/);
+    expect(note).toMatch(/Example: .*bottom/);
+  });
+});

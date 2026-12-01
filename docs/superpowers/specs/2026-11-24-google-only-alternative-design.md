@@ -1086,8 +1086,15 @@ help soon", quota reserve and health email.
     Enter sends nothing; the leader form's other save button is held too; a menu option's wait
     shows on the ••• that opened the menu; post's reload after Sign up and me's after Cancel
     are part of the wait). Load-time and background calls are unchanged; a test scans the page
-    scripts and fails on an unwrapped call not on its explained list. Pages only: no API,
-    column or email change.
+    scripts and fails on an unwrapped call not on its explained list. No API, column or email
+    change. **Band position** (added in the same version, Sam: "the background image on the
+    leader portal needs to be moved down so you can see the lambs"): Settings
+    `theme_background_position`, blank or `top`, `center`, `bottom` (any case) or a percent from
+    0% to 100% (whole or decimal); with a picture set the theme block adds
+    `body::before { background-position: center <value>; }` on every page, exec and hub copies
+    alike; blank keeps the middle; anything else is ignored and Check health names it. The new
+    row makes this GP_VERSION phase-2.9.2: the upgrade adds it blank, as plain text (so Sheets
+    never turns 85% into 0.85), with its field note.
 
 ## 13. Settled with Sam, and open questions
 
