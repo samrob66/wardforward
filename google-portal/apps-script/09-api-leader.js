@@ -30,12 +30,16 @@ function leaderCtx_(data) {
 }
 
 function opportunityCategories_() {
+  var s = settings_();
   return categories_()
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.opportunity && !isTicked(c.Archived) && c.Id;
     })
     .map(function (c) {
-      return { id: String(c.Id), name: c.Name, icon: c.Icon, audiences: audiencesOf_(c['Default audiences']) };
+      var o = { id: String(c.Id), name: c.Name, icon: c.Icon, audiences: audiencesOf_(c['Default audiences']) };
+      // 2.11 (§4c): a category that posts to Discord carries its channel's name (never the address).
+      if (discordReady_(s, c)) o.discord = { channel: discordChannelName_(c.Id) };
+      return o;
     });
 }
 
@@ -211,7 +215,25 @@ function withPostExtras_(o, p, canEdit, catsById) {
   o.isMeal = isMealPost_(p);
   o.progress = progressOf_(p);
   if (canEdit) o.familyEmails = familyEmailsOf_(p);
+  if (canEdit) {
+    var d = discordInfo_(p, catsById[p.Category] || null);
+    if (d) o.discord = d;
+  }
   return o;
+}
+
+/**
+ * 2.11 (§4c): for the line by Show on Serve, {will, posted, channel} or null (neither). will: its
+ * category would post it (discordReady_) and it has no Discord message yet; posted: a message id is
+ * kept. channel: the channel's name as people know it (never the address).
+ */
+function discordInfo_(p, category) {
+  var st = discordState_(p);
+  var raw = String(p['Discord message'] == null ? '' : p['Discord message']).trim();
+  var posted = !!(st && st.id);
+  var will = !raw && discordReady_(settings_(), category);
+  if (!will && !posted) return null;
+  return { will: will, posted: posted, channel: discordChannelName_(posted ? st.cat : category.Id) };
 }
 
 function postForEdit_(p, slots, counts, catsById) {

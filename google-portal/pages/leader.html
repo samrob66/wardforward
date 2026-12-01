@@ -30,6 +30,13 @@
 #gp-vlist .gp-vaddr { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #gp-vlist .gp-vacts { margin: 0.5rem 0 0; }
 @media (prefers-reduced-motion: reduce) { #gp-vlist .gp-vchev { transition: none; } }
+/* 2.11 (decision 38): Copy for Discord / email, "Did you post it?", and the Discord line by Show on Serve. */
+.gp-askpost { margin: 0 0 1rem; padding: 0.7rem 0.8rem; border: 1px solid var(--gp-line); border-radius: 6px; }
+.gp-askpost .gp-copybox { width: 100%; min-height: 7rem; font: inherit; font-size: 0.88rem; margin: 0.2rem 0 0.6rem; user-select: text; -webkit-user-select: text; }
+.gp-askpost .gp-askq { margin: 0 0 0.4rem; font-weight: 600; }
+.gp-askpost .gp-askbtns { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gp-askpost .gp-askbtns button { margin: 0; }
+.gp-discordnote { margin: -0.3rem 0 0.7rem; }
 </style>
 </head>
 <body>
@@ -1468,6 +1475,11 @@ GP.footer();
     var opts = [];
     if (live) opts.push({ icon: 'edit', label: 'Edit', run: function (opener) { openForEdit(p.postId, false, false, opener); } });
     if (p.status === 'Open' && p.publicUrl) opts.push({ icon: 'copy', label: 'Copy the link', run: function () { GP.copyText(p.publicUrl, null); flash('ok', 'Link copied. Paste it into a ward email (addresses in Bcc).'); renderFlashOnly(); } });
+    // 2.11: ready-made messages for anyone who may edit it (any status; the menu is editors' only).
+    if (p.canEdit) {
+      opts.push({ icon: 'copy', label: 'Copy for Discord', run: function (opener) { shareCopy(p, 'discord', opener); } });
+      opts.push({ icon: 'mail', label: 'Copy for email', run: function (opener) { shareCopy(p, 'email', opener); } });
+    }
     opts.push({ icon: 'repeat', label: 'Copy this post', run: function (opener) { openForEdit(p.postId, true, false, opener); } });
     if (live && (p.status === 'Open' || p.status === 'Draft')) {
       opts.push({
@@ -1492,6 +1504,77 @@ GP.footer();
     }
     if (live) opts.push({ icon: 'x', label: 'Cancel this opportunity', red: true, run: function () { cancelPanel(p, '', state.cancelBox); } });
     openSheet(p.title, opts, from);
+  }
+
+  /**
+   * 2.11 (decision 38): Copy for Discord / Copy for email. The portal builds the text (shareText);
+   * the page copies it, then asks "Did you post it?". When the clipboard refuses (Safari, after the
+   * call), the text shows in a box to copy by hand, with the same question.
+   */
+  function shareCopy(p, kind, opener) {
+    if (GP.isBusy(opener)) return;
+    GP.busyCall(opener, GP.LABELS.work, function () {
+      return call('shareText', { postId: p.postId }).then(function (res) {
+        if (!res || !res.ok) {
+          flash('alert', GP.errorText(res));
+          return renderFlashOnly();
+        }
+        var text = String((kind === 'discord' ? res.discord : res.email) || '');
+        GP.copyText(text, null, function (copied) {
+          askPosted(p, kind, text, copied);
+        });
+      }, function (e) { failed(e, state.shareBox); });
+    });
+  }
+
+  /** "Did you post it?" with Yes / Not yet; Yes ticks the Progress step (discord or ward_email). */
+  function askPosted(p, kind, text, copied) {
+    var box = state.shareBox;
+    if (!box) return;
+    var key = kind === 'discord' ? 'discord' : 'ward_email';
+    var msg = el('div');
+    var parts = [];
+    var ta = null;
+    if (copied) {
+      parts.push(GP.message('ok', 'Copied.'));
+    } else {
+      var taId = nextId('gp-copybox-');
+      ta = el('textarea', { id: taId, class: 'gp-copybox', readonly: true, value: text, rows: '7' });
+      parts.push(el('label', { for: taId }, 'Your browser did not let the page copy it. Select this text and copy it:'));
+      parts.push(ta);
+    }
+    var yes = el('button', {
+      type: 'button',
+      class: 'gp-sm',
+      onclick: function () {
+        if (GP.isBusy(yes)) return;
+        GP.clear(msg);
+        GP.busyCall(yes, GP.LABELS.save, function () {
+          return call('setProgress', { postId: p.postId, key: key, done: true }).then(function (res) {
+            if (!res || !res.ok) return GP.show(msg, GP.message('alert', GP.errorText(res)));
+            if (Array.isArray(res.progress)) p.progress = res.progress;
+            markStale();
+            flash('ok', kind === 'discord' ? 'Ticked: Posted on Discord.' : 'Ticked: Ward email sent.');
+            render();
+          }, function (e) { failed(e, msg); });
+        });
+      },
+    }, 'Yes');
+    var notYet = el('button', { type: 'button', class: 'gp-sm gp-light', onclick: function () { GP.clear(box); } }, 'Not yet');
+    parts.push(el('div', { role: 'group', 'aria-label': 'Did you post it?' }, [
+      el('p', { class: 'gp-askq' }, 'Did you post it?'),
+      el('div', { class: 'gp-askbtns' }, [yes, notYet]),
+    ]));
+    parts.push(msg);
+    GP.show(box, el('div', { class: 'gp-askpost' }, parts));
+    if (ta && typeof ta.select === 'function') {
+      try {
+        ta.focus();
+        ta.select();
+      } catch (e) {
+        // selecting is a help only
+      }
+    }
   }
 
   function renderFlashOnly() {
@@ -1568,8 +1651,10 @@ GP.footer();
     var out = el('div');
     state.cancelBox = el('div');
     state.flashBox = el('div');
+    state.shareBox = el('div');
     var items = [
       state.flashBox,
+      state.shareBox,
       // 2.6: the category picture and the meal details (allergies first) under the title.
       GP.picture(p.picture, 'gp-pic-top'),
       el('div', { class: 'gp-sum' }, [
@@ -1689,6 +1774,26 @@ GP.footer();
   }
 
   /**
+   * 2.11 (section 4c, Sam): where the opportunity goes on Discord. d: {will, posted, channel} from
+   * the portal (never the channel's address). will counts only when withWill (the switch would post it).
+   */
+  function discordNoteText(d, withWill) {
+    if (!d) return '';
+    var ch = String(d.channel || '').trim();
+    if (d.posted) return ch ? 'Posted to Discord (' + ch + '); the message updates as spots fill.' : 'Posted to Discord; the message updates as spots fill.';
+    if (d.will && withWill) {
+      return ch
+        ? 'Turning this on also posts this opportunity to the Discord channel ' + ch + ' within 10 minutes.'
+        : "Turning this on also posts this opportunity to this category's Discord channel within 10 minutes.";
+    }
+    return '';
+  }
+
+  function discordNote(text) {
+    return text ? el('p', { class: 'gp-hint gp-discordnote' }, text) : null;
+  }
+
+  /**
    * The switch: off keeps the post off the Service Opportunities page, Other ways to serve and
    * Needs help soon (its own link still works). A refused or failed answer puts it back.
    */
@@ -1733,6 +1838,8 @@ GP.footer();
     return el('div', {}, [
       el('div', { class: 'gp-showrow' }, [el('span', { id: labId }, 'Show on Service Opportunities page'), sw]),
       showMeaning('margin:-0.4rem 0 0.6rem'),
+      // A Draft needs publishing too, so only an Open post's switch says it will post.
+      discordNote(discordNoteText(p.discord, p.status === 'Open')),
       msg,
     ]);
   }
@@ -1988,6 +2095,8 @@ GP.footer();
       showOnServe: post.showOnServe !== false,
       hasShow: typeof post.showOnServe === 'boolean',
       showTouched: true,
+      // 2.11: where this post goes on Discord (a copy has no postId, so it is a new post).
+      discord: post.discord && typeof post.discord === 'object' ? post.discord : null,
     };
   }
 
@@ -2270,6 +2379,7 @@ GP.footer();
   function shareBlock(f) {
     if (!f.hasFamily && !f.hasShow) return null;
     var parts = [el('h2', {}, 'Sharing')];
+    var noteHost = el('div');
     if (f.hasShow) {
       var show = el('input', {
         type: 'checkbox',
@@ -2278,10 +2388,13 @@ GP.footer();
         onchange: function () {
           f.showOnServe = !!show.checked;
           f.showTouched = true;
+          drawFormDiscord(f, noteHost);
         },
       });
       parts.push(el('label', { class: 'gp-choice', for: 'gp-show' }, [show, 'Show on Service Opportunities page']));
       parts.push(showMeaning('margin:-0.2rem 0 0.8rem'));
+      parts.push(noteHost);
+      drawFormDiscord(f, noteHost);
     }
     if (f.hasFamily) {
       var fam = bindText(el('input', { type: 'text', id: 'gp-family', maxlength: '500', value: f.familyEmails, placeholder: 'e.g. name@example.com, other@example.com', autocomplete: 'off' }), f, 'familyEmails');
@@ -2289,6 +2402,25 @@ GP.footer();
       parts.push(el('p', { class: 'gp-hint' }, "Up to 10 addresses. Each gets an email for every sign-up and cancellation (date, role, volunteer's first name)."));
     }
     return el('section', { class: 'gp-blk' }, parts);
+  }
+
+  /**
+   * 2.11 (section 4c): the form's Discord line. A post already on Discord says so; otherwise, with
+   * Show on Serve ticked, a category that posts to Discord says it will once published (its channel
+   * from whoami's categories; a post being edited in a category this leader can't create in uses
+   * the portal's answer for the post).
+   */
+  function drawFormDiscord(f, host) {
+    var d = f.postId ? f.discord : null;
+    var text = '';
+    if (d && d.posted) {
+      text = discordNoteText(d, false);
+    } else if (f.showOnServe) {
+      var c = categoryById(f.category);
+      if (c && c.discord) text = discordNoteText({ will: true, channel: c.discord.channel }, true);
+      else if (!c && d && d.will && f.category === f.origCategory) text = discordNoteText(d, true);
+    }
+    GP.show(host, discordNote(text));
   }
 
   /** Days that already have an opportunity (from the list already loaded), other than this post. */

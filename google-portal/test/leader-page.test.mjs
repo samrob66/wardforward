@@ -345,7 +345,7 @@ describe('leader page: the Meadow layout', () => {
     await page.openPost();
     await page.click(page.find((n) => n.attrs['aria-label'] === 'More actions'));
     const opts = page.findAll((n) => /^gp-opt/.test(n.className)).map((n) => n.textContent);
-    expect(opts).toEqual(['Edit', 'Copy the link', 'Copy this post', 'Close (still happening, no new sign-ups)', 'Cancel this opportunity', 'Close this menu']);
+    expect(opts).toEqual(['Edit', 'Copy the link', 'Copy for Discord', 'Copy for email', 'Copy this post', 'Close (still happening, no new sign-ups)', 'Cancel this opportunity', 'Close this menu']);
     // Cancel this opportunity asks first, with an optional note.
     await page.click(page.findAll((n) => /^gp-opt/.test(n.className)).find((n) => n.textContent === 'Cancel this opportunity'));
     expect(page.button('Yes, cancel it')).toBeTruthy();

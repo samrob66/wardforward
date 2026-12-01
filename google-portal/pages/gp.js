@@ -441,7 +441,12 @@ var GP = (function () {
     return (res && res.error) || 'Something went wrong. Please try again.';
   }
 
-  function copyText(text, button) {
+  /**
+   * Copies text. onResult (2.11, optional): called with true when the clipboard took it and false
+   * when it refused or there is none (Safari refuses after a call to the portal), and then no
+   * prompt box is shown: the page shows the text itself.
+   */
+  function copyText(text, button, onResult) {
     function done() {
       if (button) {
         var old = button.textContent;
@@ -451,7 +456,27 @@ var GP = (function () {
         }, 1500);
       }
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    var clip = typeof navigator !== 'undefined' && navigator && navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard : null;
+    if (typeof onResult === 'function') {
+      if (!clip) return onResult(false);
+      var p;
+      try {
+        p = clip.writeText(text);
+      } catch (e) {
+        return onResult(false);
+      }
+      Promise.resolve(p).then(
+        function () {
+          done();
+          onResult(true);
+        },
+        function () {
+          onResult(false);
+        }
+      );
+      return;
+    }
+    if (clip) {
       navigator.clipboard.writeText(text).then(done, function () {
         window.prompt('Copy this link:', text);
       });
