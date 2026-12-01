@@ -274,6 +274,9 @@ a.gp-htile:hover, a.gp-htile:focus { background: rgba(29, 53, 87, 0.03); }
 
 /* Opportunity list */
 button.gp-pcard { display: block; width: 100%; text-align: left; font-size: 1rem; color: var(--gp-ink); background: transparent; border: 0; border-top: 1px solid var(--gp-line); border-radius: 0; padding: 0.85rem 0; margin: 0; }
+/* 2.10: the list this device kept, shown while the page updates (nothing on it can be pressed). */
+div.gp-pcard.gp-stale { display: block; color: var(--gp-ink); border-top: 1px solid var(--gp-line); padding: 0.85rem 0; opacity: 0.7; }
+.gp-updating { color: var(--gp-muted); font-size: 0.9rem; margin: 0 0 0.4rem; }
 button.gp-pcard:hover { background: rgba(29, 53, 87, 0.03); }
 .gp-pcard-h { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
 .gp-pcard-h strong { font-weight: normal; color: var(--gp-heading); font-size: 1.03rem; }

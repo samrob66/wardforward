@@ -183,21 +183,15 @@ GP.footer();
             errs.childName.textContent = "Type your child's first name.";
             return;
           }
-          // The reload after a sign-up is part of the same wait.
           GP.busyCall(button, GP.LABELS.signup, function () {
             return GP.call('signup', { publicId: post.publicId, slotId: chosen.slotId, name: name.value, email: email.value, bringing: chosen.bringingPrompt ? bring.value : '', childName: childName }).then(
               function (res) {
                 if (res && res.ok) {
-                  // Reload so the counts include this sign-up; the message replaces the form.
-                  return GP.call('post', { p: post.publicId }).then(
-                    function (again) {
-                      if (again && again.ok) render(again.post, res.message);
-                      else GP.show(formWrap, GP.message('ok', res.message));
-                    },
-                    function () {
-                      GP.show(formWrap, GP.message('ok', res.message));
-                    }
-                  );
+                  // 2.10: the thanks shows at once (the message replaces the form); the counts
+                  // are fetched again behind it.
+                  render(post, res.message);
+                  refreshPost(post.publicId, res.message);
+                  return;
                 }
                 Object.keys((res && res.fields) || {}).forEach(function (k) {
                   if (errs[k]) errs[k].textContent = res.fields[k];
@@ -243,6 +237,16 @@ GP.footer();
   }
 
   var want = {};
+
+  /** In the background after a sign-up (2.10): the post again, so its counts include the sign-up. */
+  function refreshPost(publicId, doneMessage) {
+    GP.call('post', { p: publicId }).then(
+      function (again) {
+        if (again && again.ok) render(again.post, doneMessage);
+      },
+      function () {}
+    );
+  }
 
   function render(post, doneMessage) {
     GP.$('gp-title').textContent = post.title;

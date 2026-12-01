@@ -30,6 +30,7 @@ var POST_ACTIONS = [
   'resendConfirm',
   'requestLeaderLink',
   'whoami',
+  'boot',
   'listPosts',
   'getPost',
   'savePost',
@@ -141,6 +142,9 @@ function dispatch_(action, data) {
     },
     whoami: function () {
       return apiWhoami_(data);
+    },
+    boot: function () {
+      return apiBoot_(data);
     },
     listPosts: function () {
       return apiListPosts_(data);

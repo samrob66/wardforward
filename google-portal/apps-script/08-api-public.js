@@ -28,12 +28,17 @@ function pictureProblems_(categories) {
   return out;
 }
 
+/**
+ * Forgets the cached Service Opportunities answer and (2.10) every cached public post answer (a
+ * new posts stamp, 03b-cache.js).
+ */
 function clearServeCache_() {
   try {
     cache_().remove('serve');
   } catch (e) {
     // a cache miss only costs a sheet read
   }
+  cacheBump_('posts');
 }
 
 function volunteerData_() {
@@ -165,7 +170,41 @@ function findPublicPost_(posts, publicId) {
   return null;
 }
 
+/**
+ * The public post page's answer, cached for POST_CACHE_SECONDS (2.10, decision 34) per public id
+ * under the posts, Settings, Categories and Service Sheet stamps: any script write to Posts, Slots
+ * or Sign-ups (a sign-up, a publish) and clearServeCache_ make a new posts stamp, so a viewer
+ * never sees their own sign-up missing. Only a found post is cached.
+ */
 function apiPost_(publicId) {
+  var id = String(publicId == null ? '' : publicId).trim();
+  var key = '';
+  if (id && id.length <= 40 && /^[A-Za-z0-9_-]+$/.test(id)) {
+    var g = cacheGens_();
+    key = 'gp_post_' + id + '_' + g.service + '_' + g.posts + '_' + g.Settings + '_' + g.Categories;
+    var hit = null;
+    try {
+      hit = cache_().get(key);
+    } catch (e) {
+      hit = null;
+    }
+    if (hit) return JSON.parse(hit);
+  }
+  var answer = postAnswer_(publicId);
+  if (key && answer.ok) {
+    var json = JSON.stringify(answer);
+    if (json.length <= CACHE_MAX_CHARS) {
+      try {
+        cache_().put(key, json, POST_CACHE_SECONDS);
+      } catch (e) {
+        // answer anyway
+      }
+    }
+  }
+  return answer;
+}
+
+function postAnswer_(publicId) {
   var s = settings_();
   var d = volunteerData_();
   var post = findPublicPost_(d.posts, publicId);

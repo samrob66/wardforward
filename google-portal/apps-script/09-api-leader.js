@@ -46,8 +46,8 @@ function creatableCategories_(access) {
   });
 }
 
-function apiWhoami_(data) {
-  var lc = leaderCtx_(data);
+function apiWhoami_(data, readyLc) {
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   var a = lc.access;
   return {
@@ -69,6 +69,26 @@ function apiWhoami_(data) {
     categories: creatableCategories_(a),
     defaults: { cutoffHours: lc.s.default_cancel_cutoff_hours },
   };
+}
+
+/**
+ * The leader page's first call (2.10, decision 34): whoami's answer, listPosts' posts and how many
+ * wait for this leader's approval (the waiting answer's count), from one leader check. who: a
+ * fingerprint of the leader (first 16 hex of SHA-256 of 'gp-who|' + email) the page keeps beside
+ * its device list, so another leader on the same device never sees it. data: {k, past?}.
+ */
+function apiBoot_(data) {
+  var lc = leaderCtx_(data);
+  if (!lc) return relink_();
+  var out = apiWhoami_(data, lc);
+  out.posts = apiListPosts_(data, lc).posts;
+  out.waiting = apiWaiting_(data, lc).volunteers.length;
+  out.who = leaderWho_(lc.email);
+  return out;
+}
+
+function leaderWho_(email) {
+  return sha256Hex_('gp-who|' + normEmail(email)).slice(0, 16);
 }
 
 function slotOut_(sl, counts) {
@@ -94,8 +114,8 @@ function signupLabel_(su) {
 }
 
 /** Posts the leader may see: current ones, or with {past: true} the Past and Cancelled ones. */
-function apiListPosts_(data) {
-  var lc = leaderCtx_(data);
+function apiListPosts_(data, readyLc) {
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   var d = volunteerData_();
   var counts = countsBySlot(d.signups);
@@ -719,8 +739,8 @@ function volunteerCtx_(email) {
  * Volunteers this leader may approve: Pending, address confirmed, first post in an organization
  * the leader edits (or any, for the bishopric). Name, email, first post and waiting sign-ups.
  */
-function apiWaiting_(data) {
-  var lc = leaderCtx_(data);
+function apiWaiting_(data, readyLc) {
+  var lc = readyLc || leaderCtx_(data);
   if (!lc) return relink_();
   var d = volunteerData_();
   var postsById = indexBy_(d.posts, 'Post id');

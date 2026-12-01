@@ -142,7 +142,7 @@ describe('leader page: a Google sign-in pass after #', () => {
     expect(page.events[0]).toEqual(['address', '/links/leader.html']);
     expect(page.events[1]).toEqual(['call', 'signin', { pass: PASS }]); // no k, nothing else
     expect(page.events[2]).toEqual(['address', '#k=' + 'f'.repeat(64)]); // as if opened from an emailed link
-    expect(page.calls()[1]).toEqual(['whoami', { k: 'f'.repeat(64) }]);
+    expect(page.calls()[1]).toEqual(['boot', { k: 'f'.repeat(64) }]); // 2.10: then whoami for an older script
     expect(page.location.hash).toBe('#k=' + 'f'.repeat(64));
     expect(page.text()).toContain('Opportunities');
     expect(JSON.stringify(page.events.slice(2))).not.toContain(PASS);

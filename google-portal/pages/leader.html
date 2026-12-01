@@ -51,10 +51,22 @@ GP.footer();
     flash: null,
     relink: '',
     posts: null,
+    // 2.10: when state.posts came from the portal, and whether an action since may have changed it.
+    postsAt: 0,
+    postsStale: false,
     waitingCount: null,
     vol: { q: '', f: 'all', sort: 'name' },
   };
   var lastLinkCheck = 0;
+  // 2.10 (decision 34): when a call with this link last worked (a link check is then not needed).
+  var lastOk = 0;
+  // The last list this device saw, shown at once on the next visit while the page updates: titles,
+  // dates and counts only, under a key of this portal's own (beside the device's link).
+  var LIST_KEY = GP.portalKey('gp_leader_list_');
+  // A list shown longer than this is fetched again behind the screen.
+  var POSTS_FRESH_MS = 30000;
+  var screenSeq = 0;
+  var refreshing = null;
   // Google sign-in (2.8): where Sign in with Google and Use a different account go ('' = not set up).
   var signin = { url: '', chooser: '' };
   var sheetHost = el('div', { class: 'gp-sheethost' });
@@ -74,6 +86,7 @@ GP.footer();
       if (res && res.relink) {
         learnSignin(res);
         forget(K);
+        dropDeviceList();
         if (!me) {
           showRequest(res.error);
         } else if (!state.relink) {
@@ -83,17 +96,20 @@ GP.footer();
         }
         throw { handled: true };
       }
+      if (res && res.ok) lastOk = new Date().getTime();
       return res;
     });
   }
 
   /**
    * Is the link still good? Asked when a form opens and when the page comes back into view (at
-   * most once a minute), so a stale link shows up before anyone types (decision 22).
+   * most once a minute), so a stale link shows up before anyone types (decision 22). 2.10: not
+   * asked when a call with the link worked in the last minute.
    */
   function checkLink(force) {
     if (!me || state.relink) return;
     var now = new Date().getTime();
+    if (now - lastOk < 60000) return;
     if (!force && now - lastLinkCheck < 60000) return;
     lastLinkCheck = now;
     call('whoami').then(function () {}, function () {});
@@ -162,6 +178,107 @@ GP.footer();
       GP.storeRemove(KEY);
       GP.storeRemove(SRC);
     }
+  }
+
+  // ---------- the last list on this device (2.10, decision 34) ----------
+
+  /**
+   * What the device keeps of a list: per post its id, title, status, category, dates and counts.
+   * Never a name, an email, a phone, an address, a note or private details.
+   */
+  function deviceListOf(posts) {
+    return (posts || []).map(function (p) {
+      var t = sums(p);
+      return { id: String(p.postId), title: String(p.title), status: String(p.status), category: String(p.category || ''), dates: t.dates.slice().sort(), filled: t.have, needed: t.need, waiting: t.waiting };
+    });
+  }
+
+  /** Keeps the current list for the next visit, for this leader (who); a different leader's is replaced. */
+  function saveDeviceList(posts) {
+    if (!me || typeof me.who !== 'string' || !me.who) return;
+    GP.storeSet(LIST_KEY, JSON.stringify({ who: me.who, at: new Date().getTime(), posts: deviceListOf(posts) }));
+  }
+
+  /** The kept list, or null (none, unreadable or not a list). */
+  function readDeviceList() {
+    var raw = GP.storeGet(LIST_KEY);
+    if (!raw) return null;
+    try {
+      var v = JSON.parse(raw);
+      if (v && typeof v.who === 'string' && Array.isArray(v.posts)) return v;
+    } catch (e) {
+      // not a list: dropped below
+    }
+    GP.storeRemove(LIST_KEY);
+    return null;
+  }
+
+  function dropDeviceList() {
+    GP.storeRemove(LIST_KEY);
+  }
+
+  /** The kept list, drawn at once while the first call is on its way; nothing on it can be pressed. */
+  function drawDeviceList(list) {
+    var today = GP.today();
+    var cards = list.posts.map(function (p) {
+      var dates = Array.isArray(p.dates) ? p.dates : [];
+      var next = dates.filter(function (d) {
+        return d >= today;
+      })[0] || dates[0] || '';
+      var pct = p.needed ? Math.round((Math.min(p.filled, p.needed) / p.needed) * 100) : 0;
+      return el('div', { class: 'gp-pcard gp-stale' }, [
+        el('div', { class: 'gp-pcard-h' }, [el('strong', {}, String(p.title)), el('span', { class: 'gp-st' + (p.status === 'Open' ? ' gp-st-open' : '') }, String(p.status))]),
+        next ? el('div', { class: 'gp-next' }, [GP.icon('cal'), el('span', {}, [dates.length > 1 ? 'Next ' : ''].concat(wdDate(next)))]) : null,
+        dates.length
+          ? el('div', { class: 'gp-fill' }, [
+              el('span', { class: 'gp-bar' }, [el('span', { style: 'width:' + pct + '%' })]),
+              el('span', { class: 'gp-count' }, p.filled + ' of ' + p.needed + (p.waiting ? ' · ' + p.waiting + ' waiting' : '')),
+            ])
+          : null,
+      ]);
+    });
+    GP.show(main, [
+      el('div', { class: 'gp-pad' }, [
+        el('p', { class: 'gp-loading', role: 'status' }, 'Updating…'),
+        el('h2', { class: 'gp-seclabel' }, 'Coming up'),
+      ].concat(cards.length ? cards : [el('p', { class: 'gp-muted' }, 'No opportunities yet.')])),
+    ]);
+  }
+
+  // ---------- the list, without waiting when the page already has it (2.10) ----------
+
+  /** The posts just came from the portal: keep them (and on this device). */
+  function gotPosts(posts) {
+    state.posts = posts;
+    state.postsAt = new Date().getTime();
+    state.postsStale = false;
+    saveDeviceList(posts);
+  }
+
+  /** An action may have changed the list: the next screen shows it and fetches it again behind. */
+  function markStale() {
+    state.postsStale = true;
+  }
+
+  function postsOld() {
+    return state.postsStale || new Date().getTime() - state.postsAt > POSTS_FRESH_MS;
+  }
+
+  /** Fetches the current list again in the background (one call at a time); resolves when done. */
+  function refreshPosts() {
+    if (refreshing) return refreshing;
+    refreshing = call('listPosts', { past: false }).then(
+      function (res) {
+        refreshing = null;
+        if (res && res.ok && Array.isArray(res.posts)) gotPosts(res.posts);
+        return !!(res && res.ok);
+      },
+      function () {
+        refreshing = null;
+        return false;
+      }
+    );
+    return refreshing;
   }
 
   function flash(kind, text) {
@@ -461,7 +578,9 @@ GP.footer();
     if (clear) {
       GP.storeRemove(KEY);
       GP.storeRemove(SRC);
+      dropDeviceList();
     }
+    state.posts = null;
     K = '';
     me = null;
     GP.setHash('');
@@ -542,6 +661,7 @@ GP.footer();
   var TITLES = { opps: 'Opportunities', waiting: 'Waiting for approval', needs: 'Needs help soon', volunteers: 'Volunteers', forms: 'Request forms' };
 
   function render() {
+    screenSeq++;
     var key = focusKey();
     var head = GP.$('gp-head');
     if (head) head.className = 'gp-head gp-signin gp-hidden';
@@ -608,6 +728,11 @@ GP.footer();
     var giveBack = holdOthers(group, btn);
     GP.busyCall(btn, data && data.decision === 'approve' ? GP.LABELS.approve : GP.LABELS.work, function () {
       return call(action, data).then(function (res) {
+        if (res.ok) {
+          // 2.10: the screen shows at once; the list is fetched again behind it.
+          markStale();
+          decidedHere(data);
+        }
         flash(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res));
         render();
         if (res.ok) loadWaitingCount();
@@ -615,6 +740,25 @@ GP.footer();
         failed(e, box);
       });
     }).then(giveBack, giveBack);
+  }
+
+  /**
+   * After Approve or Decline from a post (2.10): that person's waiting sign-ups lose their buttons at
+   * once, until the list fetched behind the screen shows what changed.
+   */
+  function decidedHere(data) {
+    if (!data || !data.signupId || !state.posts) return;
+    var email = '';
+    state.posts.forEach(function (p) {
+      p.signups.forEach(function (su) {
+        if (su.signupId === data.signupId) email = su.email || '';
+      });
+    });
+    state.posts.forEach(function (p) {
+      p.signups.forEach(function (su) {
+        if (su.signupId === data.signupId || (email && su.email === email)) su.canDecide = false;
+      });
+    });
   }
 
   /** Approve / Decline for one person: data names the sign-up (on a post) or the address (Waiting). */
@@ -1089,27 +1233,48 @@ GP.footer();
     return { have: have, need: need, waiting: waiting, dates: dates, next: next };
   }
 
+  /**
+   * Opportunities. 2.10: the current list the page already has shows at once; when it may be old
+   * (an action since, or over 30 seconds) it is fetched again behind the screen, which changes
+   * only if the list did.
+   */
   function renderList(body) {
+    if (!state.past && state.posts) {
+      var shown = state.posts;
+      var updating = postsOld();
+      drawList(body, shown, updating);
+      if (updating) {
+        var seq = screenSeq;
+        refreshPosts().then(function () {
+          if (seq === screenSeq) drawList(body, state.posts || shown, false);
+        });
+      }
+      return;
+    }
     GP.show(body, el('p', { class: 'gp-loading' }, 'Loading…'));
     call('listPosts', { past: state.past }).then(function (res) {
       if (!res.ok) return GP.show(body, GP.message('alert', GP.errorText(res)));
-      if (!state.past) state.posts = res.posts;
-      bannerHost = el('div');
-      fillBanner();
-      var parts = [bannerHost, el('h2', { class: 'gp-seclabel' }, state.past ? 'Past' : 'Coming up')];
-      if (!res.posts.length) {
-        parts.push(el('p', { class: 'gp-muted' }, state.past ? 'No past opportunities.' : 'No opportunities yet. Use New to make one.'));
-      }
-      res.posts.forEach(function (p) {
-        parts.push(postCard(p));
-      });
-      parts.push(
-        el('p', {}, [
-          el('button', { type: 'button', class: 'gp-light', onclick: function () { state.past = !state.past; render(); } }, state.past ? 'Show current opportunities' : 'Show past opportunities'),
-        ])
-      );
-      GP.show(body, parts);
+      if (!state.past) gotPosts(res.posts);
+      drawList(body, res.posts, false);
     }, function (e) { failed(e, body); });
+  }
+
+  function drawList(body, posts, updating) {
+    bannerHost = el('div');
+    fillBanner();
+    var parts = [bannerHost, updating ? el('p', { class: 'gp-updating', role: 'status' }, 'Updating…') : null, el('h2', { class: 'gp-seclabel' }, state.past ? 'Past' : 'Coming up')];
+    if (!posts.length) {
+      parts.push(el('p', { class: 'gp-muted' }, state.past ? 'No past opportunities.' : 'No opportunities yet. Use New to make one.'));
+    }
+    posts.forEach(function (p) {
+      parts.push(postCard(p));
+    });
+    parts.push(
+      el('p', {}, [
+        el('button', { type: 'button', class: 'gp-light', onclick: function () { state.past = !state.past; render(); } }, state.past ? 'Show current opportunities' : 'Show past opportunities'),
+      ])
+    );
+    GP.show(body, parts);
   }
 
   function postCard(p) {
@@ -1147,14 +1312,41 @@ GP.footer();
 
   // ---------- one post ----------
 
+  function findPost(posts, postId) {
+    return (posts || []).filter(function (x) {
+      return x.postId === postId;
+    })[0];
+  }
+
+  /**
+   * One post. 2.10: a post already in the current list shows at once (no call first); when the list
+   * may be old it is fetched again behind the screen, and the post is drawn again only if it changed.
+   */
   function renderPost(body, barHost) {
+    var have = !state.past ? findPost(state.posts, state.postId) : null;
+    if (have) {
+      showPost(body, barHost, have);
+      if (postsOld()) {
+        var seq = screenSeq;
+        var postId = state.postId;
+        refreshPosts().then(function (ok) {
+          if (!ok || seq !== screenSeq) return;
+          var now = findPost(state.posts, postId);
+          if (!now) {
+            state.tab = 'opps';
+            flash('alert', 'That opportunity is no longer on your list.');
+            return render();
+          }
+          if (JSON.stringify(now) !== JSON.stringify(have)) showPost(body, barHost, now);
+        });
+      }
+      return;
+    }
     GP.show(body, el('p', { class: 'gp-loading' }, 'Loading…'));
     call('listPosts', { past: state.past }).then(function (res) {
       if (!res.ok) return GP.show(body, GP.message('alert', GP.errorText(res)));
-      if (!state.past) state.posts = res.posts;
-      var p = res.posts.filter(function (x) {
-        return x.postId === state.postId;
-      })[0];
+      if (!state.past) gotPosts(res.posts);
+      var p = findPost(res.posts, state.postId);
       if (!p && state.past) {
         // Short soon may open a current post while Past is showing.
         state.past = false;
@@ -1165,10 +1357,14 @@ GP.footer();
         flash('alert', 'That opportunity is no longer on your list.');
         return render();
       }
-      var live = p.status !== 'Past' && p.status !== 'Cancelled';
-      GP.show(barHost, appbar(p.title, function () { go('opps'); }, p.canEdit ? function (from) { postMenu(p, live, from); } : null));
-      drawPost(body, p);
+      showPost(body, barHost, p);
     }, function (e) { failed(e, body); });
+  }
+
+  function showPost(body, barHost, p) {
+    var live = p.status !== 'Past' && p.status !== 'Cancelled';
+    GP.show(barHost, appbar(p.title, function () { go('opps'); }, p.canEdit ? function (from) { postMenu(p, live, from); } : null));
+    drawPost(body, p);
   }
 
   /** The ••• on a post: Edit, Copy the link, Copy this post, Close, Cancel this opportunity. */
@@ -1187,6 +1383,10 @@ GP.footer();
           if (!window.confirm(q)) return;
           GP.busyCall(opener, GP.LABELS.work, function () {
             return call('savePost', { mode: 'close', post: { postId: p.postId } }).then(function (res) {
+              if (res.ok) {
+                markStale();
+                p.status = 'Closed';
+              }
               flash(res.ok ? 'ok' : 'alert', res.ok ? 'Closed.' : GP.errorText(res));
               render();
             }, function (e) { failed(e); });
@@ -1220,6 +1420,13 @@ GP.footer();
         GP.busyCall(yes, 'Cancelling…', function () {
           return call(date ? 'cancelDate' : 'cancelPost', { postId: p.postId, date: date || '', note: note.value }).then(function (res) {
             if (!res.ok) return GP.show(msg, GP.message('alert', GP.errorText(res)));
+            markStale();
+            if (!date && state.posts) {
+              // 2.10: a cancelled post leaves the current list at once.
+              state.posts = state.posts.filter(function (x) {
+                return x.postId !== p.postId;
+              });
+            }
             flash('ok', res.message);
             if (!date) state.tab = 'opps';
             render();
@@ -1510,6 +1717,13 @@ GP.footer();
           if (!window.confirm('Remove ' + su.name + ' from ' + s.role + ' on ' + GP.fmtDate(s.date) + '? We will email them.')) return;
           GP.busyCall(remove, GP.LABELS.work, function () {
             return call('removeSignup', { signupId: su.signupId }).then(function (res) {
+              if (res.ok) {
+                // 2.10: off the screen at once; the list is fetched again behind it.
+                markStale();
+                p.signups = p.signups.filter(function (x) {
+                  return x.signupId !== su.signupId;
+                });
+              }
               flash(res.ok ? 'ok' : 'alert', res.ok ? res.message : GP.errorText(res));
               render();
             }, function (e) { failed(e, out); });
@@ -2353,6 +2567,14 @@ GP.footer();
           return;
         }
         var wasEdit = !!f.postId;
+        // 2.10: the next screen shows at once; the list is fetched again behind it. An edited post
+        // is not shown as it was: its own screen loads it fresh.
+        markStale();
+        if (wasEdit && state.posts) {
+          state.posts = state.posts.filter(function (x) {
+            return x.postId !== f.postId;
+          });
+        }
         state.form = null;
         state.errors = {};
         state.formError = '';
@@ -2383,32 +2605,61 @@ GP.footer();
     opts = opts || {};
     K = k;
     if (opts.stored) triedStored = true;
+    // 2.10 (decision 34): this device's own link opens on the last list it saw, marked Updating…,
+    // while one boot call brings who is signed in, the list and the waiting count together.
+    if (opts.stored && !me) {
+      var kept = readDeviceList();
+      if (kept) drawDeviceList(kept);
+    }
+    GP.call('boot', { k: K }).then(function (res) {
+      if (res && res.relink) return deadStart(res, opts);
+      // An older script (Not found) or any answer that isn't a boot answer: the calls before 2.10.
+      if (!res || !res.ok || !res.leader || !Array.isArray(res.posts)) return startOld(opts);
+      opened(res, opts);
+      gotPosts(res.posts);
+      if (typeof res.waiting === 'number') state.waitingCount = res.waiting;
+      render();
+    }, failed);
+  }
+
+  /** The page before 2.10: whoami, then the list and the waiting count as their own calls. */
+  function startOld(opts) {
     GP.call('whoami', { k: K }).then(function (res) {
-      if (res && res.relink) {
-        learnSignin(res);
-        forget(K);
-        K = '';
-        // This device's own link from that email is gone: carry on with the email's link itself.
-        if (opts.sameEmail) return start(opts.sameEmail, { fresh: true });
-        // A dead new link never strands this device: its remembered link is tried, once.
-        if (opts.fallbackK && !triedStored) {
-          if (opts.fresh) GP.setHash('');
-          return start(opts.fallbackK, { stored: true, error: res.error, deadLink: true });
-        }
-        // A dead remembered link: the normal no-link screen, never an error page and never again.
-        if (opts.stored) return showRequest(opts.error || '');
-        return showRequest(res.error);
-      }
+      if (res && res.relink) return deadStart(res, opts);
       if (!res.ok) return GP.show(main, GP.message('alert', GP.errorText(res)));
-      if (opts.fresh) remember(K, true);
-      if (opts.sameEmail) GP.setHash('');
-      // The remembered link may be someone else's (a shared device): say whose page this is.
-      if (opts.deadLink) flash('alert', 'That link no longer works. You are signed in on this device as ' + res.leader.name + '.');
-      me = res;
-      lastLinkCheck = new Date().getTime();
+      opened(res, opts);
       render();
       loadWaitingCount();
     }, failed);
+  }
+
+  /** The link works: keep it, say whose page a remembered link opened, and who is signed in. */
+  function opened(res, opts) {
+    if (opts.fresh) remember(K, true);
+    if (opts.sameEmail) GP.setHash('');
+    // The remembered link may be someone else's (a shared device): say whose page this is.
+    if (opts.deadLink) flash('alert', 'That link no longer works. You are signed in on this device as ' + res.leader.name + '.');
+    me = res;
+    lastLinkCheck = new Date().getTime();
+    lastOk = lastLinkCheck;
+  }
+
+  /** The link at start no longer works. */
+  function deadStart(res, opts) {
+    learnSignin(res);
+    forget(K);
+    dropDeviceList();
+    K = '';
+    // This device's own link from that email is gone: carry on with the email's link itself.
+    if (opts.sameEmail) return start(opts.sameEmail, { fresh: true });
+    // A dead new link never strands this device: its remembered link is tried, once.
+    if (opts.fallbackK && !triedStored) {
+      if (opts.fresh) GP.setHash('');
+      return start(opts.fallbackK, { stored: true, error: res.error, deadLink: true });
+    }
+    // A dead remembered link: the normal no-link screen, never an error page and never again.
+    if (opts.stored) return showRequest(opts.error || '');
+    return showRequest(res.error);
   }
 
   GP.hash().then(function (h) {

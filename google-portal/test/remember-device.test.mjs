@@ -227,7 +227,9 @@ describe('remember this device (2.8.2): storing and using the token', () => {
   it('a bare visit (no #k, no #pass) uses the stored token', async () => {
     const store = await storeWith(OLD);
     const page = await open({ whoami: whoamiFor([OLD]), listPosts: LIST }, { store });
-    expect(page.calls()[0]).toEqual(['whoami', { k: OLD }]);
+    // 2.10: the first call is boot (an older script's answer falls back to whoami).
+    expect(page.calls()[0]).toEqual(['boot', { k: OLD }]);
+    expect(page.calls()[1]).toEqual(['whoami', { k: OLD }]);
     expect(page.text()).toContain('Opportunities');
     expect(page.calls().some((c) => c[0] === 'signinInfo')).toBe(false);
     expect(page.calls().some((c) => c[0] === 'signOutDevice')).toBe(false);
@@ -352,10 +354,10 @@ describe('remember this device (2.8.2): blocked storage keeps the 2.8.1 behaviou
 describe('remember this device (2.8.2): a dead stored token', () => {
   it('on a bare visit: storage is cleared and the normal no-link screen shows, with no error and no loop', async () => {
     const store = await storeWith(OLD);
-    const page = await open({ whoami: RELINK }, { store });
+    const page = await open({ boot: RELINK, whoami: RELINK }, { store });
     await settle();
     expect(store.map.size).toBe(0);
-    expect(page.calls()).toEqual([['whoami', { k: OLD }]]); // tried once, never again
+    expect(page.calls()).toEqual([['boot', { k: OLD }]]); // tried once, never again
     expect(page.link('Sign in with Google').attrs.href).toBe(SIGNIN_URL);
     expect(page.text()).toContain('Email me a leader link');
     expect(page.text()).not.toContain('expired');
@@ -368,7 +370,9 @@ describe('remember this device (2.8.2): a dead stored token', () => {
     const page = await open({ whoami: () => (dead ? RELINK : WHOAMI), listPosts: () => (dead ? RELINK : LIST) }, { store });
     expect(page.text()).toContain('Opportunities');
     dead = true;
-    await page.click(page.all().find((n) => n.tagName === 'nav').children.find((b) => b && /Opportunities/.test(b.textContent)));
+    // 2.10: the current list shows without a call, so the next call that needs the link (here the
+    // past list) is the one that finds it dead.
+    await page.click(page.button('Show past opportunities'));
     expect(store.map.size).toBe(0);
     expect(page.all().some((n) => n.id === 'gp-relink')).toBe(true);
   });
@@ -457,7 +461,7 @@ describe('remember this device (2.8.2): one key per portal', () => {
     expect(new Set(store.map.values())).toEqual(new Set([OLD, NEW]));
     // A bare visit to portal A uses A's token, not B's; neither revokes the other.
     const page = await open({ whoami: WHOAMI, listPosts: LIST }, { store, webAppUrl: A });
-    expect(page.calls()[0]).toEqual(['whoami', { k: OLD }]);
+    expect(page.calls()[0]).toEqual(['boot', { k: OLD }]);
     expect(page.calls().some((c) => c[0] === 'signOutDevice')).toBe(false);
   });
 
@@ -494,7 +498,9 @@ describe('remember this device (2.8.2): the token never goes in a query string o
       expect(o.method).toBe('POST');
     }
     const bodies = fetches.map(([, o]) => JSON.parse(o.body));
-    expect(bodies[0].action).toBe('whoami');
+    // 2.10: boot first; this fake answers it as an older script would, so whoami follows.
+    expect(bodies[0].action).toBe('boot');
+    expect(bodies[0].k).toBe(NEW);
     expect(bodies.map((b) => b.action)).toContain('listPosts');
     expect(bodies.find((b) => b.action === 'whoami').k).toBe(NEW);
     expect(bodies.filter((b) => b.action === 'signOutDevice').map((b) => b.k)).toEqual([OLD, NEW]);
@@ -670,7 +676,8 @@ describe('remember this device (2.8.2, b1): each device gets its own link, even 
     await tab1.menu('Sign out everywhere');
     expect(tab1.text()).toContain('You are signed out on every device.');
     expect(store.map.size).toBe(0);
-    await tab2.click(tab2.all().find((n) => n.tagName === 'nav').children.find((b) => b && /Opportunities/.test(b.textContent)));
+    // 2.10: the next call that needs the link (the past list) finds it dead.
+    await tab2.click(tab2.button('Show past opportunities'));
     expect(tab2.all().some((n) => n.id === 'gp-relink')).toBe(true);
   });
 
