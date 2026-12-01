@@ -145,7 +145,7 @@ on Serve wording, Pick days first, meals drafts with a blank Public note, Settin
   text neutralized, dates kept as text). 2.10: `tabOf_` remembers each tab for the execution
   (one read until a write, a header change or the script lock drops it), and every write to
   Settings, Leaders, Categories, Tokens, Posts, Slots or Sign-ups bumps that tab's cache stamp
-  (`03b-cache.js`) at once and again after the lock is let go. A test counts the main actions'
+  (`03b-cache.js`) at once and again after the flush, just before the lock is let go. A test counts the main actions'
   Sheets calls (`test/sheets-call-counts.test.mjs`) and fails if they grow back.
 - Every answer on a request form is kept (2.9.1): a question the ward added by hand gets a
   column of its own at the end of the request sheet, found again by its header note

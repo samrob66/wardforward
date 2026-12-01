@@ -348,7 +348,9 @@ function gpMenuInstallTriggers() {
     (made.change === 2 ? '2 change triggers (Service Sheet and System Sheet)' : made.change + ' of the 2 change triggers') +
     ', and ' + made.edit + ' Make opportunity trigger(s).';
   if (left.edit.length) {
-    text += ' ' + left.edit.length + ' request sheet(s) got no Make opportunity trigger (Google allows ' + TRIGGER_LIMIT + ' triggers): the hourly job makes their drafts instead.';
+    text +=
+      ' ' + left.edit.length + ' request sheet(s) got no Make opportunity trigger (Google allows ' + TRIGGER_LIMIT + ' triggers): ' + left.edit.join(', ') +
+      '. The hourly job makes their drafts instead.';
   }
   var must = left.timed.concat(left.change);
   if (must.length) text += ' LEFT OUT (Google allows ' + TRIGGER_LIMIT + ' triggers): ' + must.join(', ') + '. The portal does not work properly without them.';

@@ -184,7 +184,7 @@ describe('8. Install triggers within Google\'s 20', () => {
     expect([by('gpTenMinute'), by('gpHourly'), by('gpDaily'), by('gpOnSheetChange'), by('gpOnRequestSubmit'), by('gpOnRequestEdit')]).toEqual([1, 1, 1, 2, 15, 0]);
     const alert = gp.fakes.alerts.at(-1);
     expect(alert).toContain('Triggers installed: every 10 minutes, hourly, daily at 2 am, 15 request form trigger(s) of 18, 2 change triggers (Service Sheet and System Sheet), and 0 Make opportunity trigger(s).');
-    expect(alert).toContain('3 request sheet(s) got no Make opportunity trigger');
+    expect(alert).toContain('3 request sheet(s) got no Make opportunity trigger (Google allows 20 triggers): Moving help, Meals for New Moms & Dads, Meals for Members in Hardship. The hourly job makes their drafts instead.');
     expect(alert).toContain('LEFT OUT (Google allows 20 triggers): the request form trigger(s) for Extra 10, Extra 11, Extra 12.');
     const line = gp.healthLines_({ job: false }).find((l) => /Triggers:/.test(l));
     expect(line).toMatch(/^PROBLEM Triggers: .*gpOnRequestSubmit 15 of 18/);

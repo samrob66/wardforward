@@ -7,8 +7,8 @@
  * (Settings, Leaders, Categories, Tokens; posts for the public post answer). A new stamp makes
  * every older entry unreachable at once:
  *   - the script's own writes through a table bump that tab's stamp (table_ in 03-store.js), once
- *     when the write is made and again after the lock is let go and the writes are flushed, so an
- *     entry another run filled from the sheet in between can never be read;
+ *     when the write is made and again after the writes are flushed, just before the lock is let
+ *     go, so an entry another run filled from the sheet in between can never be read;
  *   - a hand edit bumps its spreadsheet's stamp through the installable onChange trigger
  *     (gpOnSheetChange), and the expiry is the backstop when no trigger runs;
  *   - Set up, Sync sharing, every Service Portal menu item and the upgrade bump both.
@@ -90,8 +90,8 @@ function cacheGroupOf_(tabName) {
 
 /**
  * Called by table_ after a write to tabName. Outside the lock: bump now. Under the lock: bump at
- * the first write and again after the lock is let go (cacheBumpDirty_), when the writes are
- * flushed; until then this run reads that tab from the sheet, never from the cache
+ * the first write and again after the writes are flushed, just before the lock is let go
+ * (cacheBumpDirty_). Until then this run reads that tab from the sheet, never from the cache
  * (cacheDirty_), so it always sees its own later writes too.
  */
 function cacheWrote_(tabName) {
@@ -111,7 +111,10 @@ function cacheDirty_(group) {
   return !!(GP_MEMO_.dirty && GP_MEMO_.dirty[group]);
 }
 
-/** After the lock is let go (withLock_): the second bump for every group written under it. */
+/**
+ * The second bump for every group written under the lock: withLock_ calls it after the flush and
+ * before releaseLock, so the next run to take the lock never sees the old stamp.
+ */
 function cacheBumpDirty_() {
   var dirty = GP_MEMO_.dirty;
   GP_MEMO_.dirty = null;
