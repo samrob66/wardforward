@@ -72,6 +72,17 @@ describe('discordEscape_', () => {
     expect(out).toContain('\\*here\\*');
     expect(out.startsWith('Sign up')).toBe(true);
   });
+
+  it('a link never carries a live @everyone or @here', () => {
+    for (const input of ['https://x.example/@everyone', 'http://@here', 'xhttp://@everyone hi']) {
+      const out = gp.discordEscape_(input);
+      expect(out, input).not.toMatch(/@(everyone|here)/i);
+    }
+    expect(gp.discordEscape_('https://x.example/@everyone')).toBe('https://x.example/%40everyone');
+    expect(gp.discordEscape_('http://@here')).toBe('http://%40here');
+    // "xhttp://" is not a link (no word boundary): escaped as text, the mention broken.
+    expect(gp.discordEscape_('xhttp://@everyone hi')).toBe('xhttp://@​everyone hi');
+  });
 });
 
 describe('shareText', () => {

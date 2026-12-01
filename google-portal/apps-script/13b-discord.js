@@ -442,11 +442,12 @@ function discordRun_(plan) {
   return calls;
 }
 
-/** Marks a post skipped (under the lock, from a fresh read): only while its cell is still empty. */
+/** Marks a post skipped (under the lock, from a fresh read): only while its cell is empty or holds a stale claim. */
 function discordSkip_(x) {
-  discordWrite_(x.postId, function (row) {
+  discordWrite_(x.postId, function (row, st) {
     var raw = String(row['Discord message'] == null ? '' : row['Discord message']).trim();
-    if (raw) return null;
+    // A stale claim is replaced too: it may mean the first message went out, so never post it.
+    if (raw && !discordStaleClaim_(st)) return null;
     return { 'Discord message': discordStateText_({ cat: x.cat, id: '', fp: '', state: 'skipped' }) };
   });
 }

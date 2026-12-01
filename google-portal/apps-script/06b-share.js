@@ -52,12 +52,14 @@ function datesLine_(dates) {
  */
 function discordEscape_(text) {
   var s = String(text == null ? '' : text);
-  var re = /https?:\/\/[^\s<>]+/gi;
+  // A link starts at a word boundary ("xhttp://" is text). Inside one, @everyone / @here become
+  // %40everyone / %40here (the same address to a browser), so a crafted link can't ping anyone.
+  var re = /\bhttps?:\/\/[^\s<>]+/gi;
   var out = '';
   var last = 0;
   var m;
   while ((m = re.exec(s))) {
-    out += discordEscapeText_(s.slice(last, m.index)) + m[0];
+    out += discordEscapeText_(s.slice(last, m.index)) + m[0].replace(/@(everyone|here)/gi, '%40$1');
     last = m.index + m[0].length;
   }
   return out + discordEscapeText_(s.slice(last));

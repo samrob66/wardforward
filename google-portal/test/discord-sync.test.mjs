@@ -423,6 +423,20 @@ describe('discordSync_', () => {
     expect(state(gp, 'p3')).toBeNull();
   });
 
+  it('D1: a stale posting claim on a not-ready category is skipped for good (a fresh claim is left)', () => {
+    const gp = setup({ box: false });
+    post(gp, { 'Discord message': JSON.stringify({ cat: 'meals', id: '', fp: '', state: 'posting', at: '2026-12-01 09:00' }) });
+    post(gp, { 'Post id': 'p2', 'Public id': 'pub2', 'Discord message': JSON.stringify({ cat: 'meals', id: '', fp: '', state: 'posting', at: '2026-12-01 09:50' }) });
+    run(gp);
+    expect(state(gp)).toMatchObject({ cat: 'meals', id: '', state: 'skipped' });
+    expect(state(gp, 'p2').state).toBe('posting');
+    const ct = gp.serviceTab_('Categories');
+    ct.update(ct.find('Id', 'meals'), { Discord: true });
+    run(gp);
+    expect(posts(gp)).toHaveLength(0);
+    expect(state(gp).state).toBe('skipped');
+  });
+
   it('D1: a post that another run already claimed is not skipped over', () => {
     const gp = setup({ box: false });
     post(gp);
