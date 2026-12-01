@@ -437,6 +437,15 @@ function discordAfter_(x, r, deadCats) {
       log_('discord posted', detail);
       return;
     }
+    if (ok) {
+      // Discord took it but gave no message id: it can't be edited, and posting again would make a
+      // second message every run. Kept as gone (posted, no more edits).
+      discordWrite_(x.postId, function () {
+        return { 'Discord message': discordStateText_({ cat: x.cat, id: '', fp: x.fp, state: 'gone' }) };
+      });
+      log_('discord posted without id', detail);
+      return;
+    }
     discordUnclaim_(x.postId);
     log_('discord failed', detail);
     if (r.code === 401 || r.code === 403 || r.code === 404) deadCats[x.cat] = true;

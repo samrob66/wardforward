@@ -280,6 +280,20 @@ describe('discordSync_', () => {
     expect(state(gp2).id).toBe('m9');
   });
 
+  it('a 2xx POST answer with no message id: never posted again (no id to edit, so gone)', () => {
+    const gp = setup();
+    post(gp);
+    gp.discordAnswer = () => ({ code: 200, text: 'not json' });
+    run(gp);
+    expect(posts(gp)).toHaveLength(1);
+    expect(state(gp)).toMatchObject({ cat: 'meals', id: '', state: 'gone' });
+    const slots = gp.serviceTab_('Slots');
+    slots.update(slots.rows()[0], { Filled: 9 });
+    run(gp);
+    run(gp);
+    expect(discordFetches(gp)).toHaveLength(1);
+  });
+
   it('404 on a PATCH: gone, DISCORD_ERR set, no more edits for that post', () => {
     const gp = setup();
     post(gp);
