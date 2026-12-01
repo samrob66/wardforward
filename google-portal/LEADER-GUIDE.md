@@ -1,6 +1,8 @@
 # Service Portal: a page for leaders
 
-**Getting in.** Open the leader page from the ward's hub and click **Sign in with Google**
+**Getting in.** On the ward's hub, under **Service Opportunities**, click the small **Leader
+sign-in** link (2.10; it is also at the foot of the Service Opportunities page). It opens the
+leader page. Click **Sign in with Google**
 (2.8, when your ward has set it up). Use the Google account whose address is on the ward's
 leader list. The first time, Google shows two screens: one says the app is *Unverified* and
 *needs your permission*; click **Review permissions**, then **Continue** on the *Sign in with
@@ -65,6 +67,21 @@ does, the button you pressed greys out, shows a small turning ring and says what
 working…*. Wait for it: pressing again does nothing, and the button comes back (or the page
 moves on) when the answer arrives. A tick box or switch shows the ring beside it.
 
+**Faster pages** (2.10). The leader page now opens on the list this device showed you last,
+marked *Updating…*, and swaps in the fresh list a moment later (nothing on the old list can be
+tapped until then). Opening a post is instant. After **Approve**, **Publish**, **Remove** and
+the like, the page shows the answer at once and refreshes the list behind it (*Updating…* at
+the top). The device keeps only titles, dates and counts for this, never anyone's name, email,
+phone, address or notes, and forgets them when you use **Sign out on this device**, when your
+link stops working, or when another leader signs in on it.
+
+**Emails to leaders come within 10 minutes** (2.10). The emails telling leaders that someone is
+waiting for approval, that a post is fully filled or that someone cancelled, and the family's
+sign-up and cancellation notices, now go out with the portal's next ten-minute run, so they
+arrive up to 10 minutes after it happens. Emails a person is waiting for at that moment (a
+volunteer's *Please confirm your email*, their confirmation, *You're approved*, a leader link)
+still go at once.
+
 **Create an opportunity.** Tap **New**. The form fills the screen, in four parts: **What**,
 **When**, **Roles** and **Notes**, with **Save draft** and **Publish** always at the bottom. Pick the **category** first (Meals,
 Moving, Service project, …; every new opportunity needs one, and its usual audiences are ticked
@@ -72,7 +89,8 @@ for you; **Copy this post** keeps the category when you may use it), then the or
 title, who it is for (Brothers, Sisters, Youth, Children), a public note, and any **private
 details** (an address, a gate code). On the Service Opportunities page a post for one audience
 shows under that audience; a post for more than one shows once, at the top under **Everyone**,
-with its audiences (e.g. *Brothers · Sisters*) under the title. Then **When**:
+with its audiences (e.g. *Brothers · Sisters*) under the title. Then **When** (a new opportunity
+starts on **Pick days**, 2.10; tap **Once** or **Every week** to change it):
 - **Once**: one date.
 - **Pick days**: tap the days on the calendar; tap again (or the **×** in the list) to remove
   one. A small gold dot marks a day that already has another opportunity, so you can spread
@@ -269,8 +287,9 @@ or in an email, never copied by **Make opportunity**, and removed with the row.
    the volunteers will need the requester's name and phone or email on the day (they go into
    the private details, which only leaders who can edit the post and approved, signed-up
    volunteers see; the note is never copied).
-3. Within the hour **Posted as** says *Draft made …*, the box unticks itself, and a
+3. Within a few seconds (2.10) **Posted as** says *Draft made …*, the box unticks itself, and a
    **Draft** marked *From a request* appears under **My opportunities** on your leader page.
+   (If it ever doesn't, the hourly job makes it within the hour.)
    (If it says *Not made: set Opportunity category …*, ask the Executive Secretary to fill in
    that request kind's **Opportunity category**, then tick the box again.)
 4. On the leader page, **Edit** the draft: check the date (a Moving date is copied; otherwise
@@ -294,12 +313,13 @@ on the old single Meals form before 2.7 stay in **Requests – Meals** and work 
    **Gender**, **Birth date** and **Photo link** by hand if they're happy to share, and tick
    **Shared with RS** once the row is complete and the Relief Society presidency has been told
    they can open it.
-2. Tick **Make opportunity**. Within the hour a hidden **Draft** appears on your leader page:
+2. Tick **Make opportunity**. Within a few seconds (2.10) a hidden **Draft** appears on your leader page:
    *Meals for the Sample family*, with the allergies (shown first), favorite foods, how many it
    feeds, the drop-off window and Regular or Quiet drop-off, and who to coordinate with by first
    name. The family asked for this to be shared. The address and phones are in the private
-   details (only signed-up, approved volunteers and leaders see them). The schedule they asked
-   for (*Meals start … How often …*) is in the public note: edit it as you like.
+   details (only signed-up, approved volunteers and leaders see them). The public note starts
+   blank (2.10): when meals start and how often stay in the request sheet; write the note
+   yourself if you want one.
 3. Once baby is here (hardship meals: once the start is agreed), open the draft, add the dates (role *Bring a meal*) and **Publish**. It
    stays off the Service Opportunities page (**Show on Service Opportunities page** off), but its link works.
 4. Send the link to the parents, then to the mother's ministering sisters (copy their emails
@@ -318,12 +338,15 @@ On the leader page (2.6):
   (first names). Everyone with the link sees them, allergies highlighted at the top. The
   address and phone numbers go in **Private details**, never here.
 - **Add dates.** A draft with no dates says *No dates yet*; tap **Add dates** on the post (or
-  **•••** > **Edit**) and the form opens at **When**, with the post's note (the schedule the
-  family asked for) just above it. **Publish** needs at least one date.
+  **•••** > **Edit**) and the form opens at **When**. The schedule the family asked for is in
+  the request sheet. **Publish** needs at least one date.
 - **Show on Service Opportunities page** is a switch on the post and a box in the form, under
-  **Sharing**. Off: only people with the link see it; it stays off the Service Opportunities
-  page, Other ways to serve and Needs help soon. New meal posts start off; other new posts start
-  on.
+  **Sharing**. Two lines under it say what it means (2.10): *Turned OFF: Members can't see it
+  yet unless we send them the link directly (this lets us hold off sign-ups until the parents
+  have approved, the baby has arrived, and the ministering circle has had the chance to sign
+  up).* *Turned ON: The rest of the members see it in the Service Portal (but we still want to
+  send out the link via Discord and email).* Off keeps it off the Service Opportunities page,
+  Other ways to serve and Needs help soon. New meal posts start off; other new posts start on.
 - **Progress** is open on meal posts and behind **Progress** on other posts. *Shown on portal*
   can't be ticked by hand: it follows the switch. Leaders who can't edit the post see it
   without boxes.

@@ -313,17 +313,30 @@ function mailMsg_(to, t, priority, queue) {
  * changes the answer (the change itself already happened).
  */
 function sendAll_(what, msgs) {
+  var queued = [];
+  var failed = function (e) {
+    try {
+      log_('email not sent', what + ' | ' + clip(e && e.message ? e.message : e, 200));
+    } catch (e2) {
+      // nothing more to do
+    }
+  };
   (msgs || []).forEach(function (m) {
     try {
-      sendOrQueue_(m);
+      sendOrQueue_(m, queued);
     } catch (e) {
-      try {
-        log_('email not sent', what + ' | ' + clip(e && e.message ? e.message : e, 200));
-      } catch (e2) {
-        // nothing more to do
-      }
+      failed(e);
     }
   });
+  // 2.10: every email this call queues (notices to leaders, over-budget mail) goes into the
+  // Outbox with one append, under one lock.
+  if (queued.length) {
+    try {
+      systemTab_(SYS_TAB.outbox).appendMany(queued);
+    } catch (e) {
+      failed(e);
+    }
+  }
 }
 
 /**

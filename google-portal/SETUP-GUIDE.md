@@ -39,6 +39,54 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.9.2**, 2.10 makes every page answer faster: the portal reads each tab
+> once per visit, keeps Settings, Leaders, Categories and its link checks for up to 2 minutes
+> between visits, writes its Log in one go, and the leader page opens with one call and shows
+> the list it saw last while it updates. Emails to leaders (someone waiting for approval, a post
+> fully filled, a cancellation) and the family's sign-up notices now go out with the
+> ten-minute job, up to 10 minutes later. Ticking **Make opportunity** makes the draft within
+> seconds. And four small things: two lines under **Show on Service Opportunities page** say what
+> it means, a new opportunity's **When** starts on **Pick days**, a meals draft's public note
+> starts blank, and a small **Leader sign-in** link sits at the foot of the hub's Service
+> Opportunities section and of the Service Opportunities page. One new Settings row,
+> **theme_background_fade**, washes out the band picture. Do this once, signed in to the shared
+> account in a private window. Nothing you typed changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Open the Service Sheet and run **Service Portal > Install triggers** (section 5). It now
+>    also makes two change triggers (one on the Service Sheet, one on the System Sheet: when you
+>    edit Settings, Leaders, Categories or the System Sheet by hand, the pages use the change at
+>    once instead of within 2 minutes) and one **Make opportunity** trigger on each request sheet
+>    whose kind has an **Opportunity category**. If Google asks you to allow the script again,
+>    allow it. Its message says how many it made (about 14 to 16 triggers in all for most
+>    wards; Google allows 20, and any Make opportunity trigger past that is left out: the hourly
+>    job makes those drafts).
+> 4. The first job or page visit adds the Settings row **theme_background_fade**, blank, as
+>    plain text (or run **Service Portal > Set up** to add it now). Blank (or `0`) shows the
+>    picture as before. To wash it out, type a percent from `0%` to `90%`; `50%` is a good start
+>    (section 6, step 8). Check health says PROBLEM for any other value, and the picture then
+>    shows as it is.
+> 5. Run **Service Portal > Make hub files** and give the hub owner **all six files** (the five
+>    pages and `hub-sections.html`, which now has the **Leader sign-in** link at its foot) to
+>    replace the hub's copies (section 6, steps 1–3). Run it again after any change to
+>    theme_background_fade.
+> 6. Run **Service Portal > Check health**: the **Triggers** line is OK and says
+>    *gpOnSheetChange 2 of 2* and *gpOnRequestEdit n of n* (one per request sheet whose kind has
+>    an Opportunity category: Moving and the meals kinds, so usually 3, or 4 with the old 2.6
+>    Meals sheet).
+> 7. Try it: click **Leader sign-in** on the hub. A leader on the Leaders tab gets in from there
+>    (**Sign in with Google** when signin_url is set, or **Email me a leader link**);
+>    **Service Portal > Send leader links now** still sends links too. Open the leader page twice:
+>    the second time the list shows at once, marked *Updating…*. On a test request row tick
+>    **Make opportunity**: within a few seconds **Posted as** says *Draft made …*. Then delete the
+>    test draft's post (Cancel this opportunity) and the test request row.
+> 8. Send the leaders the new LEADER-GUIDE (*Getting in*, *Faster pages*, *Emails to leaders come
+>    within 10 minutes*).
+>
+> Coming from before 2.9.2: do the 2.9.2 box (below) first; its steps 1–2 cover steps 1–2 here.
+
 > **If you already run 2.9.1**, 2.9.2 makes every button that waits on the portal show it is
 > working: it greys out, shows a small turning ring (a still, dotted one for people who turn
 > animation off) and says what it is doing (*Publishing…*, *Saving…*, *Approving…*,
@@ -681,7 +729,11 @@ and the old links stop working.
 ## 5. Install triggers, then Sync sharing
 
 1. Click **Service Portal > Install triggers**. It says *Triggers installed: every 10 minutes,
-   hourly, daily at 2 am, and 4 request form trigger(s).*
+   hourly, daily at 2 am, 6 request form trigger(s), 2 change triggers (Service Sheet and System
+   Sheet), and 3 Make opportunity trigger(s).* (2.10: the change triggers make a hand edit to
+   Settings, Leaders, Categories or the System Sheet show on the pages at once; each Make
+   opportunity trigger makes a draft within seconds of ticking **Make opportunity** in that
+   request sheet.)
 2. Click **Service Portal > Sync sharing**. It shares, with Google's share emails turned off:
    - the **Service Sheet**: the bishopric (Bishopric ticked) can edit; every other ward
      council member can view (editors can also change the script inside it, which can open
@@ -778,6 +830,10 @@ pages. The hub belongs to the ward; its owner adds the files.
      shows the middle. `bottom` shows the bottom of the picture, `top` the top; a percent from
      `0%` (top) to `100%` (bottom), e.g. `85%`, picks a point in between. Anything else is
      ignored (Check health says so). Run **Make hub files** again after changing it.
+   - **theme_background_fade** (2.10): washes out the picture with a pale veil of the page colour,
+     so the title over the band reads easily. A percent from `0%` (as it is) to `90%` (nearly
+     white); `50%` is a good start. Blank or `0` keeps the picture as it is; anything else is
+     ignored (Check health says so). Run **Make hub files** again after changing it.
    - **theme_accent**: the hub's main colour as `#` and six letters or digits, e.g. `#2f5d50`.
      It colours the heading lines and fill bars; a dark enough colour also colours links and
      buttons (a light one would be hard to read, so it is left off them).
@@ -851,7 +907,7 @@ Click **Service Portal > Check health**. Every line should start with **OK**. Fo
 | Settings christmas_card_from / christmas_card_to … is not a month-day, or … is empty but … is not | Type both as month-day, e.g. `11-15` and `12-25` (or `12-01` and `01-06`), or empty both for no Christmas card. Then run **Make hub files** and give the hub owner the new `hub-sections.html` (section 6, step 7). Until then the default is used. |
 | Hub Christmas card: … changed after Make hub files made hub-sections.html | Since the hub part was made, the giving form was remade or made for the first time, the Christmas dates changed (or were filled in or emptied), or the christmas-giving row was archived or un-archived. Run **Make hub files** and give the hub owner the new `hub-sections.html` part (section 6, steps 1–3). The OK line says the hub part is current (when the hub part has a Christmas card; otherwise there is no line); there is no line before the first Make hub files of 2.9. |
 | Hub Christmas card: hub-sections.html has no Christmas card but one is expected | When Make hub files last ran, a card was due (the same giving form and dates as now) but it couldn't open the giving form or use its link, so it left the card out. Run **Make hub files** again and read the end of its message; if this line stays, open the giving form (Drive > Service Portal) and check it still exists and is published. If something changed since (the row un-archived, the dates filled in, Set up made the form), the line above shows instead. |
-| Triggers | Run **Install triggers** (signed in as the shared account). |
+| Triggers | Run **Install triggers** (signed in as the shared account). The line counts each kind: *gpOnRequestSubmit n of m* (one per request form), *gpOnSheetChange n of 2* (2.10: the Service Sheet and System Sheet change triggers) and *gpOnRequestEdit n of m* (2.10: one per request sheet whose kind has an Opportunity category), and *(… of 20 triggers in all)*. Google allows 20; when there is no room for every Make opportunity trigger, the line stays OK and says the other request sheets get their drafts from the hourly job. |
 | Triggers belong to … (this account) | Always OK: it names the account whose triggers are listed and each one's kind (CLOCK for the timed jobs, FORMS for the request forms). Google only lists the triggers of the account running Check health, so a trigger someone made while signed in as themselves never shows here and looks missing: run **Install triggers** in a window signed in only to the shared account. |
 | gpTenMinute / gpHourly / gpDaily last ran … more than … minutes ago, or has not run | That job has stopped (every 10 minutes, every hour, once a night). Open **Extensions > Apps Script > Executions** and look at its recent runs and errors. Then run **Install triggers** again in a window signed in only to the shared account. Right after installing, *has not run yet* is normal. |
 | Any menu item: *works only for the account that owns this Service Sheet* | See the box at the start of section 2: use a private window signed in only to the shared account. |

@@ -23,16 +23,19 @@ time a job runs. A few need one more step:
 
 | What you changed | What else to do |
 |---|---|
-| Most Settings rows, and the Leaders and Categories tabs | Nothing: the next page visit, email or job uses it. |
+| Most Settings rows, and the Leaders and Categories tabs | Nothing: the next page visit, email or job uses it. (2.10: the portal keeps a copy of these tabs for up to 2 minutes; the change triggers that **Install triggers** makes forget it as soon as you edit, so with them it is at once.) |
 | Who may **open** files: the Leaders tab, or Categories **Owning organizations**, **Coordinators**, **Confidential** | Run **Service Portal > Sync sharing**. |
 | Settings **organizations** | Run **Set up** (it refreshes the Organization dropdown on the Leaders tab). |
 | A new request kind (a new **Request** row in Categories) | Run **Set up** (it makes the form, folder and sheet), then **Install triggers** (so the form files its answers), then **Sync sharing**. |
 | Anything that is written into the hub's page files: **ward_name**, **contact_email**, **web_app_url**, **preview_image_url**, **serve_short_link**, the **theme_** rows, the Christmas card dates, or the giving form | Run **Make hub files** and give the hub owner the new files. The script's own pages (`…/exec?page=…`) change at once. |
 
-**The timed jobs.** Three jobs run on their own once **Install triggers** has run:
+**The timed jobs.** Three jobs run on their own once **Install triggers** has run (it also makes,
+from 2.10, a change trigger on the Service Sheet and on the System Sheet, so a hand edit shows on
+the pages at once, and a **Make opportunity** trigger on each request sheet whose kind has an
+**Opportunity category**, so ticking it makes the draft within seconds):
 
 - **every 10 minutes** (`gpTenMinute`): sends email waiting in the Outbox, sends the leader links you ticked, recounts every role, and rewrites the **Needs help soon** tab;
-- **every hour** (`gpHourly`): ends waiting sign-ups whose date has passed, sends the day-before reminders, the 48-hour *Urgent: waiting for approval* emails and the *Still short* warnings, marks finished opportunities Past, and makes Drafts from request rows with **Make opportunity** ticked;
+- **every hour** (`gpHourly`): ends waiting sign-ups whose date has passed, sends the day-before reminders, the 48-hour *Urgent: waiting for approval* emails and the *Still short* warnings, marks finished opportunities Past, and makes Drafts from request rows with **Make opportunity** ticked that the Make opportunity trigger missed;
 - **every night at 2 am** ward time (`gpDaily`): stamps **Closed on** in the request sheets, removes requests closed 30 days ago, starts each month's new request sheet (on the 1st), clears old links and log lines, and emails *needs attention* if any Check health line is a PROBLEM.
 
 **Email allowance.** The shared Google account may send about 100 emails a day. When it runs short,
@@ -366,6 +369,23 @@ wide and short, so only a strip of the picture fits.
 health names it. It does nothing without a picture in **theme_background_url**.
 
 **After a change:** run **Make hub files** and give the hub owner the new files.
+
+### theme_background_fade (from 2.10)
+
+Optional. Washes out the **theme_background_url** picture with a pale veil of the page colour, so
+the ward name and title over the band read easily and the picture sits back like a watermark.
+
+**Fill it in** with a percent from `0%` (the picture as it is) to `90%` (nearly white), e.g. `50%`
+(a good start). The `%` sign is optional and decimals work (`50`, `37.5%`).
+
+**Blank or 0:** the picture as it is (the look before 2.10).
+
+**A value the script can't use** (`95%`, `abc`, `-10%`) is ignored, and Check health names it. It
+does nothing without a picture in **theme_background_url**. The cell is plain text, so `50%` stays
+`50%`.
+
+**After a change:** run **Make hub files** and give the hub owner the new files. The script's own
+pages show it at once.
 
 ### theme_accent
 
@@ -853,9 +873,13 @@ make and change opportunities on the leader page. Reading it is safe. One line p
 - **Created by** / **Created at**: who made it and when (`request r…` for a draft made from a
   request).
 - **Last changed by** / **Last changed at**: who changed it last and when.
-- **Show on Serve**: blank or Yes: listed on the Service Opportunities page, in *Other ways to
-  serve* and in Needs help soon. No: hidden from those lists; its own link still works. Meal posts
-  start at No (the coordinators send the link to the family and ministering sisters first).
+- **Show on Serve**: the leader page's **Show on Service Opportunities page** switch. **No**
+  (turned OFF): members can't see it yet unless we send them the link directly (this lets us hold
+  off sign-ups until the parents have approved, the baby has arrived, and the ministering circle
+  has had the chance to sign up); its own link still works. **Yes** or blank (turned ON): the rest
+  of the members see it in the Service Portal (the Service Opportunities page, *Other ways to
+  serve* and Needs help soon), but we still send out the link by Discord and email. Meal posts
+  start at No.
 - **Allergies**, **Food likes**, **Serves**, **Drop-off window**, **Drop-off**, **Coordinate with**:
   meals only; public on the post.
 - **Family emails**: meals only; the family's addresses (up to 10). Each gets the same sign-up and
@@ -923,8 +947,9 @@ Written by the nightly job: the day the row was first seen as Done or Declined. 
 
 ### Make opportunity
 
-Tick it to turn this request into a **Draft** opportunity, within the hour (the hourly job). Only
-for kinds whose Categories row has an **Opportunity category**.
+Tick it to turn this request into a **Draft** opportunity, within a few seconds (2.10: the Make
+opportunity trigger that **Install triggers** makes; the hourly job makes any it missed, within the
+hour). Only for kinds whose Categories row has an **Opportunity category**.
 
 **What the draft gets.** Nothing from the request goes on any public field:
 - most kinds: the opportunity category's Name as its title, its first owning organization, its
@@ -932,8 +957,8 @@ for kinds whose Categories row has an **Opportunity category**.
   week from today), one role *Help* for 1 person, and nothing private unless **Copy contact to
   private details** is ticked;
 - the two meals kinds: a hidden draft (*Show on Serve* No) titled from the family's names, with no
-  dates yet, the meal fields filled from the answers, the schedule they asked for in the Public
-  note, the address and the phones of the people they ticked to coordinate with in Private details
+  dates yet, the meal fields filled from the answers, a blank Public note (2.10: when meals start
+  and how often stay in the request sheet), the address and the phones of the people they ticked to coordinate with in Private details
   (the Copy contact box doesn't apply), and their emails in **Family emails**.
 
 The kind's **Notify** people who can edit the draft (or, if none can, the draft organization's Org
@@ -1030,9 +1055,13 @@ window signed in to just that account. Every item is safe to run again.
   folder goes to its readers; the System Sheet and the Service Portal folder stay private; the tabs
   only the script writes are protected. Run it after any change to Leaders, Owning organizations,
   Coordinators or Confidential. Read its **Problems** (usually an address with no Google account).
-- **Install triggers**: (re)installs the 10-minute, hourly and 2 am jobs and one trigger per request
-  form. Run it once at setup, after adding a request kind, and whenever Check health says a trigger
-  or job is missing. Always signed in as the shared account.
+- **Install triggers**: (re)installs the 10-minute, hourly and 2 am jobs, one trigger per request
+  form, and (2.10) two change triggers (Service Sheet and System Sheet) and one Make opportunity
+  trigger per request sheet whose kind has an **Opportunity category**. Google allows 20 triggers;
+  if there would be more, the last Make opportunity triggers are left out (its message says how
+  many; the hourly job makes those drafts). Run it once at setup, after adding a request kind, after
+  a new version that says so, and whenever Check health says a trigger or job is missing. Always
+  signed in as the shared account.
 - **Make hub files**: writes the page files and the `hub-sections.html` part, with the ward's
   settings filled in, into a Drive folder for the hub owner. Run it after a new version, and after
   changing any setting the hub's files carry (see *When a change takes effect*). Its message says
@@ -1074,6 +1103,10 @@ New opportunity picker (opportunities already made stay). Untick it when you nee
 kind: tick **Archived** (it leaves the Forms tab) **and** turn off **Accepting responses** in the form,
 since old links still work.
 
+**Washing out the band picture** (from 2.10). Settings **theme_background_fade**: `50%` (up to
+`90%`; blank or `0` is the picture as it is). Run **Make hub files** and give the hub owner the new
+files.
+
 **Moving the band picture so the right part shows** (from 2.9.2). Settings
 **theme_background_position**: `bottom` (or `top`, or a percent like `85%`). Run **Make hub files**
 and give the hub owner the new files; the script's own pages change at once.
@@ -1081,7 +1114,8 @@ and give the hub owner the new files; the script's own pages change at once.
 **A new leader.** Add their Leaders row (Name, Email, Calling, Organization, the right boxes), tick
 **Send leader link**, and run **Sync sharing**. The link arrives within 10 minutes.
 
-**A released leader.** Delete their Leaders row (their links stop at once), take their address out
+**A released leader.** Delete their Leaders row (their links stop at once; within 2 minutes if the
+change triggers aren't installed), take their address out
 of any Categories **Coordinators**, **Approvers**, **Also warn**, **Notify** and **Sign-up notices
 to**, and out of Settings **default_approvers** / **admin_alerts_to**, then run **Sync sharing**.
 

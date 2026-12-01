@@ -105,7 +105,7 @@ class FakeRange {
   constructor(sheet, r, c, nr = 1, nc = 1) {
     if (r < 1 || c < 1 || nr < 1 || nc < 1) throw new Error(`bad range ${r},${c},${nr},${nc}`);
     // Rows and (2.9.1 review round 1) columns: a range past the sheet's last one can't be used.
-    if (r + nr - 1 > sheet.getMaxRows() || c + nc - 1 > sheet.getMaxColumns()) {
+    if (r + nr - 1 > sheet._maxRows() || c + nc - 1 > sheet.getMaxColumns()) {
       throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
     }
     Object.assign(this, { sheet, r, c, nr, nc });
@@ -161,6 +161,7 @@ class FakeRange {
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) fn(this.r + i, this.c + j);
   }
   setNumberFormat(fmt) {
+    this.sheet.ss.counters.formats++;
     this.forEachCell((r, c) => this.sheet.formats.set(`${r},${c}`, fmt));
     return this;
   }
@@ -308,12 +309,20 @@ export class FakeSheet {
     return this.ss;
   }
   getLastRow() {
+    this.ss.counters.meta++;
+    return this._lastRow();
+  }
+  _lastRow() {
     for (let r = this.data.length; r >= 1; r--) {
       if (this.data[r - 1].some((v) => v !== '' && v !== undefined)) return r;
     }
     return 0;
   }
   getLastColumn() {
+    this.ss.counters.meta++;
+    return this._lastCol();
+  }
+  _lastCol() {
     let max = 0;
     this.data.forEach((row) => {
       for (let c = row.length; c >= 1; c--) {
@@ -326,6 +335,10 @@ export class FakeSheet {
     return max;
   }
   getMaxRows() {
+    this.ss.counters.meta++;
+    return this._maxRows();
+  }
+  _maxRows() {
     return Math.max(this.maxRows, this.data.length);
   }
   /** A new Google sheet has 26 columns; insertColumnsAfter adds more (2.9.1: recorded). */
@@ -341,10 +354,10 @@ export class FakeSheet {
     return new FakeRange(this, r, c, nr, nc);
   }
   getDataRange() {
-    return new FakeRange(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn()));
+    return new FakeRange(this, 1, 1, Math.max(1, this._lastRow()), Math.max(1, this._lastCol()));
   }
   appendRow(values) {
-    const r = this.getLastRow() + 1;
+    const r = this._lastRow() + 1;
     if (r > this.maxRows) this.maxRows = r;
     values.forEach((v, j) => this.write(r, j + 1, v));
     this.ss.counters.writes++;
@@ -362,7 +375,7 @@ export class FakeSheet {
   }
   insertRowsAfter(after, n) {
     if (after < this.data.length) this.data.splice(after, 0, ...Array.from({ length: n }, () => []));
-    this.maxRows = this.getMaxRows() + n;
+    this.maxRows = this._maxRows() + n;
     return this;
   }
   setFrozenRows(n) {
@@ -408,7 +421,9 @@ export class FakeSpreadsheet {
     this.id = id;
     this.name = name;
     this.sheets = [];
-    this.counters = { reads: 0, writes: 0, deletes: 0 };
+    // 2.10: meta counts getLastRow / getLastColumn / getMaxRows / getSheetByName (each a Sheets
+    // call in Apps Script); formats counts setNumberFormat.
+    this.counters = { reads: 0, writes: 0, deletes: 0, meta: 0, formats: 0 };
     this.toasts = [];
   }
   getId() {
@@ -424,13 +439,14 @@ export class FakeSpreadsheet {
     return `https://docs.example.test/spreadsheets/d/${this.id}/edit`;
   }
   getSheetByName(n) {
+    this.counters.meta++;
     return this.sheets.find((s) => s.name === n) || null;
   }
   getSheets() {
     return this.sheets.slice();
   }
   insertSheet(n) {
-    if (this.getSheetByName(n)) throw new Error(`A sheet with the name "${n}" already exists.`);
+    if (this.sheets.some((x) => x.name === n)) throw new Error(`A sheet with the name "${n}" already exists.`);
     const s = new FakeSheet(this, n);
     this.sheets.push(s);
     return s;
@@ -446,7 +462,7 @@ export class FakeSpreadsheet {
   }
   /** Test helper: the tab's values as objects keyed by header (raw, apostrophes kept). */
   rowsOf(name) {
-    const sh = this.getSheetByName(name);
+    const sh = this.sheets.find((s) => s.name === name) || null;
     if (!sh) return [];
     const [head = [], ...rest] = sh.raw();
     return rest

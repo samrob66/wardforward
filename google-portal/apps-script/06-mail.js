@@ -103,7 +103,7 @@ function budgetAllows_(priority, reserve) {
  * notice nobody waits for at a page goes straight into the Outbox, as an email over the budget
  * does, and the ten-minute job sends it (up to 10 minutes later).
  */
-function sendOrQueue_(msg) {
+function sendOrQueue_(msg, outboxRows) {
   var s = settings_();
   var to = String(msg.to == null ? '' : msg.to).trim();
   if (!isEmail(to)) {
@@ -136,7 +136,7 @@ function sendOrQueue_(msg) {
     return 'dropped';
   }
   if (route.how === 'redirected') log_('mail queued', to + ' | ' + msg.subject + ' | redirected to test address');
-  systemTab_(SYS_TAB.outbox).append({
+  var row = {
     Id: newId_('m'),
     'Queued at': nowLocal_(),
     To: route.to,
@@ -146,7 +146,10 @@ function sendOrQueue_(msg) {
     Priority: priority,
     Status: 'Queued',
     Error: error,
-  });
+  };
+  // 2.10: sendAll_ collects a call's queued emails and adds them to the Outbox in one go.
+  if (outboxRows) outboxRows.push(row);
+  else systemTab_(SYS_TAB.outbox).append(row);
   return 'queued';
 }
 

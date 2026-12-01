@@ -54,6 +54,14 @@ with the Categories Name only; spec
 `GP.busyCall` in `pages/gp.js`; and Settings `theme_background_position` for the top band; spec
 `docs/superpowers/specs/2026-11-30-google-portal-busy-buttons-design.md`, decision 33):
 `docs/superpowers/plans/2026-11-30-google-portal-2.9.2-busy-buttons.md`.
+2.10 plan (faster answers: a per-call table, properties and quota memo, a batched Log, notices to
+leaders through the Outbox, Settings / Leaders / Categories / token look-ups cached across calls
+with `gpOnSheetChange`, the leader page's one `boot` call and device list, the public post
+answer cached; and Sam's additions: Make opportunity at once through `gpOnRequestEdit`, the Show
+on Serve wording, Pick days first, meals drafts with a blank Public note, Settings
+`theme_background_fade`, a Leader sign-in link; spec
+`docs/superpowers/specs/2026-11-30-google-portal-speed-design.md`, decision 34):
+`docs/superpowers/plans/2026-11-30-google-portal-2.10-speed.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
@@ -63,7 +71,7 @@ with the Categories Name only; spec
 
 | Path | What |
 |---|---|
-| `apps-script/NN-*.js` | The Apps Script source, one concern per file, loaded in numeric order into one global scope |
+| `apps-script/NN-*.js` | The Apps Script source, one concern per file, loaded in numeric order into one global scope (`03b-cache.js`, 2.10: the cross-call cache, sorts between 03 and 04) |
 | `apps-script/appsscript.json` | The manifest (V8, Drive v3 advanced service, web app as the owner for anyone) |
 | `pages/*.html`, `gp.css`, `gp.js` | The serve, post, confirm (confirm / withdraw / cancel links), leader and me (My sign-ups) pages and their shared look and code |
 | `pages/qr.js` | The vendored QR encoder (MIT, an ES5 port of uqr) for the leader page's Forms tab; the build inlines it into `leader.html` only (`<!-- GP:JS+QR -->`) |
@@ -134,7 +142,11 @@ with the Categories Name only; spec
   scripts and fails on a script call outside it that isn't on its short list of load and
   background calls.
 - Every sheet write goes through `table_()` in `03-store.js` (columns by header name, formula
-  text neutralized, dates kept as text).
+  text neutralized, dates kept as text). 2.10: `tabOf_` remembers each tab for the execution
+  (one read until a write, a header change or the script lock drops it), and every write to
+  Settings, Leaders, Categories, Tokens, Posts, Slots or Sign-ups bumps that tab's cache stamp
+  (`03b-cache.js`) at once and again after the lock is let go. A test counts the main actions'
+  Sheets calls (`test/sheets-call-counts.test.mjs`) and fails if they grow back.
 - Every answer on a request form is kept (2.9.1): a question the ward added by hand gets a
   column of its own at the end of the request sheet, found again by its header note
   (`Form question: <title>`), never one of the portal's own columns. Set up never changes a form
