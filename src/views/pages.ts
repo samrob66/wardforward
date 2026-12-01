@@ -171,6 +171,7 @@ export function renderWardPage(o: {
   notice?: string;
   error?: string;
   showService?: boolean; // manages, coordinates or may create in a service category
+  themeLink?: boolean; // superadmins: the "Theme" settings card (the route passes it)
   serviceSettings?: { serve_short_url: string | null; help_short_url: string | null; serve_section_on: number; help_section_on: number };
   startHere?: StartHere; // the Executive Secretary's setup steps (card at the top)
 }): string {
@@ -322,7 +323,14 @@ export function renderWardPage(o: {
       ${portalsHtml}
       ${joinsHtml}
       ${membersHtml}
-      ${timezoneHtml}
+      ${timezoneHtml}${
+        isSuper && o.themeLink
+          ? `
+      <h2>Theme</h2>
+      <div class="card"><p style="margin-top:0">Your ward’s look on its public pages: band picture, accent colour, fonts and icon.</p>
+        <a class="btn sm" href="/w/${esc(ward.id)}/theme">Theme</a></div>`
+          : ''
+      }
       ${serviceSettingsHtml}
       ${inviteForm}
       ${invitesHtml}

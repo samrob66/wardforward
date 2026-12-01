@@ -225,6 +225,74 @@ export function fontFiles(): string[] {
   return [...out].sort();
 }
 
+// ---------------------------------------------------------------- the Theme form
+
+export type PictureChoice =
+  | { kind: 'keep' }
+  | { kind: 'remove' }
+  | { kind: 'new'; type: string; bytes: Uint8Array; hash: string };
+
+export interface ThemeChoice {
+  accent: string | null;
+  fonts: FontPairId | null;
+  position: BandPosition;
+  fade: number;
+  band: PictureChoice;
+  icon: PictureChoice;
+}
+
+export const MSG_NOT_HEX = 'That colour isn’t a hex colour like #1d5c3a.';
+export const MSG_FONTS = 'Pick one of the font choices.';
+export const MSG_POSITION = 'Pick top, center or bottom for the band picture.';
+export const MSG_FADE = 'The fade must be a whole number from 0 to 90.';
+
+function field(b: Record<string, unknown>, name: string): string {
+  const v = b[name];
+  return typeof v === 'string' ? v : '';
+}
+
+async function pictureChoice(b: Record<string, unknown>, kind: 'band' | 'icon'): Promise<PictureChoice | { error: string }> {
+  const f = b[kind];
+  // An empty file input (nothing chosen) arrives as a 0-byte File, or not at all.
+  if (f instanceof File && f.size > 0) {
+    const c = await checkUpload(kind, f);
+    return c.ok ? { kind: 'new', type: c.type, bytes: c.bytes, hash: c.hash } : { error: c.error };
+  }
+  return field(b, `${kind}_remove`) === '1' ? { kind: 'remove' } : { kind: 'keep' };
+}
+
+// Every field of the Theme form (save and preview), checked before anything is written. Blank
+// accent / WardForward's fonts = NULL; blank position = center; blank fade = 0.
+export async function parseThemeForm(b: Record<string, unknown>): Promise<{ ok: true; choice: ThemeChoice } | { ok: false; error: string }> {
+  const rawAccent = field(b, 'accent').trim();
+  let accent: string | null = null;
+  if (rawAccent) {
+    accent = parseHexColor(rawAccent);
+    if (!accent) return { ok: false, error: MSG_NOT_HEX };
+    const e = accentError(accent);
+    if (e) return { ok: false, error: e };
+  }
+  const rawFonts = field(b, 'fonts').trim();
+  if (rawFonts && !isFontPairId(rawFonts)) return { ok: false, error: MSG_FONTS };
+  const fonts = rawFonts ? (rawFonts as FontPairId) : null;
+  const rawPos = field(b, 'band_position').trim() || 'center';
+  if (!(BAND_POSITIONS as readonly string[]).includes(rawPos)) return { ok: false, error: MSG_POSITION };
+  const rawFade = field(b, 'band_fade').trim() || '0';
+  if (!/^\d{1,2}$/.test(rawFade) || Number(rawFade) > FADE_MAX) return { ok: false, error: MSG_FADE };
+  const band = await pictureChoice(b, 'band');
+  if ('error' in band) return { ok: false, error: band.error };
+  const icon = await pictureChoice(b, 'icon');
+  if ('error' in icon) return { ok: false, error: icon.error };
+  return { ok: true, choice: { accent, fonts, position: rawPos as BandPosition, fade: Number(rawFade), band, icon } };
+}
+
+// A checked upload as a data: URL (the preview shows an unsaved picture without storing it).
+export function dataUrl(type: string, bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${type};base64,${btoa(bin)}`;
+}
+
 // ---------------------------------------------------------------- uploads
 
 export const BAND_MAX_BYTES = 2 * 1024 * 1024;

@@ -4,7 +4,10 @@ import type { AppEnv, PortalData } from './types';
 import { normalizeSlug } from './lib/slug';
 import { getWardByPrefix, getPublicSpace, getPortalCards } from './lib/db';
 import { normalizeHttpUrl } from './lib/urls';
-import { isBandType, isThemeHash, themeFor, themeObjectKey } from './lib/theme';
+import {
+  dataUrl, isBandType, isThemeHash, parseThemeForm, themeFor, themeObjectKey, type PictureChoice, type WardTheme,
+} from './lib/theme';
+import { PREVIEW_BANNER, renderThemePreviewError, renderThemeSettings } from './views/themeSettings';
 import { renderPortal } from './views/portal';
 import { renderPortalPrint, isPrintSize, type PrintSize } from './views/portalprint';
 import { notFoundPage } from './views/notfound';
@@ -331,6 +334,7 @@ appSite.get('/w/:wardId', requireAuth(), async (c) => {
       user, ward, role, joins, spaces, invites, members, portals, publicPortal,
       appUrl: c.env.APP_URL, notice, error, showService: await hasServiceRole(c.env, ward.id, user.id),
       serviceSettings: serviceSettings ?? undefined,
+      themeLink: isSuper,
       startHere: await loadStartHere(c.env, ward.id, user.id),
     }),
   );
@@ -401,6 +405,122 @@ appSite.post('/w/:wardId/service-links', requireAuth(), async (c) => {
     .bind(serve.url, help.url, String(b.serve_section_on ?? '') === '1' ? 1 : 0, String(b.help_section_on ?? '') === '1' ? 1 : 0, ward.id)
     .run();
   return c.redirect(`/w/${ward.id}?ok=1`, 302);
+});
+
+// --- Ward theme (spec 2026-12-01-wardforward-ward-themes-design.md). Superadmin only. ---
+async function themeCtx(c: Context<AppEnv>) {
+  const user = c.get('user')!;
+  const ward = await getWardById(c.env, c.req.param('wardId') ?? '');
+  if (!ward) return c.html(notFoundPage(c.req.param('wardId') ?? ''), 404);
+  if ((await wardRole(c.env, ward.id, user.id)) !== 'superadmin') return c.text('Forbidden', 403);
+  return { user, ward };
+}
+
+// There is no audit table (SCHEMA.md "Audit log"): the row keeps who and when
+// (theme_updated_at/by) and each change logs one structured line to Workers Logs.
+function auditTheme(action: 'ward.theme.update' | 'ward.theme.reset', wardId: string, userId: string): void {
+  console.log(JSON.stringify({ audit: action, wardId, userId }));
+}
+
+appSite.get('/w/:wardId/theme', requireAuth(), async (c) => {
+  const ctx = await themeCtx(c);
+  if (ctx instanceof Response) return ctx;
+  return c.html(
+    renderThemeSettings({
+      user: ctx.user, ward: ctx.ward, theme: themeFor(ctx.ward), ok: !!c.req.query('ok'), err: c.req.query('err') || undefined,
+    }),
+  );
+});
+
+appSite.post('/w/:wardId/theme', requireAuth(), async (c) => {
+  const ctx = await themeCtx(c);
+  if (ctx instanceof Response) return ctx;
+  const { ward, user } = ctx;
+  const back = `/w/${ward.id}/theme`;
+  // Everything is checked first; on any error nothing is written to D1 or R2.
+  const parsed = await parseThemeForm((await c.req.parseBody()) as Record<string, unknown>);
+  if (!parsed.ok) return c.redirect(`${back}?err=${encodeURIComponent(parsed.error)}`, 302);
+  const ch = parsed.choice;
+  const next = (p: PictureChoice, curHash: string | null, curType: string | null) =>
+    p.kind === 'new' ? { hash: p.hash, type: p.type } : p.kind === 'remove' ? { hash: null, type: null } : { hash: curHash, type: curType };
+  const band = next(ch.band, ward.theme_band_hash, ward.theme_band_type);
+  const icon = next(ch.icon, ward.theme_icon_hash, 'image/png');
+  const added: string[] = []; // new objects (not one the row already points at)
+  try {
+    for (const [kind, p] of [['band', ch.band], ['icon', ch.icon]] as const) {
+      if (p.kind !== 'new') continue;
+      const key = themeObjectKey(ward.id, kind, p.hash);
+      const had = (kind === 'band' ? ward.theme_band_hash : ward.theme_icon_hash) === p.hash;
+      await c.env.FILES.put(key, p.bytes, { httpMetadata: { contentType: p.type } });
+      if (!had) added.push(key);
+    }
+    await c.env.DB.prepare(
+      `UPDATE wards SET theme_accent = ?, theme_fonts = ?, theme_band_hash = ?, theme_band_type = ?, theme_band_position = ?,
+              theme_band_fade = ?, theme_icon_hash = ?, theme_updated_at = datetime('now'), theme_updated_by_user_id = ?,
+              updated_at = datetime('now')
+        WHERE id = ?`,
+    )
+      .bind(ch.accent, ch.fonts, band.hash, band.type, ch.position, ch.fade, icon.hash, user.id, ward.id)
+      .run();
+  } catch (e) {
+    // Don't leave a new picture behind that no row points at.
+    for (const k of added) await c.env.FILES.delete(k).catch(() => undefined);
+    throw e;
+  }
+  // Only after the row points at the new pictures: delete the replaced / removed ones.
+  if (ward.theme_band_hash && ward.theme_band_hash !== band.hash) {
+    await c.env.FILES.delete(themeObjectKey(ward.id, 'band', ward.theme_band_hash));
+  }
+  if (ward.theme_icon_hash && ward.theme_icon_hash !== icon.hash) {
+    await c.env.FILES.delete(themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
+  }
+  auditTheme('ward.theme.update', ward.id, user.id);
+  return c.redirect(`${back}?ok=1`, 302);
+});
+
+appSite.post('/w/:wardId/theme/reset', requireAuth(), async (c) => {
+  const ctx = await themeCtx(c);
+  if (ctx instanceof Response) return ctx;
+  const { ward, user } = ctx;
+  await c.env.DB.prepare(
+    `UPDATE wards SET theme_accent = NULL, theme_fonts = NULL, theme_band_hash = NULL, theme_band_type = NULL,
+            theme_band_position = NULL, theme_band_fade = NULL, theme_icon_hash = NULL, theme_updated_at = datetime('now'),
+            theme_updated_by_user_id = ?, updated_at = datetime('now')
+      WHERE id = ?`,
+  )
+    .bind(user.id, ward.id)
+    .run();
+  if (ward.theme_band_hash) await c.env.FILES.delete(themeObjectKey(ward.id, 'band', ward.theme_band_hash));
+  if (ward.theme_icon_hash) await c.env.FILES.delete(themeObjectKey(ward.id, 'icon', ward.theme_icon_hash));
+  auditTheme('ward.theme.reset', ward.id, user.id);
+  return c.redirect(`/w/${ward.id}/theme?ok=1`, 302);
+});
+
+// The ward's real public portal with the posted (unsaved) choices. Writes nothing: a newly
+// chosen picture is checked exactly like a saved one and shown as a data: URL.
+appSite.post('/w/:wardId/theme/preview', requireAuth(), async (c) => {
+  const ctx = await themeCtx(c);
+  if (ctx instanceof Response) return ctx;
+  const { ward, user } = ctx;
+  c.header('X-Robots-Tag', 'noindex');
+  const parsed = await parseThemeForm((await c.req.parseBody()) as Record<string, unknown>);
+  if (!parsed.ok) return c.html(renderThemePreviewError({ user, ward, err: parsed.error }), 400);
+  const data = await loadPortal(c, ward.prefix);
+  if (!data) {
+    return c.html(renderThemePreviewError({ user, ward, err: 'Your public portal isn’t published, so there is nothing to preview.' }), 400);
+  }
+  const ch = parsed.choice;
+  const saved = themeFor(ward);
+  const pictureUrl = (p: PictureChoice, savedUrl: string | null) =>
+    p.kind === 'new' ? dataUrl(p.type, p.bytes) : p.kind === 'remove' ? null : savedUrl;
+  const bandUrl = pictureUrl(ch.band, saved?.band?.url ?? null);
+  const iconUrl = pictureUrl(ch.icon, saved?.iconUrl ?? null);
+  const theme: WardTheme | null =
+    ch.accent || ch.fonts || bandUrl || iconUrl
+      ? { wardId: ward.id, accent: ch.accent, fonts: ch.fonts, band: bandUrl ? { url: bandUrl, position: ch.position, fade: ch.fade } : null, iconUrl }
+      : null;
+  const html = renderPortal({ ...data, theme }).replace('\n</body>', `\n  ${PREVIEW_BANNER}\n</body>`);
+  return c.html(html);
 });
 
 // --- Portal sections (spec §8): whoever manages the public portal arranges its sections ---
