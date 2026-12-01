@@ -314,6 +314,11 @@ function isThemeImageUrl_(v) {
   return u.length <= 500 && /^https:\/\/[^\s"'()<>\\]+$/i.test(u);
 }
 
+/** A Help PDF address (2.12, decision 40): the same plain https rule as a theme picture. */
+function isHelpPdfUrl_(v) {
+  return isThemeImageUrl_(v);
+}
+
 function isThemeColour_(v) {
   return /^#[0-9a-fA-F]{6}$/.test(String(v == null ? '' : v).trim());
 }
@@ -368,7 +373,7 @@ function themeBandFade_(v) {
 var THEME_VEIL_RGB = '238, 240, 237';
 
 function themeOf_(s) {
-  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, icon: '', leaderBanner: '', problems: [] };
+  var t = { bg: '', accent: '', font: '', headingFont: '', backgroundPosition: '', fade: 0, icon: '', leaderBanner: '', helpLeaderPdf: '', helpSettingsPdf: '', problems: [] };
   var val = function (k) {
     return String(s[k] == null ? '' : s[k]).trim();
   };
@@ -389,6 +394,13 @@ function themeOf_(s) {
     if (isThemeImageUrl_(banner)) t.leaderBanner = banner;
     else t.problems.push('leader_banner_url must be a full https address of a picture (no spaces or quotes); it is ignored.');
   }
+  // 2.12 (decision 40): Help's PDF links, checked like the pictures.
+  [['leader_guide_url', 'helpLeaderPdf'], ['settings_manual_url', 'helpSettingsPdf']].forEach(function (p) {
+    var u = val(p[0]);
+    if (!u) return;
+    if (isHelpPdfUrl_(u)) t[p[1]] = u;
+    else t.problems.push(p[0] + ' must be a full https address (no spaces or quotes); it is ignored.');
+  });
   var pos = val('theme_background_position');
   if (pos) {
     t.backgroundPosition = themeBandPosition_(pos);
@@ -558,6 +570,9 @@ function renderPage_(name, s, fallback) {
     PREVIEW_IMAGE: s.preview_image_url || '',
     FALLBACK: !!fallback,
     PAGE_TITLE: PAGE_TITLES[name] || '',
+    // 2.12: Help's PDF links (only the leader page has the placeholders), checked in themeOf_.
+    HELP_LEADER_PDF: name === 'leader' ? theme.helpLeaderPdf : '',
+    HELP_SETTINGS_PDF: name === 'leader' ? theme.helpSettingsPdf : '',
   });
   // 2.11.1: the breadcrumb back to the hub, then (leader only) the banner, drawn here like the
   // theme so Make hub files carries them, each with its own <style> only when it is set (blank:

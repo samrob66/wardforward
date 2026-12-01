@@ -120,9 +120,8 @@ describe('leader_banner_url (2.11.1)', () => {
     for (const name of ['serve.html', 'post.html', 'me.html', 'confirm.html', 'hub-sections.html']) expect(file(name)).not.toContain('gp-leader-banner');
   });
 
-  it('GP_VERSION is phase-2.11.1: the upgrade from phase-2.11 adds the row as plain text with its note', () => {
+  it('GP_VERSION is at least phase-2.11.1: the upgrade from phase-2.11 adds the row as plain text with its note', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.11.1');
     expect(versionAtLeast(gp.GP_VERSION, 'phase-2.11.1')).toBe(true);
     const keys = gp.SETTINGS_ROWS.map((r) => r[0]);
     expect(keys.indexOf('leader_banner_url')).toBe(keys.indexOf('theme_icon_url') + 1);

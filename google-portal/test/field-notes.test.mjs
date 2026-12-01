@@ -49,7 +49,7 @@ describe('the FIELD_NOTES table', () => {
   it('uses only invented addresses and hosts', () => {
     const all = JSON.stringify(N);
     for (const m of all.match(/[^\s"'<>(),;]+@[^\s"'<>(),;]+/g) || []) expect(m).toMatch(/@[a-z0-9.-]*example\.test$/);
-    for (const m of all.match(/https?:\/\/[^/\s"']+/g) || []) expect(m).toMatch(/(example\.test|zippa\.run|script\.google\.com|docs\.google\.com)$/);
+    for (const m of all.match(/https?:\/\/[^/\s"']+/g) || []) expect(m).toMatch(/(example\.test|zippa\.run|script\.google\.com|docs\.google\.com|drive\.google\.com)$/);
     expect(all).not.toMatch(/mapleton|m44/i);
   });
 });
