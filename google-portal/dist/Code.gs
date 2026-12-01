@@ -15,7 +15,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.10.2';
+var GP_VERSION = 'phase-2.11';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -148,7 +148,7 @@ var SERVICE_HEADERS = {
   Settings: ['Key', 'Value', 'Help'],
   Leaders: ['Name', 'Email', 'Calling', 'Organization', 'Bishopric', 'Ward council', 'Org editor', 'Coordinator', 'Send leader link', 'Link sent'],
   Categories: ['Id', 'Name', 'Icon', 'Kind', 'Owning organizations', 'Default audiences', 'Coordinators', 'Any ward council may create', 'Confidential', 'Warn hours', 'Also warn', 'Discord', 'Archived', 'Notify', 'On Help page', 'On Serve page', 'Opportunity category', 'Approvers', 'Picture', 'Sign-up notices to'],
-  Posts: ['Post id', 'Public id', 'Organization', 'Category', 'Title', 'Audiences', 'Public note', 'Private details', 'Cancel cutoff hours', 'Status', 'Created by', 'Created at', 'Last changed by', 'Last changed at', 'Show on Serve', 'Allergies', 'Food likes', 'Serves', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Family emails', 'Progress'],
+  Posts: ['Post id', 'Public id', 'Organization', 'Category', 'Title', 'Audiences', 'Public note', 'Private details', 'Cancel cutoff hours', 'Status', 'Created by', 'Created at', 'Last changed by', 'Last changed at', 'Show on Serve', 'Allergies', 'Food likes', 'Serves', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Family emails', 'Progress', 'Discord message'],
   Slots: ['Slot id', 'Post id', 'Date', 'Start', 'End', 'Role', 'Needed', 'Role note', 'Bringing prompt', 'Filled', 'Waiting'],
   'Sign-ups': ['Sign-up id', 'Post id', 'Slot id', 'Email', 'Name', 'Child first name', 'Bringing', 'Status', 'Signed up at', 'Reminded at', 'Details sent at', 'Over limit', 'Removed by', 'Cancelled at'],
   Volunteers: ['Email', 'Name', 'Status', 'Decided by', 'Decided at', 'First post', 'Email confirmed at'],
@@ -219,7 +219,7 @@ var TIME_COLS = ['Start', 'End'];
 var LOCAL_DT_COLS = ['Created at', 'Last changed at', 'Signed up at', 'Reminded at', 'Details sent at', 'Cancelled at', 'Decided at', 'Email confirmed at', 'Link sent', 'Expires', 'Created', 'Queued at', 'At', 'Received', 'Added at'];
 var MONTH_COLS = ['Month'];
 /** Free text kept as typed (no date or number guessing by Sheets). */
-var TEXT_COLS = ['Show on Serve', 'Food likes', 'Serves', 'Family emails', 'Progress', 'Meals for', "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Boy, girl or surprise', 'Adult name', 'Adult phone', 'Adult email', 'Second adult name', 'Second adult phone', 'Second adult email', 'Address', 'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone', 'Adults', 'Kids', 'Allergies', 'Favorite foods', "Baby's name", 'Gender', 'Photo link', 'Picture', 'Sign-up notices to', 'Name', 'Email', 'Title', 'Public note', 'Private details', 'Role', 'Role note', 'Bringing prompt', 'Bringing', 'Child first name', 'Phone or email', 'Note', 'Leader note', 'Assigned to', 'To', 'Subject', 'Html', 'Text', 'Detail', 'Created by', 'Last changed by', 'Removed by', 'Decided by', 'Hash', 'Public id', 'Notify', 'Offer', 'Link', 'First post', 'Key', 'Posted as', 'Opportunity category', 'Approvers', 'Added by'];
+var TEXT_COLS = ['Show on Serve', 'Food likes', 'Serves', 'Family emails', 'Progress', 'Meals for', "Mom's name", "Mom's phone", "Mom's email", "Dad's name", "Dad's phone", "Dad's email", 'Boy, girl or surprise', 'Adult name', 'Adult phone', 'Adult email', 'Second adult name', 'Second adult phone', 'Second adult email', 'Address', 'Meals start', 'How often', 'Specific dates', 'Drop-off window', 'Drop-off', 'Coordinate with', 'Other contact name', 'Other contact phone', 'Adults', 'Kids', 'Allergies', 'Favorite foods', "Baby's name", 'Gender', 'Photo link', 'Picture', 'Sign-up notices to', 'Name', 'Email', 'Title', 'Public note', 'Private details', 'Role', 'Role note', 'Bringing prompt', 'Bringing', 'Child first name', 'Phone or email', 'Note', 'Leader note', 'Assigned to', 'To', 'Subject', 'Html', 'Text', 'Detail', 'Created by', 'Last changed by', 'Removed by', 'Decided by', 'Hash', 'Public id', 'Notify', 'Offer', 'Link', 'First post', 'Key', 'Posted as', 'Opportunity category', 'Approvers', 'Added by', 'Discord message'];
 var CHECKBOX_COLS = ['Bishopric', 'Ward council', 'Org editor', 'Coordinator', 'Send leader link', 'Any ward council may create', 'Confidential', 'Discord', 'Archived', 'On Help page', 'On Serve page', 'Make opportunity', 'Copy contact to private details', 'Shared with RS'];
 
 /** Settings rows: [key, default, help]. */
@@ -241,7 +241,7 @@ var SETTINGS_ROWS = [
   ['signup_limit_per_day', 80, 'Most sign-up attempts accepted in one day, all posts together (refused and repeated ones count too).'],
   ['confirm_limit_per_day', 20, 'Most confirm-your-address emails sent in one day, all addresses together.'],
   ['organizations', 'Bishopric, Elders Quorum, Relief Society, Young Men, Young Women, Primary, Sunday School, Ward Mission, Temple and Family History, Activities', 'Organizations, separated by commas.'],
-  ['discord', 'off', 'Discord announcements (phase 2). Leave off.'],
+  ['discord', 'off', "on: categories with the Discord box ticked and a channel set (Service Portal > Discord: set a category's channel…) post each new opportunity there. off: nothing new is posted."],
   ['theme_background_url', '', 'Optional background picture for every portal page: a full https address, e.g. the hub\'s own background image. Blank: plain background.'],
   ['theme_icon_url', '', 'Optional page icon (the browser tab and Add to Home Screen): a full https address of a square PNG, at least 180 x 180, with a solid background. Blank: no icon. Run Make hub files after a change.'],
   ['theme_background_position', '', 'Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom), e.g. 85%. Blank: the middle.'],
@@ -286,7 +286,12 @@ var FIELD_NOTES = {
     signup_limit_per_day: ['Most sign-up attempts accepted in one day, all posts together (refused and repeated ones count).', 'Default 80.', 'Example: 80'],
     confirm_limit_per_day: ['Most "Please confirm your email" messages in one day (first-timers).', 'Default 20.', 'Example: 20'],
     organizations: ['The ward\'s organizations, separated by commas. Feeds the Leaders and Categories dropdowns.', 'Starts with the usual list.', 'Example: Bishopric, Elders Quorum, Relief Society, Primary'],
-    discord: ['Discord announcements. Not used yet.', 'Leave off.', 'Example: off'],
+    discord: [
+      "on: categories with the Discord box ticked and a channel set (Service Portal > Discord: set a category's channel…) post each new opportunity to that channel and update it as spots fill.",
+      'off: nothing new is posted; messages already posted keep updating until the opportunity ends.',
+      'The channel is set from the Service Portal menu, not in the sheet (its address is a password).',
+      'Example: on',
+    ],
     theme_background_url: ['Optional picture for the band across the top of every page (https).', 'Blank: plain band.', 'Example: https://rb1.example.test/background.png'],
     theme_icon_url: ['Optional (2.10.2): the page icon, shown as the browser-tab icon and the Add to Home Screen icon. A full https address of a square PNG at least 180 × 180 with a solid (not transparent) background, since iPhones fill transparent corners with black.', 'Blank: no icon. A bad value: Check health says so and no icon is shown. Run Make hub files after a change.', 'Example: https://rb1.example.test/icon-180.png'],
     theme_background_position: ['Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom).', 'Blank: the middle (center). A bad value: Check health says so and the middle is used.', 'Example: bottom, or 85%'],
@@ -329,7 +334,12 @@ var FIELD_NOTES = {
       Confidential: ['Request rows: only the bishopric and that kind\'s Coordinators read it (Christmas, Other).', 'Unticked: owning organizations\' leaders read it too.', 'Example: ticked'],
       'Warn hours': ['Hours before a date to warn when a role is still short.', 'Blank: 48. 0 turns warnings off.', 'Example: 72'],
       'Also warn': ['More emails for the "Still short" warning, commas.', 'Blank: only the Coordinators. With Coordinators blank too, nobody is warned.', 'Example: brother.clerk@example.test'],
-      Discord: ['Discord announcements for this category. Not used yet.', 'Leave unticked.', 'Example: ticked'],
+      Discord: [
+        "Opportunity rows: ticked (with Settings discord on and a channel set from Service Portal > Discord: set a category's channel…) posts each new opportunity in this category to its Discord channel and updates it as spots fill.",
+        'Unticked: nothing new is posted; messages already posted keep updating until the opportunity ends.',
+        'The channel is set from the Service Portal menu, not in the sheet (its address is a password).',
+        'Example: ticked',
+      ],
       Archived: ['Tick to retire a category: it disappears from pickers, pages and forms; its history stays.', 'Unticked: in use.', 'Example: ticked'],
       Notify: ['Request rows: who gets the short "New ... request" email. Bishop, Owners, Coordinators or emails, commas.', 'Blank: everyone who can open the folder.', 'Example: Bishop, brother.counselor@example.test'],
       'On Help page': ['Not used since 2.7 (there is no public Request Help page; leaders share request forms from the leader page Forms tab).', 'Leave blank.'],
@@ -368,6 +378,11 @@ var FIELD_NOTES = {
       'Coordinate with': ['Meals: first names of the family members to coordinate with, public. Their phones are in Private details.', 'Blank: nobody named.', 'Example: Anna and Ben'],
       'Family emails': ['Meals: the family\'s addresses, commas. Each gets an email for every sign-up and cancellation (first name, date, role).', 'Blank: no family emails.', 'Example: anna.sample@example.test'],
       Progress: ['The post\'s progress checklist (who ticked what, and when), kept by the script. Change it on the leader page.', 'Blank: nothing ticked yet.', 'Example: {"parents_reviewed":{"by":"Sister Example","at":"2026-12-01 10:00"}}'],
+      'Discord message': [
+        'Script only: which Discord message shows this opportunity (message id and state, never the channel address).',
+        'Blank: not posted to Discord.',
+        'Example: {"cat":"meals","id":"1234567890","fp":"3f9a0c1d2b4e5f60","state":"live"}',
+      ],
     },
     Slots: {
       'Slot id': ['One date and role of an opportunity. The script writes this tab.', 'Example: s1a2b3'],
@@ -602,6 +617,15 @@ var MEAL_CATEGORIES = [
  */
 var CONFIDENTIAL_WHO = { christmas: 'the bishopric and the Christmas gift coordinators' };
 var CONFIDENTIAL_WHO_DEFAULT = 'the bishopric and the people they name';
+
+/**
+ * Discord (2.11, decision 38): at most callsPerRun Discord calls per 10-minute run; a 429 waits
+ * its retry_after once only when it is at most maxRetryAfterMs; embed title and description are
+ * clipped to Discord's own limits.
+ */
+var DISCORD_LIMITS = { callsPerRun: 20, maxRetryAfterMs: 2000, titleMax: 256, descMax: 4000 };
+/** The Settings discord Help text before 2.11; the upgrade replaces it (only while unchanged). */
+var OLD_DISCORD_HELP = 'Discord announcements (phase 2). Leave off.';
 
 var LOCK_WAIT_MS = 10000;
 var SERVE_CACHE_SECONDS = 60;
@@ -1551,9 +1575,18 @@ function gpEnsureSystemTabs_(ss) {
 function ensureSettingsRows_(ss) {
   var t = table_(ss.getSheetByName(TAB.settings));
   var have = {};
+  var oldDiscord = null;
   t.rows().forEach(function (r) {
     have[String(r.Key).trim()] = true;
+    if (String(r.Key).trim() === 'discord' && String(r.Help).trim() === OLD_DISCORD_HELP) oldDiscord = r;
   });
+  // 2.11: the discord row's Help said "Leave off." while Discord did nothing; it says what it does
+  // now. A Help someone changed by hand is left alone.
+  if (oldDiscord) {
+    SETTINGS_ROWS.forEach(function (row) {
+      if (row[0] === 'discord') t.update(oldDiscord, { Help: row[2] });
+    });
+  }
   var add = SETTINGS_ROWS.filter(function (row) {
     return !have[row[0]];
   }).map(function (row) {
@@ -9790,4 +9823,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The pages it links (serve.html, and leader.html from the small Leader sign-in link at its foot,\n  2.10) sit next to index.html in the hub. There is no help.html any more (2.7): request forms are\n  shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .gp-leader-in-wrap { margin: 0.6rem 0 0; font-size: 0.8rem; }\n  .gp-svc .gp-leader-in { color: inherit; opacity: 0.65; text-decoration: underline; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n    <p class=\"gp-leader-in-wrap\"><a class=\"gp-leader-in\" href=\"leader.html\">Leader sign-in</a></p>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "f19f306382b2";
+var GP_BUILD = "801e65aa0b2b";

@@ -433,9 +433,18 @@ function gpEnsureSystemTabs_(ss) {
 function ensureSettingsRows_(ss) {
   var t = table_(ss.getSheetByName(TAB.settings));
   var have = {};
+  var oldDiscord = null;
   t.rows().forEach(function (r) {
     have[String(r.Key).trim()] = true;
+    if (String(r.Key).trim() === 'discord' && String(r.Help).trim() === OLD_DISCORD_HELP) oldDiscord = r;
   });
+  // 2.11: the discord row's Help said "Leave off." while Discord did nothing; it says what it does
+  // now. A Help someone changed by hand is left alone.
+  if (oldDiscord) {
+    SETTINGS_ROWS.forEach(function (row) {
+      if (row[0] === 'discord') t.update(oldDiscord, { Help: row[2] });
+    });
+  }
   var add = SETTINGS_ROWS.filter(function (row) {
     return !have[row[0]];
   }).map(function (row) {

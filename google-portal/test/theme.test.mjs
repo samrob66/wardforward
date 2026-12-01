@@ -349,7 +349,7 @@ describe('theme_icon_url (2.10.2)', () => {
 
   it('GP_VERSION is phase-2.10.2: the upgrade from phase-2.10 adds the row as plain text with its note and rewrites the Picture note', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.10.2');
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.10.2')).toBe(true);
     const keys = gp.SETTINGS_ROWS.map((r) => r[0]);
     expect(keys.indexOf('theme_icon_url')).toBe(keys.indexOf('theme_background_url') + 1);
     expect(gp.TEXT_SETTINGS).toContain('theme_icon_url');
@@ -362,7 +362,7 @@ describe('theme_icon_url (2.10.2)', () => {
     gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.10');
     gp.gpBegin_();
     gp.ensureUpgraded_();
-    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.10.2');
+    expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');
     const i = rows.findIndex((r) => r.Key === 'theme_icon_url');
