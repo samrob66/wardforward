@@ -59,7 +59,8 @@ you send, 2.7). When people are waiting, a
 banner at the top of Opportunities says how many; tap it to go to Waiting. The **•••** at the
 top right holds what isn't used every day: on the main tabs, **Sign out on this device** and
 **Sign out everywhere**; on a post,
-**Edit**, **Copy the link**, **Copy this post**, **Close** and **Cancel this opportunity**.
+**Edit**, **Copy the link**, **Copy for Discord**, **Copy for email** (2.11), **Copy this post**,
+**Close** and **Cancel this opportunity**.
 
 **Buttons show they are working** (2.9.2). The portal takes a few seconds to answer. While it
 does, the button you pressed greys out, shows a small turning ring and says what it is doing
@@ -113,6 +114,31 @@ Never put a family's name, address or situation in a post's public note — post
 Opportunities page. Open the post from **Opportunities**: its public link is at the top with a
 **Copy** button (also **•••** > **Copy the link**). Paste it into a ward email (addresses in
 **Bcc**) or a message.
+
+**Copy for Discord and Copy for email** (2.11). On a post you can edit (a draft or a hidden meal
+post too), **•••** > **Copy for Discord** copies a ready-made message for your organization's
+Discord channel: the title in bold, the public note (or the category's name), the dates in one
+line, *Tap the link to see open spots.* and the link (Discord shows its preview). **Copy for
+email** copies the same as plain text for a ward email (*Open the link to see open spots.*).
+Neither has a spots count (a pasted message can't update itself), private details, names, email
+addresses or meal details. Then the page asks *Did you post it?*: **Yes** ticks **Posted on
+Discord** or **Ward email sent** on the post's checklist (with your name and the time); **Not
+yet** closes the question. If your browser won't let the page copy (Safari sometimes doesn't),
+the message shows in a box instead: select it, copy it, paste it, then answer the question.
+
+**Posted to Discord by itself** (2.11). When the Executive Secretary has set a Discord channel for
+a category, each new opportunity in it is posted to that channel within 10 minutes of being open
+to members (published, **Show on Service Opportunities page** on, with a date today or later).
+Under the switch the post says, e.g., *Turning this on also posts this opportunity to the Discord
+channel #relief-society within 10 minutes.*, and the form says the same when you publish with the
+box ticked. Once it is posted: *Posted to Discord (#relief-society); the message updates as spots
+fill.*, and **Posted on Discord** is ticked *by Discord auto-post*. The message shows the title
+(linked to the post), the public note, the dates and the spots (*6 of 10 spots open*; *Spots open
+on 4 of 6 dates*; *Full, thank you!*; *Sign-ups are closed.* after **Close**), and every 10 minutes
+it changes as people sign up. Cancel the opportunity and it says *This opportunity was
+cancelled.*; after its last date, *This opportunity has ended. Thank you!* It never pings anyone.
+Don't want one opportunity posted? Ask the Executive Secretary to untick the category's Discord
+box before you publish it (there is no switch for one opportunity yet).
 A draft may be saved with no dates yet (a meal post waiting for the baby); **Publish** needs at
 least one date and says *Add at least one date before publishing.* until there is one.
 
@@ -331,8 +357,10 @@ on the old single Meals form before 2.7 stay in **Requests – Meals** and work 
    reviewed** and **Sent to ministering sisters** on the post's checklist.
 5. Turn **Show on Service Opportunities page** on: the post appears on the Service Opportunities page and **Shown on
    portal** ticks itself. Then send the ward email (Gmail Bcc or the Google Group) and post on
-   Discord, and tick **Ward email sent** and **Posted on Discord**. Each tick records who and
-   when.
+   Discord (**•••** > **Copy for email** and **Copy for Discord** give you the text, and their
+   *Did you post it?* **Yes** ticks the step), or tick **Ward email sent** and **Posted on
+   Discord** yourself. If the meals category posts to Discord by itself (2.11), **Posted on
+   Discord** ticks itself. Each tick records who and when.
 The family (the post's **Family emails**) and your Google Group get an email for every sign-up
 and every cancellation, with the volunteer's first name, the date and the role, never their
 email. Other request kinds stay as above: their drafts carry nothing from the request.

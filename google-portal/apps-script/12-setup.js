@@ -935,7 +935,6 @@ function ensureUpgraded_() {
 // ---------- Discord (2.11, decision 38) ----------
 
 var DISCORD_SET_TITLE = "Discord: set a category's channel";
-var DISCORD_HOOK_FORM = 'https://discord.com/api/webhooks/<numbers>/<letters and numbers>';
 
 /** The Categories row whose Id or Name (any case) is what was typed, or null. */
 function categoryByIdOrName_(typed) {
@@ -992,7 +991,7 @@ function gpMenuDiscordSet() {
   }
   var hook = normDiscordHook_(raw);
   if (!hook) {
-    ui.alert('That is not a Discord webhook address. It looks like ' + DISCORD_HOOK_FORM + ' (Copy Webhook URL in Discord). Nothing was saved.');
+    ui.alert('That is not a Discord webhook address. One starts with https://discord.com/api and comes from Copy Webhook URL in Discord (Edit Channel > Integrations > Webhooks). Nothing was saved.');
     return;
   }
   var channel = promptText_(ui, 'The channel\'s name as people know it, e.g. #relief-society. Leaders see it beside Show on Serve. It may be blank.');

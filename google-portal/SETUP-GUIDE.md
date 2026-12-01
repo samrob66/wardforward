@@ -39,6 +39,36 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.10.3**, 2.11 adds **Copy for Discord** and **Copy for email** to an
+> opportunity's **•••** menu on the leader page: a ready-made message to paste into an
+> organization's Discord channel or a ward email, then *Did you post it?* ticks the post's
+> checklist. It can also post each new opportunity to an organization's own Discord channel by
+> itself and keep its spots up to date as people sign up (section 13; optional, off until you set
+> it up). Do this once, signed in to the shared account in a private window. Nothing you typed
+> changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Reload the Service Sheet so its **Service Portal** menu shows the two new items, then run
+>    **Service Portal > Discord: list channels** once. If Google asks for permission, click
+>    through and **Allow** (the portal may now send messages to Discord). The list shows each
+>    opportunity category as *not set*.
+> 4. Run **Service Portal > Set up**. It adds the **Discord message** column at the end of the
+>    **Posts** tab (the script fills it; leave it alone) and rewrites the notes on Settings
+>    **discord** and the Categories **Discord** header (hover them). (The portal also does this by
+>    itself the next time a page or the ten-minute job asks the script for anything.)
+> 5. Run **Service Portal > Make hub files** and give the hub owner `leader.html` to replace the
+>    hub's copy (section 6, steps 1–3). The four other page files changed only in a shared part
+>    they don't use, so replacing all five is fine too. The hub section (`hub-sections.html`)
+>    hasn't changed.
+> 6. Try it: open an opportunity on the leader page and tap **•••** > **Copy for Discord**.
+>    *Copied.* and *Did you post it?* appear; paste into a note to see the message, then tap
+>    **Not yet**. Nothing is posted to Discord until you follow section 13.
+>
+> Coming from before 2.10.3: do the 2.10.2 box (below) first; its steps 1–2 cover steps 1–2
+> here, and its Make hub files step can wait for step 5 here.
+
 > **If you already run 2.10.2**, 2.10.3 puts an opportunity's **Public note** (the greeting, e.g.
 > *Let's show them love and support by dropping off some meals!*) right under the organization
 > line at the top of the opportunity page, before the meal details (Allergies, Favorite foods,
@@ -623,7 +653,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | signup_limit_per_day | Most sign-up attempts accepted in one day, all posts together (refused and repeated ones count too) | `80` |
    | confirm_limit_per_day | Most *Please confirm your email* messages in one day (first-timers) | `20` |
    | organizations | Organizations, separated by commas | (keep the list given) |
-   | discord | Leave `off` | `off` |
+   | discord | `on` posts each new opportunity of a category with a Discord channel to that channel (section 13). Leave `off` for now | `off` |
    | theme_background_url | Optional background picture for every portal page (section 6, step 8) | `https://example.github.io/rb1links/background.png` |
    | theme_icon_url | Optional page icon for the browser tab and a phone's home screen: a square PNG at least 180 × 180 with a solid background (section 6, step 8) | (blank for now) |
    | theme_background_position | Optional: which part of that picture the top band shows: `top`, `center`, `bottom` or a percent (blank: the middle) | (blank) |
@@ -1548,3 +1578,70 @@ the change stop working.
 
 **Turning it off:** empty Settings **signin_url** (the button and the email line go away). To
 stop it completely, also archive the sign-in deployment (Deploy > Manage deployments > Archive).
+
+
+## 13. Post opportunities to an organization's Discord channel (optional)
+
+Each organization can have its own Discord channel and audience, so the portal posts to one
+channel per **category**, not to one ward channel. Once a category's channel is set, each new
+opportunity in it is posted there by itself, as one message: the title (linked to the
+opportunity's page), the public note, the dates and how many spots are open. Every 10 minutes
+the portal updates that same message as people sign up (*6 of 10 spots open*, *Spots open on 4
+of 6 dates*, *Full, thank you!*), and says so when the opportunity is cancelled or has ended. The
+message never pings anyone, and never holds private details, names, email addresses or meal
+details. Leaders can still use **Copy for Discord** for any channel (leader guide).
+
+A category posts only when all three are true: Settings **discord** is `on`, the category's
+**Discord** box is ticked, and its channel is set (step 3). An opportunity is posted once it is
+**Open** (published), **Show on Service Opportunities page** is on and it has a date today or
+later; a hidden meal post is posted when it is turned on. At most 20 Discord messages are sent or
+updated in one ten-minute run; the rest wait for the next run.
+
+**The channel's webhook address is a password.** Anyone who has it can post in that channel. The
+portal keeps it only in the script's own settings (Script Properties), never in a sheet, a log, an
+email or a page. Never paste it into the Service Sheet, an email or a chat.
+
+1. In Discord, signed in as someone with **Manage Webhooks** on that channel (a server admin has
+   it): hover the channel, click its gear (**Edit Channel**) > **Integrations** > **Webhooks** >
+   **New Webhook**. (Or **Server Settings > Integrations > Webhooks > New Webhook**, then pick the
+   channel.)
+2. Click the new webhook. Name it, e.g. **Service Opportunities** (messages show that name),
+   check that the channel is the right one, click **Save Changes**, then **Copy Webhook URL**.
+3. In the Service Sheet: **Service Portal > Discord: set a category's channel…**. It asks three
+   things; click **OK** after each:
+   - the category's **Id** or **Name** from the Categories tab, e.g. `meals-new-moms`;
+   - the webhook address you copied (paste it; it starts with `https://discord.com/api`);
+   - the channel's name as people know it, e.g. `#relief-society` (leaders see it on the leader
+     page; it may be blank).
+   The portal saves them and sends a test message to the channel: *WardForward Service Portal is
+   connected to this channel for Meals for New Moms.* It then says *Connected: the test message
+   is in the channel.* If it says *Saved, but Discord answered 404* (or another number), the
+   address is wrong: copy it again in Discord and repeat this step. It also reminds you when the
+   category is Archived, its Discord box isn't ticked or Settings **discord** is off.
+4. In the **Categories** tab, tick that row's **Discord** box.
+5. In **Settings**, set **discord** to `on` (once: it is the switch for every category).
+6. Check: **Service Portal > Discord: list channels** shows each opportunity category, *channel
+   set (#relief-society)* or *not set*, and whether its box is ticked. **Check health** says
+   *OK Discord switch: on* and, for each ticked category, *OK <Name>: Discord channel set (…)*, or
+   a PROBLEM line when its channel isn't set, no longer works (the webhook was deleted in
+   Discord) or had an error.
+7. Try it: publish a test opportunity in that category with **Show on Service Opportunities
+   page** on. Within 10 minutes the message is in the channel, and the post's **Posted on
+   Discord** is ticked *by Discord auto-post*. Sign up for it with a test address and approve
+   it: within 10 minutes the spots line changes. Cancel the opportunity: the message says it was
+   cancelled.
+
+**Another category, another channel.** Repeat steps 1–4 for each organization's category (a
+category can have one channel; two categories may share one).
+
+**Changing or removing a channel.** Run **Discord: set a category's channel…** again with the new
+address; leave the address empty to remove the channel. Messages already posted through the old
+address stop updating (a new webhook can't edit the old one's messages). If anyone saw the
+address, delete that webhook in Discord (**Edit Channel > Integrations > Webhooks**, the webhook,
+**Delete Webhook**) and set a new one.
+
+**Turning it off.** Settings **discord** `off`, or a category's box unticked: nothing new is
+posted; messages already posted keep updating until their opportunity ends. To stop those too,
+remove the channel. **One opportunity you don't want posted:** untick its category's Discord box
+before publishing it. It is posted when the box is ticked again if it is still open, shown and
+not over (there is no switch for one opportunity yet).

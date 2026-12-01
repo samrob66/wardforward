@@ -65,7 +65,7 @@ describe('Discord: set a category\'s channel…', () => {
     setMenu(gp, 'meals', 'https://example.test/api/webhooks/1/abc', '#x');
     expect(gp.fakes.props.has('DISCORD_HOOK_meals')).toBe(false);
     expect(discordFetches(gp)).toHaveLength(0);
-    expect(lastAlert(gp)).toContain('https://discord.com/api/webhooks/');
+    expect(lastAlert(gp)).toContain('One starts with https://discord.com/api and comes from Copy Webhook URL in Discord');
     expect(lastAlert(gp)).toMatch(/Nothing was saved/);
   });
 

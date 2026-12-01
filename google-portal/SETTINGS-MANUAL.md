@@ -333,8 +333,17 @@ make opportunities for, and the names **Owning organizations** in Categories may
 
 ### discord
 
-Not used yet. Leave it `off`. (Discord announcements are planned for later; nothing reads this
-row today.)
+The switch for posting opportunities to Discord (2.11, setup section 13). `on`: each category
+with its **Discord** box ticked and a channel set (**Service Portal > Discord: set a category's
+channel…**) posts each new opportunity to that channel once it is Open, shown on the Service
+Opportunities page and has a date today or later, and the portal updates that message every 10
+minutes as spots fill. `off`: nothing new is posted; messages already posted keep updating until
+their opportunity ends.
+
+The channel's address is never typed here: it is a password, kept only in the script's own
+settings. **Service Portal > Discord: list channels** shows which categories have one.
+
+**Blank:** off. **Example:** `on`
 
 ### theme_background_url
 
@@ -765,7 +774,13 @@ warnings.)
 
 ### Discord
 
-Not used yet. Leave it unticked.
+**Opportunity rows** (2.11): ticked, with Settings **discord** on and a channel set for this row
+(**Service Portal > Discord: set a category's channel…**, setup section 13), each new opportunity
+in this category is posted to that Discord channel and its message is updated as spots fill.
+
+**Unticked:** nothing new is posted; messages already posted keep updating until their
+opportunity ends. **Request rows:** not used. The channel itself is set from the menu, never in
+the sheet (its address is a password). **Example:** ticked
 
 ### Archived
 
@@ -914,7 +929,16 @@ make and change opportunities on the leader page. Reading it is safe. One line p
   cancellation emails as **Sign-up notices to**.
 - **Progress**: the post's checklist (Parents reviewed, Sent to ministering sisters, Shown on
   portal, Ward email sent, Posted on Discord), with who ticked each step and when. *Shown on portal*
-  follows **Show on Serve** by itself.
+  follows **Show on Serve** by itself. *Ward email sent* and *Posted on Discord* are also ticked
+  by **Yes** after **Copy for email** / **Copy for Discord** on the leader page (2.11), and
+  *Posted on Discord* ticks itself, *by Discord auto-post*, when the portal posts the opportunity
+  to its category's channel (taking the tick off later is left alone).
+- **Discord message** (2.11): script only. Which Discord message shows this opportunity: the
+  category whose channel posted it, the message id, a short fingerprint of the text last sent, and
+  whether it is `live`, `cancelled`, `ended` or `gone` (deleted in Discord), e.g.
+  `{"cat":"meals","id":"1234567890","fp":"3f9a0c1d2b4e5f60","state":"live"}` (`posting` for a
+  moment while the first message goes). Never the channel's address. Blank: not posted. Don't
+  change it: emptied, the opportunity would be posted again.
 
 The **Slots** (each date and role), **Sign-ups** (each person signed up) and **Needs help soon**
 (open roles still short in the next 14 days, rewritten every 10 minutes) tabs are read only too;
