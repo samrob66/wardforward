@@ -287,7 +287,13 @@ function notifyBishopProblems_(categories, leaders) {
 
 // ---------- triggers ----------
 
-/** Service Portal > Install triggers. Replaces this project's portal triggers. */
+/**
+ * Service Portal > Install triggers. Replaces this project's portal triggers. 2.10 (review round
+ * 1): Google allows TRIGGER_LIMIT triggers per account for a script, so it first counts the room
+ * left (other triggers of this project included) and makes them in priority order: the three timed
+ * jobs, the two change triggers, the request form triggers (kinds not Archived first), then the
+ * Make opportunity triggers. What doesn't fit (or Google refuses) is left out and named.
+ */
 function gpMenuInstallTriggers() {
   if (!menuStart_()) return;
   var s = settings_();
@@ -295,37 +301,86 @@ function gpMenuInstallTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (JOB_HANDLERS.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('gpTenMinute').timeBased().everyMinutes(10).create();
-  ScriptApp.newTrigger('gpHourly').timeBased().everyHours(1).create();
-  ScriptApp.newTrigger('gpDaily').timeBased().everyDays(1).atHour(2).inTimezone(tz).create();
-  var forms = 0;
-  var files = systemTab_(SYS_TAB.requestFiles).rows();
-  files.forEach(function (f) {
-    if (!f['Form id']) return;
-    ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
-    forms++;
-  });
-  // 2.10 (decision 34): a hand edit to either spreadsheet forgets the cached Settings, Leaders,
-  // Categories and tokens at once (gpOnSheetChange).
-  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(serviceSs_().getId()).onChange().create();
-  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(systemSs_().getId()).onChange().create();
-  // 2.10 (spec 5.1): Make opportunity makes its draft at once: one edit trigger per request sheet
-  // whose kind has an Opportunity category, as many as the 20-trigger budget leaves room for (the
-  // hourly job covers the rest).
-  var edits = requestEditFiles_(files);
   var room = Math.max(0, TRIGGER_LIMIT - ScriptApp.getProjectTriggers().length);
-  edits.slice(0, room).forEach(function (f) {
-    ScriptApp.newTrigger('gpOnRequestEdit').forSpreadsheet(String(f['Sheet id'])).onEdit().create();
+  var files = systemTab_(SYS_TAB.requestFiles).rows();
+  var formFiles = formFilesInOrder_(files);
+  var edits = requestEditFiles_(files);
+  var plan = [
+    { kind: 'timed', label: 'the 10-minute job', make: function () { ScriptApp.newTrigger('gpTenMinute').timeBased().everyMinutes(10).create(); } },
+    { kind: 'timed', label: 'the hourly job', make: function () { ScriptApp.newTrigger('gpHourly').timeBased().everyHours(1).create(); } },
+    { kind: 'timed', label: 'the 2 am job', make: function () { ScriptApp.newTrigger('gpDaily').timeBased().everyDays(1).atHour(2).inTimezone(tz).create(); } },
+    // 2.10 (decision 34): a hand edit to either spreadsheet forgets the cached Settings, Leaders,
+    // Categories and tokens at once (gpOnSheetChange).
+    { kind: 'change', label: 'the Service Sheet change trigger', make: function () { ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(serviceSs_().getId()).onChange().create(); } },
+    { kind: 'change', label: 'the System Sheet change trigger', make: function () { ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(systemSs_().getId()).onChange().create(); } },
+  ];
+  formFiles.forEach(function (f) {
+    plan.push({ kind: 'form', label: requestKindName_(f), make: function () { ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create(); } });
   });
-  var skipped = Math.max(0, edits.length - room);
+  // 2.10 (spec 5.1): Make opportunity makes its draft at once (the hourly job covers the rest).
+  edits.forEach(function (f) {
+    plan.push({ kind: 'edit', label: requestKindName_(f), make: function () { ScriptApp.newTrigger('gpOnRequestEdit').forSpreadsheet(String(f['Sheet id'])).onEdit().create(); } });
+  });
+  var made = { timed: 0, change: 0, form: 0, edit: 0 };
+  var left = { timed: [], change: [], form: [], edit: [] };
+  var refused = '';
+  plan.forEach(function (p) {
+    if (room <= 0) {
+      left[p.kind].push(p.label);
+      return;
+    }
+    try {
+      p.make();
+      made[p.kind]++;
+      room--;
+    } catch (e) {
+      // Google's own limit (or any refusal): nothing more is tried, and this one is named.
+      refused = clip(e && e.message ? e.message : e, 150);
+      room = 0;
+      left[p.kind].push(p.label);
+    }
+  });
   setProp_('INSTALLED_AT', nowLocal_());
-  ui_().alert(
-    'Triggers installed: every 10 minutes, hourly, daily at 2 am, ' + forms + ' request form trigger(s), 2 change triggers (Service Sheet and System Sheet), and ' +
-      Math.min(edits.length, room) + ' Make opportunity trigger(s).' +
-      (skipped
-        ? ' ' + skipped + ' request sheet(s) got no Make opportunity trigger (Google allows ' + TRIGGER_LIMIT + ' triggers): the hourly job makes their drafts instead.'
-        : '')
+  var text =
+    'Triggers installed: ' +
+    (made.timed === 3 ? 'every 10 minutes, hourly, daily at 2 am' : made.timed + ' of the 3 timed jobs') + ', ' +
+    made.form + ' request form trigger(s)' + (left.form.length ? ' of ' + formFiles.length : '') + ', ' +
+    (made.change === 2 ? '2 change triggers (Service Sheet and System Sheet)' : made.change + ' of the 2 change triggers') +
+    ', and ' + made.edit + ' Make opportunity trigger(s).';
+  if (left.edit.length) {
+    text += ' ' + left.edit.length + ' request sheet(s) got no Make opportunity trigger (Google allows ' + TRIGGER_LIMIT + ' triggers): the hourly job makes their drafts instead.';
+  }
+  var must = left.timed.concat(left.change);
+  if (must.length) text += ' LEFT OUT (Google allows ' + TRIGGER_LIMIT + ' triggers): ' + must.join(', ') + '. The portal does not work properly without them.';
+  if (left.form.length) {
+    text +=
+      ' LEFT OUT (Google allows ' + TRIGGER_LIMIT + ' triggers): the request form trigger(s) for ' + left.form.join(', ') +
+      '. Answers to those forms stay in the form, not filed and with no notice, until a trigger files them. Archive the request kinds you no longer use (Categories Archived, and turn off Accepting responses in their form), then run Install triggers again.';
+  }
+  if (refused) text += ' Google refused a trigger: ' + refused;
+  ui_().alert(text);
+}
+
+/** The request files with a form, kinds not Archived first (Install triggers' order). */
+function formFilesInOrder_(files) {
+  var cats = indexBy_(categories_(), 'Id');
+  var withForm = (files || []).filter(function (f) {
+    return f['Form id'];
+  });
+  var live = withForm.filter(function (f) {
+    return !(cats[f['Category id']] && isTicked(cats[f['Category id']].Archived));
+  });
+  return live.concat(
+    withForm.filter(function (f) {
+      return live.indexOf(f) < 0;
+    })
   );
+}
+
+/** A request file's kind, as leaders know it (its Categories Name, else its Id). */
+function requestKindName_(f) {
+  var c = categoryById_(f['Category id']);
+  return String((c && c.Name) || f['Category id'] || '?');
 }
 
 /** Request files whose kind has an Opportunity category (and a sheet): each gets gpOnRequestEdit. */
@@ -635,13 +690,34 @@ function healthLines_(opts) {
   var editExpected = Math.min(editWant, Math.max(0, TRIGGER_LIMIT - (total - editHave)));
   var trigOk =
     have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount && (have.gpOnSheetChange || 0) >= 2 && editHave >= editExpected;
+  // 2.10 review round 1: which request forms have no trigger, by name.
+  var formTriggered = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() !== 'gpOnRequestSubmit') return;
+    try {
+      formTriggered[String(t.getTriggerSourceId())] = true;
+    } catch (e) {
+      // a trigger without a source: counted above only
+    }
+  });
+  var noTrigger = files
+    .filter(function (f) {
+      return f['Form id'] && !formTriggered[String(f['Form id'])];
+    })
+    .map(requestKindName_);
+  var full = total >= TRIGGER_LIMIT;
   add(
     !!trigOk,
     'Triggers: gpTenMinute ' + (have.gpTenMinute || 0) + ', gpHourly ' + (have.gpHourly || 0) + ', gpDaily ' + (have.gpDaily || 0) +
       ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + ', gpOnSheetChange ' + (have.gpOnSheetChange || 0) + ' of 2' +
       ', gpOnRequestEdit ' + editHave + ' of ' + editWant + ' (' + total + ' of ' + TRIGGER_LIMIT + ' triggers in all' +
       (trigOk && editHave < editWant ? '; the other request sheets get their drafts from the hourly job' : '') + ')' +
-      (trigOk ? '.' : '. Run Install triggers.')
+      (noTrigger.length ? '. No form trigger for: ' + noTrigger.join(', ') + ' (their answers wait in the form, not filed)' : '') +
+      (trigOk
+        ? '.'
+        : full
+          ? '. Google allows ' + TRIGGER_LIMIT + ' triggers: archive the request kinds you no longer use, then run Install triggers.'
+          : '. Run Install triggers.')
   );
   // getProjectTriggers lists only the running account's triggers: say whose they are.
   var me = normEmail(Session.getEffectiveUser().getEmail());
@@ -725,7 +801,7 @@ function healthLines_(opts) {
     add(false, 'Settings admin_alerts_to: "' + clip(b, 60) + '" is not an email address, so "needs attention" emails go to ' + (adminEmails(leaders_(), '').join(', ') || 'nobody') + ' instead. Fix or remove it.');
   });
   // Test mode (2.3.1): always a PROBLEM while on, so it can't be forgotten at go-live.
-  var testMail = testMailList_(s.test_mail_only);
+  var testMail = testMailList_(liveTestMailOnly_());
   if (testMail.on) {
     if (!testMail.catchAll) add(false, 'Test mode: test_mail_only has no valid address, so no email is sent at all. Fix it, or empty it to send email normally.');
     else add(false, 'Test mode: email to anyone not in test_mail_only goes to ' + testMail.catchAll + '.');

@@ -74,7 +74,7 @@ function apiWhoami_(data, readyLc) {
 /**
  * The leader page's first call (2.10, decision 34): whoami's answer, listPosts' posts and how many
  * wait for this leader's approval (the waiting answer's count), from one leader check. who: a
- * fingerprint of the leader (first 16 hex of SHA-256 of 'gp-who|' + email) the page keeps beside
+ * fingerprint of the leader (leaderWho_: a salted hash of the email) the page keeps beside
  * its device list, so another leader on the same device never sees it. data: {k, past?}.
  */
 function apiBoot_(data) {
@@ -87,8 +87,12 @@ function apiBoot_(data) {
   return out;
 }
 
+/**
+ * Salted with the System Sheet id (as addrTag_ is: a server-side value the page never gets), so
+ * nobody holding the device can check a guessed address against it (review round 1).
+ */
 function leaderWho_(email) {
-  return sha256Hex_('gp-who|' + normEmail(email)).slice(0, 16);
+  return sha256Hex_(String(prop_('SYSTEM_ID') || '') + '|gp-who|' + normEmail(email)).slice(0, 16);
 }
 
 function slotOut_(sl, counts) {

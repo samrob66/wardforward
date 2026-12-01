@@ -89,6 +89,9 @@ function runParts_(job, parts) {
       if (!upgraded && /Missing column|is missing\. Run/.test(msg)) log_('job part skipped', job + ' / ' + p[0] + ' | ' + msg);
       else errors.push(p[0] + ': ' + msg);
     }
+    // 2.10 review: each part's Log lines are written when it is done, so a run Google stops at its
+    // time limit loses at most the part it was in.
+    logWrite_();
   });
   if (errors.length) throw new Error(errors.join(' ; '));
 }
@@ -325,6 +328,7 @@ function gpHourly(e) {
 function gpDaily(e) {
   runJob_('gpDaily', e, function () {
     var problems = dailyRequests_();
+    logWrite_(); // 2.10 review: each step's Log lines as it ends
     var now = nowLocal_();
     var today = now.slice(0, 10);
     withLock_(function () {
@@ -361,6 +365,7 @@ function gpDaily(e) {
       }
     });
     if (problems.length) alertOncePerDay_('gpDaily-report', problems);
+    logWrite_();
     pruneSentKeys_(today);
     pruneCounters_();
     // The health email: only the PROBLEM lines of Check health, and only when there is one.

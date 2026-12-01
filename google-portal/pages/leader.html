@@ -195,7 +195,8 @@ GP.footer();
 
   /** Keeps the current list for the next visit, for this leader (who); a different leader's is replaced. */
   function saveDeviceList(posts) {
-    if (!me || typeof me.who !== 'string' || !me.who) return;
+    // Never for a link that stopped working meanwhile (a background answer arriving after a relink).
+    if (!me || !K || state.relink || typeof me.who !== 'string' || !me.who) return;
     GP.storeSet(LIST_KEY, JSON.stringify({ who: me.who, at: new Date().getTime(), posts: deviceListOf(posts) }));
   }
 

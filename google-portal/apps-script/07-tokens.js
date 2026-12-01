@@ -222,15 +222,20 @@ function requestLeaderLink_(email) {
   var leader = leaderByEmail_(email);
   if (!leader) return answer;
   var e = normEmail(email);
-  var today = todayLocal_();
-  var count = logLines_()
-    .filter(function (r) {
-      return r.What === 'leader link requested' && String(r.Detail) === e && String(r.At).slice(0, 10) === today;
-    }).length;
-  if (rateCheck({ leaderLinksToday: count }, { perAddress: Infinity, perDay: Infinity, perPostMinute: Infinity, leaderLinks: LIMITS.leaderLinksPerAddressPerDay })) {
-    return answer;
-  }
-  log_('leader link requested', e);
-  sendLeaderLink_(leader);
+  // 2.10 review: the count and its Log line together under the lock (a line logged under the lock
+  // is written before the lock goes), so parallel requests can't get past the daily limit.
+  var allowed = withLock_(function () {
+    var today = todayLocal_();
+    var count = logLines_()
+      .filter(function (r) {
+        return r.What === 'leader link requested' && String(r.Detail) === e && String(r.At).slice(0, 10) === today;
+      }).length;
+    if (rateCheck({ leaderLinksToday: count }, { perAddress: Infinity, perDay: Infinity, perPostMinute: Infinity, leaderLinks: LIMITS.leaderLinksPerAddressPerDay })) {
+      return false;
+    }
+    log_('leader link requested', e);
+    return true;
+  });
+  if (allowed) sendLeaderLink_(leader);
   return answer;
 }

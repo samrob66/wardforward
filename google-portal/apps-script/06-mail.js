@@ -18,6 +18,8 @@ function log_(what, detail) {
     if (GP_LOG_) {
       GP_LOG_.lines.push(line);
       if (GP_LOCK_DEPTH_ > 0) GP_LOG_.locked = true;
+      // A long run (a job) never holds more than LOG_BATCH_MAX lines unwritten.
+      if (GP_LOG_.lines.length >= LOG_BATCH_MAX) logWrite_();
       return;
     }
     systemTab_(SYS_TAB.log).append(line);
@@ -33,6 +35,9 @@ function logLost_(line, e) {
     // nothing more to do
   }
 }
+
+/** The most Log lines a run keeps unwritten (2.10 review: a job stopped by Google loses few). */
+var LOG_BATCH_MAX = 20;
 
 /** Opens this execution's Log buffer (nested calls share it). */
 function logBegin_() {
@@ -163,7 +168,7 @@ function drainOutbox_() {
   var from = mailFrom_(s);
   // Test mode with no valid address: send nothing and keep every row (some may be real mail
   // queued before test mode was turned on). One Log line per run.
-  var test = testMailList_(s.test_mail_only);
+  var test = testMailList_(liveTestMailOnly_());
   if (test.on && !test.catchAll) {
     var waiting = systemTab_(SYS_TAB.outbox)
       .rows()

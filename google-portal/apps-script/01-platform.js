@@ -106,13 +106,14 @@ function withLock_(fn) {
     } catch (e) {
       // releasing the lock matters more
     }
-    lock.releaseLock();
-    // 2.10: the second bump for every cached tab written under the lock (03b-cache.js).
+    // 2.10: the second bump for every cached tab written under the lock (03b-cache.js), after the
+    // flush and before the lock goes: the next run to take the lock never sees the old stamp.
     try {
       cacheBumpDirty_();
     } catch (e) {
       // the entries expire on their own
     }
+    lock.releaseLock();
   }
 }
 
@@ -209,6 +210,24 @@ function mailQuota_() {
 }
 
 /**
+ * Settings test_mail_only as the Settings tab holds it now (2.10 review): the test-mode switch is
+ * a safety switch, so it is read from the sheet once per execution, never from the cross-call
+ * cache, and turning it on by hand counts for the very next email.
+ */
+function liveTestMailOnly_() {
+  if (typeof GP_MEMO_.testMailOnly !== 'string') {
+    var v;
+    try {
+      v = settingsFromRows_(serviceTab_(TAB.settings).rows()).test_mail_only;
+    } catch (e) {
+      v = settings_().test_mail_only;
+    }
+    GP_MEMO_.testMailOnly = String(v == null ? '' : v);
+  }
+  return GP_MEMO_.testMailOnly;
+}
+
+/**
  * Settings test_mail_only, read (2.3.1, decision 21): {on, allow, catchAll, bad}. allow holds the
  * valid addresses (normalized), catchAll the first of them, bad the entries that aren't addresses.
  */
@@ -235,7 +254,7 @@ function testMailList_(raw) {
  * addressed to the tester and turning test mode off can't send it to the real person.
  */
 function testMailRoute_(to, subject) {
-  var test = testMailList_(settings_().test_mail_only);
+  var test = testMailList_(liveTestMailOnly_());
   if (!test.on) return { to: to, subject: subject, how: 'sent' };
   var original = normEmail(to);
   if (!test.catchAll) return { to: original, subject: subject, how: 'dropped' };

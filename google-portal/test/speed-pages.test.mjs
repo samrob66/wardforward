@@ -62,7 +62,10 @@ describe('boot', () => {
     expect(boot.posts).toEqual(list.posts);
     expect(boot.posts.length).toBe(2);
     expect(boot.waiting).toBe(waiting.volunteers.length);
-    expect(boot.who).toBe(gp.sha256Hex_('gp-who|bishop.example@example.test').slice(0, 16));
+    // Salted with the System Sheet id (review round 1): not the plain hash of the address.
+    expect(boot.who).toBe(gp.sha256Hex_(gp.fakes.props.get('SYSTEM_ID') + '|gp-who|bishop.example@example.test').slice(0, 16));
+    expect(boot.who).not.toBe(gp.sha256Hex_('gp-who|bishop.example@example.test').slice(0, 16));
+    expect(JSON.stringify(boot)).not.toContain(gp.fakes.props.get('SYSTEM_ID'));
     expect(boot.who).toMatch(/^[0-9a-f]{16}$/);
     expect(Object.keys(boot).sort()).toEqual([...Object.keys(who), 'posts', 'waiting', 'who'].sort());
   });

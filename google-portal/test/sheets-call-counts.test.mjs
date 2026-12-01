@@ -5,14 +5,17 @@ import { describe, it, expect } from 'vitest';
 import { loadPortal, seedPost } from './harness.mjs';
 import { measureAll, ACTIONS } from './call-counts.mjs';
 
-/** Measured on this branch (2.10): total Sheets calls and script lock takes per action. */
+/**
+ * Measured on this branch (2.10): total Sheets calls and script lock takes per action. (Review
+ * round 1: an action that sends email reads test_mail_only from the Settings tab, +5 calls.)
+ */
 const MEASURED = {
   'leader load': { total: 20, locks: 0 },
   listPosts: { total: 20, locks: 0 },
   'savePost publish': { total: 44, locks: 1 },
-  signup: { total: 87, locks: 2 },
-  confirm: { total: 39, locks: 2 },
-  'decideVolunteer approve': { total: 77, locks: 2 },
+  signup: { total: 92, locks: 2 },
+  confirm: { total: 44, locks: 2 },
+  'decideVolunteer approve': { total: 82, locks: 2 },
   post: { total: 15, locks: 0 },
   'post again': { total: 0, locks: 0 },
   me: { total: 25, locks: 0 },

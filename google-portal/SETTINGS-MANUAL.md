@@ -1057,9 +1057,12 @@ window signed in to just that account. Every item is safe to run again.
   Coordinators or Confidential. Read its **Problems** (usually an address with no Google account).
 - **Install triggers**: (re)installs the 10-minute, hourly and 2 am jobs, one trigger per request
   form, and (2.10) two change triggers (Service Sheet and System Sheet) and one Make opportunity
-  trigger per request sheet whose kind has an **Opportunity category**. Google allows 20 triggers;
-  if there would be more, the last Make opportunity triggers are left out (its message says how
-  many; the hourly job makes those drafts). Run it once at setup, after adding a request kind, after
+  trigger per request sheet whose kind has an **Opportunity category**. Google allows 20 triggers,
+  so it makes them in this order: the three jobs, the two change triggers, the request form triggers
+  (kinds not Archived first), then the Make opportunity triggers. Its message names whatever didn't
+  fit (and Check health does too): a Make opportunity trigger left out only means the hourly job
+  makes that draft, but answers to a form with no trigger wait in the form, not filed, so archive
+  request kinds you no longer use and run Install triggers again. Run it once at setup, after adding a request kind, after
   a new version that says so, and whenever Check health says a trigger or job is missing. Always
   signed in as the shared account.
 - **Make hub files**: writes the page files and the `hub-sections.html` part, with the ward's

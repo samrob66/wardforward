@@ -329,14 +329,37 @@ function sendAll_(what, msgs) {
     }
   });
   // 2.10: every email this call queues (notices to leaders, over-budget mail) goes into the
-  // Outbox with one append, under one lock.
+  // Outbox with one append, under one lock. If that append fails (the lock busy, the sheet
+  // unreachable), the emails are sent now instead, so none is lost (review round 1).
   if (queued.length) {
     try {
       systemTab_(SYS_TAB.outbox).appendMany(queued);
     } catch (e) {
-      failed(e);
+      try {
+        log_('outbox unavailable', what + ' | ' + clip(e && e.message ? e.message : e, 200) + ' | sending ' + queued.length + ' at once');
+      } catch (e2) {
+        // nothing more to do
+      }
+      sendQueuedNow_(what, queued);
     }
   }
+}
+
+/** Sends emails that could not be put in the Outbox at once (already routed for test mode). */
+function sendQueuedNow_(what, rows) {
+  var from = mailFrom_(settings_());
+  rows.forEach(function (m) {
+    try {
+      var how = sendMailNow_({ to: m.To, subject: m.Subject, html: m.Html, text: m.Text, name: from.name, replyTo: from.replyTo });
+      if (how !== 'dropped') log_('mail sent', m.To + ' | ' + m.Subject + ' | Outbox unavailable, sent at once');
+    } catch (e2) {
+      try {
+        log_('mail error', m.To + ' | ' + m.Subject + ' | ' + what + ' | Outbox unavailable and sending failed: ' + clip(e2 && e2.message ? e2.message : e2, 200));
+      } catch (e3) {
+        // nothing more to do
+      }
+    }
+  });
 }
 
 /**
