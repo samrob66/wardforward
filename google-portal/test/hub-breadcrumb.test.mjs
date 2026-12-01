@@ -143,6 +143,9 @@ describe('hub breadcrumb (2.11.1)', () => {
       expect(css).toMatch(/\.gp-crumbs li:last-child \{[^}]*text-overflow: ellipsis/);
       expect(css).toContain('@media print { .gp-crumbs { display: none; } }');
       expect(css).toMatch(/var\(--gp-(muted|link)\)/);
+      // The leader page's column (.gp-wrap.gp-app) has no padding: the crumb pads itself there.
+      expect(css).toContain('.gp-app > .gp-crumbs { padding: 0.75rem 1.25rem 0; }');
+      if (name === 'leader') expect(html).toMatch(/<main class="gp-wrap gp-app">\n  <nav class="gp-crumbs"/);
     }
   });
 

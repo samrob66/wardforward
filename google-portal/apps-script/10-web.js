@@ -524,6 +524,8 @@ var CRUMBS_CSS =
   '.gp-crumbs li:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }\n' +
   '.gp-crumbs a { color: var(--gp-link); }\n' +
   '.gp-crumb-sep { margin: 0 0.4em; }\n' +
+  // The leader page's column has no padding of its own (gp.css .gp-wrap.gp-app); line up with its header.
+  '.gp-app > .gp-crumbs { padding: 0.75rem 1.25rem 0; }\n' +
   '@media print { .gp-crumbs { display: none; } }\n' +
   '</style>\n';
 
