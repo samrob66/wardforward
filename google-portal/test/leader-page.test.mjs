@@ -663,19 +663,30 @@ describe('leader page: a stale link', () => {
 });
 
 // ---------- 2.4: Volunteers for every leader, the pre-approve list ----------
+// 2.10.1 (decision 35): one line per volunteer that opens; chips wrap; no Sort.
 
-const VOL = (over) => ({ vid: 'v-' + over.name.split(' ')[0].toLowerCase(), upcomingCount: 1, firstSignup: { title: 'Meals', date: '2026-12-02' }, children: [], ...over });
+const SU = (title, date, over = {}) => ({ title, date, start: '', role: 'Helper', status: 'confirmed', child: '', ...over });
+const VOL = (over) => ({ vid: 'v-' + over.name.split(' ')[0].toLowerCase(), upcomingCount: 1, firstSignup: { title: 'Meals', date: '2026-12-02' }, children: [], upcoming: [], past: [], ...over });
+const TWELVE_PAST = Array.from({ length: 12 }, (_, i) => SU('Moving day ' + (i + 1), '2026-11-' + String(20 - i).padStart(2, '0')));
+// In the answer's own order (needs approval first, then email not confirmed, then the rest).
 const ANY_LEADER = {
   ok: true,
   canSeeEmails: false,
   canAct: false,
   volunteers: [
-    VOL({ name: 'Marcus Example', status: 'needs_approval' }),
-    VOL({ name: 'Jonah Example', status: 'email_not_confirmed', upcomingCount: 0 }),
-    VOL({ name: 'Ruth Example', status: 'approved', children: ['Ana', 'Mateo'], firstSignup: { title: 'Nativity set-up', date: '2026-12-12' } }),
-    VOL({ name: 'Felix Example', status: 'declined', upcomingCount: 0, firstSignup: { title: 'Moving', date: '2026-11-20' } }),
+    VOL({ name: 'Marcus Example', status: 'needs_approval', upcoming: [SU('Meals', '2026-12-02', { start: '17:00', role: 'Bring a meal', status: 'waiting_approval' })] }),
+    VOL({ name: 'Jonah Example', status: 'email_not_confirmed', upcomingCount: 0, upcoming: [SU('Meals', '2026-12-04', { role: 'Set up', status: 'waiting_email' })] }),
+    VOL({
+      name: 'Ruth Example',
+      status: 'approved',
+      children: ['Ana', 'Mateo'],
+      firstSignup: { title: 'Nativity set-up', date: '2026-12-12' },
+      upcoming: [SU('Nativity set-up', '2026-12-12'), SU('Primary activity', '2026-12-13', { start: '10:00', status: 'waiting_approval', child: 'Ana' })],
+      past: [SU('Meals', '2026-11-20', { start: '17:00', role: 'Bring a meal' })],
+    }),
+    VOL({ name: 'Felix Example', status: 'declined', upcomingCount: 0, firstSignup: { title: 'Moving', date: '2026-11-20' }, past: TWELVE_PAST }),
     VOL({ name: 'Wendell Example', status: 'revoked', upcomingCount: 0, firstSignup: null }),
-    VOL({ name: 'Grace Example', status: 'leader' }),
+    VOL({ name: 'Grace Example', status: 'leader', upcoming: [SU('Meals', '2026-12-02')] }),
   ],
 };
 const BISHOPRIC = {
@@ -692,68 +703,220 @@ const BISHOPRIC = {
 };
 const vrows = (page) => page.findAll((n) => n.className === 'gp-vrow');
 const vname = (row) => row.all().find((n) => n.className === 'gp-vname').textContent;
+const vhead = (row) => row.all().find((n) => n.className === 'gp-vhead');
+const vpanel = (row) => row.all().find((n) => n.className === 'gp-vpanel');
+const vrow = (page, name) => vrows(page).find((r) => vname(r) === name);
+const panelButtons = (row) => vpanel(row).all().filter((n) => n.tagName === 'button').map((n) => n.textContent);
+const entries = (row, label) => {
+  const ul = vpanel(row).all().find((n) => n.tagName === 'ul' && n.attrs['aria-label'] === label);
+  return ul ? ul.children.map((li) => li.textContent) : null;
+};
+async function openRow(page, name) {
+  await page.click(vhead(vrow(page, name)));
+  return vrow(page, name);
+}
+const NOT_BISHOPRIC = { ...WHOAMI, access: { ...WHOAMI.access, isBishopric: false, canApprove: false } };
 
-describe('leader page: Volunteers (2.4)', () => {
-  it('any leader: name and mark, coming up, first sign-up, children under the parent; no emails, who decided or actions', async () => {
-    const page = await openLeader({ whoami: { ...WHOAMI, access: { ...WHOAMI.access, isBishopric: false, canApprove: false } }, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
+describe('leader page: Volunteers (2.4, 2.10.1)', () => {
+  it('no Sort control; the chips wrap', async () => {
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
+    await page.click(page.tab('Volunteers'));
+    expect(page.find((n) => n.id === 'gp-vsort')).toBeUndefined();
+    expect(page.find((n) => n.tagName === 'select')).toBeUndefined();
+    expect(page.main.textContent).not.toMatch(/\bSort\b/);
+    const chips = page.find((n) => n.className === 'gp-vfilters');
+    expect(chips.children.map((b) => b.textContent)).toEqual(['All', 'Approved', 'Needs approval', 'Email not confirmed', 'Declined or revoked', 'Leaders']);
+    // The tab's own CSS lives in leader.html (gp.css is untouched): the chips wrap, never scroll.
+    const html = buildPage('leader');
+    const own = html.slice(html.indexOf('<style id="gp-leader-css">'));
+    expect(own).toMatch(/\.gp-vfilters\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(own).toMatch(/\.gp-vfilters\s*\{[^}]*overflow-x:\s*visible/);
+  });
+
+  it('a long email shortens with an ellipsis; the name and the mark never do', () => {
+    const html = buildPage('leader');
+    const own = html.slice(html.indexOf('<style id="gp-leader-css">'), html.indexOf('</style>', html.indexOf('<style id="gp-leader-css">')));
+    const rule = (sel) => (new RegExp(sel.replace(/[.*]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(own) || [])[1] || '';
+    const mail = rule('#gp-vlist .gp-vmail');
+    for (const d of ['flex: 1', 'min-width: 0', 'overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap']) expect(mail).toContain(d);
+    expect(rule('#gp-vlist .gp-vname')).toContain('flex: none');
+    expect(rule('#gp-vlist .gp-vhead .gp-chip')).toContain('flex: none');
+    expect(rule('#gp-vlist .gp-vhead')).toContain('flex-wrap: nowrap');
+  });
+
+  it('one line per volunteer, in the answer\'s order; panels closed; no emails, who decided or actions for any leader', async () => {
+    const page = await openLeader({ whoami: NOT_BISHOPRIC, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
     await page.click(page.tab('Volunteers'));
     expect(page.calls.some((c) => c[0] === 'listVolunteers')).toBe(true);
     const rows = vrows(page);
+    // Kept in the answer's order, not re-sorted by name.
     expect(rows.map((r) => [vname(r), chipOf(r).textContent])).toEqual([
-      ['Felix Example', 'Declined'],
-      ['Grace Example', 'Leader'],
-      ['Jonah Example', 'Email not confirmed'],
       ['Marcus Example', 'Needs approval'],
+      ['Jonah Example', 'Email not confirmed'],
       ['Ruth Example', 'Approved'],
+      ['Felix Example', 'Declined'],
       ['Wendell Example', 'Revoked'],
+      ['Grace Example', 'Leader'],
     ]);
     // Red Declined and Revoked for every leader.
-    expect(chipOf(rows[0]).className).toBe('gp-chip gp-chip-bad');
-    expect(chipOf(rows[5]).className).toBe('gp-chip gp-chip-bad');
-    expect(rows[4].textContent).toContain('1 coming up · first: Nativity set-up, Sat, Dec 12');
-    expect(rows[2].textContent).toContain('Nothing coming up');
-    const kids = rows[4].all().find((n) => n.className === 'gp-vkids');
-    expect(kids.children.map((li) => li.textContent)).toEqual(['Ana (child)', 'Mateo (child)']);
+    expect(chipOf(rows[3]).className).toBe('gp-chip gp-chip-bad');
+    expect(chipOf(rows[4]).className).toBe('gp-chip gp-chip-bad');
+    for (const r of rows) {
+      const head = vhead(r);
+      const panel = vpanel(r);
+      expect(head.tagName).toBe('button');
+      expect(head.attrs.type).toBe('button');
+      expect(head.attrs['aria-expanded']).toBe('false');
+      expect(head.attrs['aria-controls']).toBe(panel.id);
+      expect(panel.hidden).toBe(true);
+      expect(head.textContent).toBe(vname(r) + chipOf(r).textContent);
+    }
+    for (const t of ['coming up', 'first:', 'First sign-up', 'decided by', 'approved by', 'Upcoming', 'Past']) expect(page.main.textContent).not.toContain(t);
+    expect(page.find((n) => n.className === 'gp-vkids')).toBeUndefined();
     expect(page.main.textContent).not.toContain('@example.test');
-    expect(page.main.textContent).not.toContain('decided by');
-    expect(rows.flatMap(rowButtons)).toEqual([]);
     expect(page.main.textContent).not.toContain('Pre-approve list');
     expect(page.calls.some((c) => c[0] === 'preapproveCount')).toBe(false);
+    // Opened, any leader sees the sign-ups and children, but no buttons or who decided.
+    const ruth = await openRow(page, 'Ruth Example');
+    expect(panelButtons(ruth)).toEqual([]);
+    expect(vpanel(ruth).textContent).toContain('Children: Ana, Mateo');
+    expect(vpanel(ruth).textContent).not.toContain('approved by');
   });
 
-  it('bishopric or approver: emails, who decided, and the actions it carries; Approve calls decideVolunteer', async () => {
+  it('opening a row shows upcoming then past, waiting marked, one open at a time', async () => {
+    const page = await openLeader({ whoami: NOT_BISHOPRIC, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
+    await page.click(page.tab('Volunteers'));
+    let ruth = await openRow(page, 'Ruth Example');
+    expect(vhead(ruth).attrs['aria-expanded']).toBe('true');
+    expect(vpanel(ruth).hidden).toBe(false);
+    expect(entries(ruth, 'Upcoming sign-ups')).toEqual([
+      'Nativity set-up — Sat, Dec 12 · Helper',
+      'Primary activity — Sun, Dec 13, 10:00 AM · Helper · for Ana · waiting for approval',
+    ]);
+    expect(entries(ruth, 'Past sign-ups')).toEqual(['Meals — Fri, Nov 20, 5:00 PM · Bring a meal']);
+    const text = vpanel(ruth).textContent;
+    expect(text.indexOf('Upcoming')).toBeLessThan(text.indexOf('Past'));
+    expect(text).toContain('First sign-up: Nativity set-up, Sat, Dec 12');
+    // Opening another closes the first.
+    const marcus = await openRow(page, 'Marcus Example');
+    ruth = vrow(page, 'Ruth Example');
+    expect(vhead(ruth).attrs['aria-expanded']).toBe('false');
+    expect(vpanel(ruth).hidden).toBe(true);
+    expect(vhead(marcus).attrs['aria-expanded']).toBe('true');
+    expect(entries(marcus, 'Upcoming sign-ups')).toEqual(['Meals — Wed, Dec 2, 5:00 PM · Bring a meal · waiting for approval']);
+    const jonah = await openRow(page, 'Jonah Example');
+    expect(entries(jonah, 'Upcoming sign-ups')).toEqual(['Meals — Fri, Dec 4 · Set up · email not confirmed']);
+    // Tapping the open one closes it.
+    await page.click(vhead(jonah));
+    expect(vhead(vrow(page, 'Jonah Example')).attrs['aria-expanded']).toBe('false');
+    expect(vpanel(vrow(page, 'Jonah Example')).hidden).toBe(true);
+  });
+
+  it('past shows 10 then Show all', async () => {
+    const page = await openLeader({ whoami: NOT_BISHOPRIC, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
+    await page.click(page.tab('Volunteers'));
+    const felix = await openRow(page, 'Felix Example');
+    expect(entries(felix, 'Past sign-ups')).toHaveLength(10);
+    expect(entries(felix, 'Past sign-ups')[0]).toBe('Moving day 1 — Fri, Nov 20 · Helper');
+    const more = vpanel(felix).all().find((n) => n.tagName === 'button' && n.textContent === 'Show all (12)');
+    expect(more).toBeTruthy();
+    const before = page.calls.length;
+    await page.click(more);
+    const after = vrow(page, 'Felix Example');
+    expect(entries(after, 'Past sign-ups')).toHaveLength(12);
+    expect(page.calls.length).toBe(before); // local: no call
+    expect(vpanel(after).all().some((n) => n.tagName === 'button' && /^Show all/.test(n.textContent))).toBe(false);
+    expect(entries(after, 'Upcoming sign-ups')).toBeNull();
+  });
+
+  it('no sign-ups you can see', async () => {
+    const page = await openLeader({ whoami: NOT_BISHOPRIC, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
+    await page.click(page.tab('Volunteers'));
+    const w = await openRow(page, 'Wendell Example');
+    expect(vpanel(w).textContent).toContain('No sign-ups you can see.');
+    expect(vpanel(w).textContent).not.toContain('Upcoming');
+    expect(vpanel(w).textContent).not.toContain('undefined');
+    const r = await openRow(page, 'Ruth Example');
+    expect(vpanel(r).textContent).not.toContain('No sign-ups you can see.');
+  });
+
+  it('bishopric or approver: the email on the line; who decided and the actions inside the opened row; Approve calls decideVolunteer', async () => {
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: BISHOPRIC, decideVolunteer: { ok: true, message: 'Approved.' } });
     await page.click(page.tab('Volunteers'));
-    const byName = (n) => vrows(page).find((r) => vname(r) === n);
-    expect(rowButtons(byName('Marcus Example'))).toEqual(['Approve', 'Decline']);
-    expect(rowButtons(byName('Ruth Example'))).toEqual(['Revoke']);
-    expect(rowButtons(byName('Felix Example'))).toEqual(['Undo decline']);
-    expect(rowButtons(byName('Wendell Example'))).toEqual(['Undo revoke']);
-    expect(rowButtons(byName('Grace Example'))).toEqual([]);
-    expect(byName('Ruth Example').textContent).toContain('approved by Pre-approve list');
-    expect(byName('Ruth Example').textContent).toContain('ruth@example.test');
-    await page.click(byName('Marcus Example').all().find((n) => n.textContent === 'Approve'));
+    const ruth0 = vrow(page, 'Ruth Example');
+    expect(vhead(ruth0).textContent).toBe('Ruth ExampleApprovedruth@example.test');
+    expect(vhead(ruth0).all().find((n) => n.className === 'gp-vmail').textContent).toBe('ruth@example.test');
+    // Closed rows carry no action buttons at all.
+    expect(vrows(page).flatMap((r) => vpanel(r).all().filter((n) => n.tagName === 'button'))).toEqual([]);
+    expect((await openRow(page, 'Marcus Example')) && panelButtons(vrow(page, 'Marcus Example'))).toEqual(['Approve', 'Decline']);
+    expect(panelButtons(await openRow(page, 'Ruth Example'))).toEqual(['Revoke']);
+    expect(vpanel(vrow(page, 'Ruth Example')).textContent).toContain('approved by Pre-approve list');
+    expect(panelButtons(await openRow(page, 'Felix Example'))).toEqual(['Show all (12)', 'Undo decline']);
+    expect(panelButtons(await openRow(page, 'Wendell Example'))).toEqual(['Undo revoke']);
+    expect(panelButtons(await openRow(page, 'Grace Example'))).toEqual([]);
+    const marcus = await openRow(page, 'Marcus Example');
+    await page.click(vpanel(marcus).all().find((n) => n.tagName === 'button' && n.textContent === 'Approve'));
     expect(page.calls.find((c) => c[0] === 'decideVolunteer')[1]).toEqual({ vid: 'v-marcus', decision: 'approve', k: 'leaderlink' });
     expect(page.main.textContent).toContain('Approved.');
+    // The list is drawn again; the row that was open is open again while it is shown.
+    expect(vhead(vrow(page, 'Marcus Example')).attrs['aria-expanded']).toBe('true');
   });
 
-  it('search (children too), status filter and sort', async () => {
+  it('after an action the volunteer may be filtered out: nothing throws, and the open row is forgotten', async () => {
+    let approved = false;
+    const answer = () => (approved ? { ...BISHOPRIC, volunteers: BISHOPRIC.volunteers.map((v) => (v.vid === 'v-marcus' ? { ...v, status: 'approved', actions: ['revoke'] } : v)) } : BISHOPRIC);
+    const page = await openLeader({
+      whoami: WHOAMI,
+      listPosts: { ok: true, posts: [] },
+      listVolunteers: answer,
+      decideVolunteer: () => {
+        approved = true;
+        return { ok: true, message: 'Approved.' };
+      },
+    });
+    await page.click(page.tab('Volunteers'));
+    await page.click(page.button('Needs approval'));
+    const marcus = await openRow(page, 'Marcus Example');
+    await page.click(vpanel(marcus).all().find((n) => n.tagName === 'button' && n.textContent === 'Approve'));
+    expect(page.main.textContent).toContain('Approved.');
+    expect(vrow(page, 'Marcus Example')).toBeUndefined();
+    await page.click(page.button('All'));
+    expect(vhead(vrow(page, 'Marcus Example')).attrs['aria-expanded']).toBe('false');
+    expect(vpanel(vrow(page, 'Marcus Example')).hidden).toBe(true);
+  });
+
+  it('search (children too) and the status filter keep the open row while it is shown', async () => {
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: ANY_LEADER });
     await page.click(page.tab('Volunteers'));
+    await openRow(page, 'Ruth Example');
     const q = page.find((n) => n.id === 'gp-vq');
     q.value = 'mate';
     q.fire('input');
     expect(vrows(page).map(vname)).toEqual(['Ruth Example']);
+    expect(vhead(vrow(page, 'Ruth Example')).attrs['aria-expanded']).toBe('true');
     q.value = '';
     q.fire('input');
     await page.click(page.button('Declined or revoked'));
     expect(vrows(page).map(vname)).toEqual(['Felix Example', 'Wendell Example']);
     expect(page.main.textContent).toContain('2 of 6 people');
     await page.click(page.button('All'));
-    const sort = page.find((n) => n.id === 'gp-vsort');
-    sort.value = 'recent';
-    sort.fire('change');
-    expect(vrows(page).map(vname).slice(0, 3)).toEqual(['Ruth Example', 'Grace Example', 'Jonah Example']);
+    expect(vhead(vrow(page, 'Ruth Example')).attrs['aria-expanded']).toBe('false');
+  });
+
+  it('an answer without the lists (a script before 2.10.1) still opens: the count, details and actions, no "undefined"', async () => {
+    const strip = (v) => {
+      const { upcoming, past, ...rest } = v;
+      return rest;
+    };
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: { ...BISHOPRIC, volunteers: BISHOPRIC.volunteers.map(strip) } });
+    await page.click(page.tab('Volunteers'));
+    const ruth = await openRow(page, 'Ruth Example');
+    const text = vpanel(ruth).textContent;
+    expect(text).toContain('1 coming up');
+    expect(text).toContain('First sign-up: Nativity set-up, Sat, Dec 12');
+    expect(text).not.toContain('No sign-ups you can see.');
+    expect(text).not.toContain('undefined');
+    expect(panelButtons(ruth)).toEqual(['Revoke']);
   });
 
   it("Sam's live 2.3.3 script: listVolunteers is unknown, so the bishopric's old list is used", async () => {
@@ -769,12 +932,21 @@ describe('leader page: Volunteers (2.4)', () => {
       bishopric: { ok: true, message: 'Undone.' },
     });
     await page.click(page.tab('Volunteers'));
-    expect(vrows(page).map((r) => [vname(r), chipOf(r).textContent, rowButtons(r)])).toEqual([
-      ['A Person', 'Declined', ['Undo decline']],
-      ['B Person', 'Approved', ['Revoke']],
-      ['C Person', 'Email not confirmed', []],
+    expect(vrows(page).map((r) => [vname(r), chipOf(r).textContent])).toEqual([
+      ['A Person', 'Declined'],
+      ['B Person', 'Approved'],
+      ['C Person', 'Email not confirmed'],
     ]);
-    await page.click(page.button('Undo decline'));
+    const buttons = [];
+    for (const name of ['A Person', 'B Person', 'C Person']) buttons.push(panelButtons(await openRow(page, name)));
+    expect(buttons).toEqual([['Undo decline'], ['Revoke'], []]);
+    const a = await openRow(page, 'A Person');
+    const text = vpanel(a).textContent;
+    expect(text).toContain('First sign-up: Meals');
+    expect(text).toContain('decided by Bishop Example, 2026-12-01 10:00');
+    expect(text).not.toContain('undefined');
+    expect(text).not.toContain('No sign-ups you can see.');
+    await page.click(vpanel(a).all().find((n) => n.tagName === 'button' && n.textContent === 'Undo decline'));
     expect(page.calls.find((c) => c[0] === 'bishopric')[1]).toEqual({ email: 'a@example.test', decision: 'undo', k: 'leaderlink' });
   });
 
@@ -857,6 +1029,11 @@ describe('leader page against the real script answers (2.4)', () => {
     expect(vrows(page).map((r) => chipOf(r).textContent)).toContain('Needs approval');
     expect(page.findAll((n) => n.className === 'gp-vrow').some((r) => r.textContent.includes('@'))).toBe(false);
     expect(page.find((n) => n.className === 'gp-preapprove')).toBeUndefined();
+    // 2.10.1: opened, the row shows the sign-up on her organization's post, still no address or buttons.
+    const opened = await openRow(page, 'Brother New');
+    expect(entries(opened, 'Upcoming sign-ups')).toEqual(['Meals for the Sample family — Fri, Dec 4, 5:00 PM · Bring a meal · waiting for approval']);
+    expect(opened.textContent).not.toContain('@');
+    expect(panelButtons(opened)).toEqual([]);
   });
 
   it('the bishop: Volunteers with emails and actions, and approving there works', async () => {
@@ -864,11 +1041,11 @@ describe('leader page against the real script answers (2.4)', () => {
     const k = linkFor(gp, 'bishop.example@example.test');
     const page = await openLeader({}, { hash: '#k=' + k, call: realCall(gp) });
     await page.click(page.tab('Volunteers'));
-    const row = vrows(page).find((r) => vname(r) === 'Brother New');
-    expect(row.textContent).toContain(NEW);
-    expect(rowButtons(row)).toEqual(['Approve', 'Decline']);
+    expect(vhead(vrow(page, 'Brother New')).textContent).toContain(NEW);
+    const row = await openRow(page, 'Brother New');
+    expect(panelButtons(row)).toEqual(['Approve', 'Decline']);
     expect(page.find((n) => n.className === 'gp-preapprove')).toBeTruthy();
-    await page.click(row.all().find((n) => n.textContent === 'Approve'));
+    await page.click(vpanel(row).all().find((n) => n.tagName === 'button' && n.textContent === 'Approve'));
     expect(gp.fakes.spreadsheet.rowsOf('Volunteers').find((v) => v.Email === NEW).Status).toBe('Approved');
     expect(chipOf(vrows(page).find((r) => vname(r) === 'Brother New')).textContent).toBe('Approved');
   });
@@ -1249,8 +1426,8 @@ describe('leader page: review round 1 (2.9.2)', () => {
     const d = deferred();
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: BISHOPRIC, decideVolunteer: () => d.promise });
     await page.click(page.tab('Volunteers'));
-    const row = vrows(page).find((r) => vname(r) === 'Marcus Example');
-    const [approve, decline] = row.all().filter((n) => n.tagName === 'button');
+    const row = await openRow(page, 'Marcus Example');
+    const [approve, decline] = vpanel(row).all().filter((n) => n.tagName === 'button');
     expect([approve.textContent, decline.textContent]).toEqual(['Approve', 'Decline']);
     decline.fire('click');
     await page.settle();
@@ -1261,6 +1438,23 @@ describe('leader page: review round 1 (2.9.2)', () => {
     expect(page.calls.filter((c) => c[0] === 'decideVolunteer')).toHaveLength(1);
     d.resolve({ ok: true, message: 'Declined.' });
     await page.settle();
+  });
+
+  it('Volunteers (2.10.1): Approve inside the opened row goes busy and sends once', async () => {
+    const d = deferred();
+    const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, listVolunteers: BISHOPRIC, decideVolunteer: () => d.promise });
+    await page.click(page.tab('Volunteers'));
+    const row = await openRow(page, 'Marcus Example');
+    const approve = vpanel(row).all().find((n) => n.tagName === 'button' && n.textContent === 'Approve');
+    approve.fire('click');
+    approve.fire('click');
+    await page.settle();
+    expect(approve.textContent).toBe('Approving…');
+    expect(approve.disabled).toBe(true);
+    expect(page.calls.filter((c) => c[0] === 'decideVolunteer')).toEqual([['decideVolunteer', { vid: 'v-marcus', decision: 'approve', k: 'leaderlink' }]]);
+    d.resolve({ ok: true, message: 'Approved.' });
+    await page.settle();
+    expect(page.main.textContent).toContain('Approved.');
   });
 
   it('••• after Sign out on this device does nothing and never throws', async () => {

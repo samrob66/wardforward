@@ -10,6 +10,26 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="{{PREVIEW_IMAGE}}">
 <!-- GP:CSS -->
+<style id="gp-leader-css">
+/* 2.10.1 (decision 35): the Volunteers tab. Here, not in gp.css, so only leader.html changes on the hub. */
+.gp-vrow2 { display: block; }
+.gp-vfilters { flex-wrap: wrap; overflow-x: visible; row-gap: 0.35rem; }
+#gp-vlist .gp-vrow { padding: 0; }
+#gp-vlist .gp-vhead { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0.55rem; width: 100%; min-height: 44px; margin: 0; padding: 0.6rem 0.15rem; background: transparent; border: 0; border-radius: 0; color: var(--gp-ink); font: inherit; text-align: left; cursor: pointer; }
+#gp-vlist .gp-vhead:hover { background: rgba(29, 53, 87, 0.03); }
+#gp-vlist .gp-vname { flex: none; max-width: 60%; overflow-wrap: anywhere; }
+#gp-vlist .gp-vhead .gp-chip { flex: none; }
+#gp-vlist .gp-vmail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; color: var(--gp-muted); }
+#gp-vlist .gp-vchev { flex: none; margin-left: auto; display: inline-flex; color: var(--gp-muted); transition: transform 0.15s ease; }
+#gp-vlist .gp-vhead[aria-expanded="true"] .gp-vchev { transform: rotate(90deg); }
+#gp-vlist .gp-vpanel { padding: 0 0.15rem 0.8rem; }
+#gp-vlist .gp-vh { margin: 0.35rem 0 0.15rem; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gp-muted); }
+#gp-vlist .gp-vsus { list-style: none; margin: 0 0 0.35rem; padding: 0; }
+#gp-vlist .gp-vsus li { font-size: 0.92rem; padding: 0.15rem 0; }
+#gp-vlist .gp-vpanel .gp-vmeta { margin-top: 0.4rem; }
+#gp-vlist .gp-vacts { margin: 0.5rem 0 0; }
+@media (prefers-reduced-motion: reduce) { #gp-vlist .gp-vchev { transition: none; } }
+</style>
 </head>
 <body>
 <main class="gp-wrap gp-app">
@@ -55,7 +75,7 @@ GP.footer();
     postsAt: 0,
     postsStale: false,
     waitingCount: null,
-    vol: { q: '', f: 'all', sort: 'name' },
+    vol: { q: '', f: 'all', open: null },
   };
   var lastLinkCheck = 0;
   // 2.10 (decision 34): when a call with this link last worked (a link check is then not needed).
@@ -1047,11 +1067,9 @@ GP.footer();
         },
       }, f[1]);
     });
-    var sort = el('select', { id: 'gp-vsort', onchange: function () { vs.sort = sort.value; drawRows(); } }, [
-      el('option', { value: 'name', selected: vs.sort === 'name' ? 'selected' : null }, 'Name'),
-      el('option', { value: 'recent', selected: vs.sort === 'recent' ? 'selected' : null }, 'Most recent'),
-    ]);
-    sort.value = vs.sort;
+    // 2.10.1: the rows on screen by vid ({head, panel, v, filled}), and whose past list is shown whole.
+    var rowRefs = {};
+    var allPast = {};
 
     function matches(v) {
       var q = vs.q.trim().toLowerCase();
@@ -1098,41 +1116,116 @@ GP.footer();
       return buttons.length ? el('span', { class: 'gp-vacts' }, buttons) : null;
     }
 
-    function row(v) {
+    /** 'Primary activity — Sun, Dec 13, 10:00 AM · Helper · for Ana · waiting for approval' */
+    function signupLine(s) {
+      var time = s.start ? GP.fmtTime(s.start) : '';
+      var bits = [String(s.title || '') + ' — ' + GP.fmtDate(s.date) + (time ? ', ' + time : '')];
+      if (s.role) bits.push(String(s.role));
+      if (s.child) bits.push('for ' + s.child);
+      if (s.status === 'waiting_approval') bits.push('waiting for approval');
+      if (s.status === 'waiting_email') bits.push('email not confirmed');
+      return el('li', {}, bits.join(' · '));
+    }
+
+    /** The Past list: the 10 most recent, and Show all (no call) when there are more. */
+    function pastPart(v, box) {
+      var past = v.past;
+      var whole = !!allPast[v.vid];
+      var ul = el('ul', { class: 'gp-vsus', 'aria-label': 'Past sign-ups', tabindex: '-1' }, (whole ? past : past.slice(0, 10)).map(signupLine));
+      var parts = [el('p', { class: 'gp-vh' }, 'Past'), ul];
+      if (!whole && past.length > 10) {
+        parts.push(el('button', {
+          type: 'button',
+          class: 'gp-light gp-sm',
+          onclick: function () {
+            allPast[v.vid] = true;
+            var again = pastPart(v, box);
+            GP.show(box, again.parts);
+            if (typeof again.ul.focus === 'function') again.ul.focus();
+          },
+        }, 'Show all (' + past.length + ')'));
+      }
+      return { parts: parts, ul: ul };
+    }
+
+    /** What an opened row shows: upcoming, past, the details, then the actions. */
+    function panelParts(v) {
       var out = el('div');
       var kind = GP.signupKind(v);
-      var meta = [];
-      if (typeof v.upcomingCount === 'number') meta.push(v.upcomingCount ? v.upcomingCount + ' coming up' : 'Nothing coming up');
-      if (v.firstSignup && v.firstSignup.title) meta.push('first: ' + v.firstSignup.title + (v.firstSignup.date ? ', ' + GP.fmtDate(v.firstSignup.date) : ''));
-      // Who decided and the address only when the answer carries them (bishopric and approvers).
-      if (res.canSeeEmails && v.decidedBy) meta.push((kind === 'approved' ? 'approved by ' : 'decided by ') + v.decidedBy + (v.decidedAt ? ', ' + v.decidedAt : ''));
-      var metaLine = el('div', { class: 'gp-vmeta' }, [meta.join(' · ')]);
-      if (res.canSeeEmails && v.email) {
-        if (meta.length) metaLine.appendChild(document.createTextNode(' · '));
-        metaLine.appendChild(el('span', { class: 'gp-vmail' }, v.email));
+      var parts = [];
+      var hasLists = Array.isArray(v.upcoming) || Array.isArray(v.past);
+      var upcoming = Array.isArray(v.upcoming) ? v.upcoming : [];
+      var past = Array.isArray(v.past) ? v.past : [];
+      if (upcoming.length) {
+        parts.push(el('p', { class: 'gp-vh' }, 'Upcoming'), el('ul', { class: 'gp-vsus', 'aria-label': 'Upcoming sign-ups' }, upcoming.map(signupLine)));
       }
-      return el('div', { class: 'gp-vrow' }, [
-        el('div', { class: 'gp-vtop' }, [el('span', { class: 'gp-vname' }, v.name || '(no name)'), GP.statusChip(v), actionButtons(v, out)]),
-        metaLine,
-        v.children && v.children.length
-          ? el('ul', { class: 'gp-vkids' }, v.children.map(function (c) {
-              return el('li', {}, [GP.icon('user'), String(c), el('span', { class: 'gp-meta' }, ' (child)')]);
-            }))
-          : null,
-        out,
+      if (past.length) {
+        var box = el('div');
+        GP.show(box, pastPart({ vid: v.vid, past: past }, box).parts);
+        parts.push(box);
+      }
+      if (hasLists && !upcoming.length && !past.length) parts.push(el('p', { class: 'gp-muted' }, 'No sign-ups you can see.'));
+      var details = [];
+      // An answer without the lists (a script before 2.10.1) still says how many are coming up.
+      if (!hasLists && typeof v.upcomingCount === 'number') details.push(v.upcomingCount ? v.upcomingCount + ' coming up' : 'Nothing coming up');
+      if (v.firstSignup && v.firstSignup.title) details.push('First sign-up: ' + v.firstSignup.title + (v.firstSignup.date ? ', ' + GP.fmtDate(v.firstSignup.date) : ''));
+      // Who decided only when the answer carries it (bishopric and approvers).
+      if (res.canSeeEmails && v.decidedBy) details.push((kind === 'approved' ? 'approved by ' : 'decided by ') + v.decidedBy + (v.decidedAt ? ', ' + v.decidedAt : ''));
+      if (v.children && v.children.length) details.push('Children: ' + v.children.join(', '));
+      if (details.length) parts.push(el('p', { class: 'gp-vmeta' }, details.join(' · ')));
+      parts.push(actionButtons(v, out), out);
+      return parts;
+    }
+
+    /** Opens or closes a row in place. Its panel is built once, so a waiting action keeps its busy button. */
+    function setOpen(ref, open) {
+      ref.head.setAttribute('aria-expanded', String(open));
+      if (open && !ref.filled) {
+        GP.show(ref.panel, panelParts(ref.v));
+        ref.filled = true;
+      }
+      ref.panel.hidden = !open;
+    }
+
+    /** One row open at a time: opening another closes the first; tapping the open one closes it. */
+    function toggle(vid) {
+      var was = vs.open;
+      if (was && rowRefs[was]) setOpen(rowRefs[was], false);
+      vs.open = was === vid ? null : vid;
+      if (vs.open && rowRefs[vs.open]) setOpen(rowRefs[vs.open], true);
+    }
+
+    /** One line (name, mark, and the email for those who see emails) that opens. */
+    function row(v, i) {
+      var pid = 'gp-vp-' + i;
+      var head = el('button', {
+        type: 'button',
+        class: 'gp-vhead',
+        'aria-expanded': 'false',
+        'aria-controls': pid,
+        onclick: function () {
+          toggle(v.vid);
+        },
+      }, [
+        el('span', { class: 'gp-vname' }, v.name || '(no name)'),
+        GP.statusChip(v),
+        res.canSeeEmails && v.email ? el('span', { class: 'gp-vmail' }, String(v.email)) : null,
+        el('span', { class: 'gp-vchev', 'aria-hidden': 'true' }, [GP.icon('chevR')]),
       ]);
+      var panel = el('div', { class: 'gp-vpanel', id: pid });
+      var ref = { head: head, panel: panel, v: v, filled: false };
+      rowRefs[v.vid] = ref;
+      setOpen(ref, vs.open === v.vid);
+      return el('div', { class: 'gp-vrow' }, [head, panel]);
     }
 
     function drawRows() {
       var all = res.volunteers || [];
-      var shown = all.filter(matches).sort(function (a, b) {
-        if (vs.sort === 'recent') {
-          var da = (a.firstSignup && a.firstSignup.date) || '';
-          var db = (b.firstSignup && b.firstSignup.date) || '';
-          if (da !== db) return da < db ? 1 : -1;
-        }
-        return String(a.name || '').toLowerCase() < String(b.name || '').toLowerCase() ? -1 : String(a.name || '').toLowerCase() > String(b.name || '').toLowerCase() ? 1 : 0;
-      });
+      // In the answer's order (needing a decision first, then by name): filtered, never re-sorted.
+      var shown = all.filter(matches);
+      rowRefs = {};
+      // The open row is remembered only while it is shown.
+      if (vs.open && !shown.some(function (v) { return v.vid === vs.open; })) vs.open = null;
       if (!all.length) return GP.show(list, el('p', { class: 'gp-muted' }, 'No volunteers yet.'));
       if (!shown.length) return GP.show(list, el('p', { class: 'gp-muted' }, 'No one matches. Clear the search or pick All.'));
       GP.show(list, [el('p', { class: 'gp-meta gp-vcount' }, shown.length + ' of ' + all.length + ' people')].concat(shown.map(row)));
@@ -1140,13 +1233,12 @@ GP.footer();
 
     var parts = [
       el('p', { class: 'gp-meta' }, res.canSeeEmails
-        ? 'Everyone who has signed up. You also see emails, who decided, and the actions.'
-        : 'Everyone who has signed up, with their status. Emails and actions are for the bishopric and the leaders who approve.'),
+        ? 'Everyone who has signed up. Tap a name to see their sign-ups, who decided, and the actions.'
+        : 'Everyone who has signed up, with their status. Tap a name to see their sign-ups. Emails and actions are for the bishopric and the leaders who approve.'),
       el('label', { for: 'gp-vq', class: 'gp-sr' }, 'Search by name'),
       search,
       el('div', { class: 'gp-vrow2' }, [
         el('div', { class: 'gp-vfilters', role: 'group', 'aria-label': 'Filter by status' }, filterButtons),
-        el('label', { class: 'gp-vsort', for: 'gp-vsort' }, ['Sort ', sort]),
       ]),
       list,
     ];

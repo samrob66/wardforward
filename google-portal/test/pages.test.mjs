@@ -519,8 +519,14 @@ describe('leader.html', () => {
     const bmain = bish.ids['gp-main'];
     click(tabOf(bmain, 'Volunteers'));
     await tick();
-    expect(byText(bmain, 'button', 'Undo decline')).toBeTruthy();
-    expect(byText(bmain, 'button', 'Revoke')).toBeTruthy();
+    // 2.10.1: the actions sit inside a row once it is opened.
+    expect(byText(bmain, 'button', 'Undo decline')).toBeUndefined();
+    for (const head of bmain.all().filter((n) => n.className === 'gp-vhead')) {
+      click(head);
+      await tick();
+      if (head.textContent.startsWith('A Person')) expect(byText(bmain, 'button', 'Undo decline')).toBeTruthy();
+      else expect(byText(bmain, 'button', 'Revoke')).toBeTruthy();
+    }
   });
 });
 
