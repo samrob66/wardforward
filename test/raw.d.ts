@@ -9,3 +9,13 @@ declare module '*.gs?raw' {
   const text: string;
   export default text;
 }
+
+// Config files read as text by test/deployConfig.test.ts (wrangler.toml, .dev.vars.example).
+declare module '*.toml?raw' {
+  const text: string;
+  export default text;
+}
+declare module '*.example?raw' {
+  const text: string;
+  export default text;
+}

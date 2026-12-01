@@ -1,23 +1,40 @@
 name = "wardforward"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"
+# The wirebriar Cloudflare account (public id, not a secret): `npx wrangler whoami` shows it.
+account_id = "32118fd8b743720b15d9351b76701cc4"
+# Served only on the custom domains below; no second copy on *.workers.dev.
+workers_dev = false
 
 # Apps Script templates (templates/*.gs) are bundled as text and served at /templates/<name>
 # (Start here step 6). Text module rule, so `import x from '../templates/x.gs'` is a string.
 rules = [{ type = "Text", globs = ["**/*.gs"], fallthrough = true }]
 
-# Non-secret config. Secrets (SESSION_SECRET, GOOGLE_CLIENT_ID/SECRET, ...) are set
-# via `wrangler secret put` (prod) or `.dev.vars` (local). `.dev.vars` overrides these in dev.
+# Non-secret PRODUCTION config. Secrets (SESSION_SECRET, GOOGLE_CLIENT_ID/SECRET,
+# TURNSTILE_SECRET_KEY, DISCORD_*) are set with `npx wrangler secret put <NAME>` in production
+# and in `.dev.vars` locally; `.dev.vars` also overrides every value below under `wrangler dev`
+# (APP_URL, TURNSTILE_SITE_KEY: see .dev.vars.example). Tests use vitest.config.ts bindings.
+# DEV_LOGIN and EMAIL_DELIVERY are local-only and never set here or as production secrets.
 [vars]
 APP_URL = "https://app.wardforward.com"
-OPERATOR_EMAILS = ""  # owner task: set to operator Google email(s), comma-separated
+# Operator (super-operator) Google address(es), comma-separated: approves new wards.
+OPERATOR_EMAILS = "sam.roberts@wirebriar.com"
 # Contact address under the "not an official Church product" disclaimer on every page and
-# email (General Handbook 38.8.21.2). Empty hides the contact line; the owner sets it at deploy.
-CONTACT_EMAIL = ""
-# Cloudflare Turnstile site key for the public volunteer forms. This is Cloudflare's published
-# always-pass TEST key; the owner replaces it with the app.wardforward.com widget's key at deploy.
-# (The secret, TURNSTILE_SECRET_KEY, goes in .dev.vars / `wrangler secret put`.)
-TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+# email, and on /privacy (General Handbook 38.8.21.2). Empty hides the contact line.
+CONTACT_EMAIL = "contact@wardforward.com"
+# Cloudflare Turnstile site key (public) for the public volunteer forms. This real key works only
+# on the production hostnames, so local dev must override it with Cloudflare's always-pass test
+# key in .dev.vars (TURNSTILE_SITE_KEY line in .dev.vars.example). The secret,
+# TURNSTILE_SECRET_KEY, is a `wrangler secret put` / .dev.vars value.
+TURNSTILE_SITE_KEY = "0x4AAAAAAGbnwyTT8znTvEWv"
+
+# --- Local dev only (`wrangler dev`; ignored by `wrangler deploy`). With the custom-domain routes
+# below, wrangler dev would rewrite every request's host to the first route (wardforward.com, the
+# landing), so http://localhost:8787/p/m44 would 404. This keeps localhost on the app surface over
+# plain http, as before the routes existed. (The landing host is covered by the tests.)
+[dev]
+host = "localhost"
+upstream_protocol = "http"
 
 # --- Cron: hourly volunteer reminders, 48h nudges, lapsing, fill warnings, request purges
 # (src/lib/volCron.ts); every minute, the bulk invitation pump (src/lib/invitations.ts) ---
@@ -25,34 +42,42 @@ TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
 crons = ["0 * * * *", "* * * * *"]
 
 # --- Email: Cloudflare Email Service (src/lib/mail.ts is the only sender) ---
-# Needs the Workers Paid plan and the sending domain onboarded (owner task:
-# `wrangler email sending enable send.wardforward.com`). Under `wrangler dev` this binding is
-# simulated (printed + saved to local files, never sent); EMAIL_DELIVERY=log in .dev.vars
-# prints our own [dev email] block instead.
+# Needs the Workers Paid plan and the sending domain onboarded (done: send.wardforward.com).
+# Under `wrangler dev` this binding is simulated (printed + saved to local files, never sent);
+# EMAIL_DELIVERY=log in .dev.vars prints our own [dev email] block instead.
 [[send_email]]
 name = "EMAIL"
 allowed_sender_addresses = ["no-reply@send.wardforward.com", "invite@send.wardforward.com"]
 
 # --- D1 (structured data; source of truth) ---
-# Local dev keys storage by database_name and ignores database_id. Owner replaces the
-# placeholder id with the real one after: wrangler d1 create wardforward-db  (owner task O3).
+# Local dev keys storage by database_name and ignores database_id. The placeholder id below is
+# replaced with the id printed by `npx wrangler d1 create wardforward-db` (runbook step 1,
+# docs/deploy-runbook-2026-12.md) before the first deploy.
 [[d1_databases]]
 binding = "DB"
 database_name = "wardforward-db"
 database_id = "00000000-0000-0000-0000-000000000000"
 
 # --- R2 (uploaded files/images for deliverables) ---
-# Local dev auto-creates local state. Owner runs once for prod:
-#   wrangler r2 bucket create wardforward-files
+# Local dev auto-creates local state. Production bucket: `npx wrangler r2 bucket create
+# wardforward-files` (runbook step 2).
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "wardforward-files"
 
-# --- Production routes (uncomment at deploy, once the wardforward.com zone is on Cloudflare) ---
+# --- Production hostnames: Workers Custom Domains (Cloudflare creates their DNS records and
+# certificates at deploy; the names must have no existing A/AAAA/CNAME record). The apex keeps
+# Google's MX/TXT records, which are never touched. src/index.ts routes by Host: wardforward.com
+# is the landing, www.wardforward.com redirects to it, everything else is the app.
 # Short links live on zippa.run (a separate project), so there is no shortener route here.
-# [[routes]]
-# pattern = "wardforward.com/*"
-# zone_name = "wardforward.com"
-# [[routes]]
-# pattern = "app.wardforward.com/*"
-# zone_name = "wardforward.com"
+[[routes]]
+pattern = "wardforward.com"
+custom_domain = true
+
+[[routes]]
+pattern = "app.wardforward.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.wardforward.com"
+custom_domain = true
