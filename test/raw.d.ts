@@ -19,3 +19,9 @@ declare module '*.example?raw' {
   const text: string;
   export default text;
 }
+
+// public/assets/fonts/LICENSES.md (test/themeFonts.test.ts).
+declare module '*.md?raw' {
+  const text: string;
+  export default text;
+}

@@ -1,6 +1,9 @@
 export interface Env {
   DB: D1Database;
   FILES: R2Bucket;
+  // Workers static assets (wrangler.toml [assets], public/): the ward-theme woff2 fonts, read
+  // only by GET /assets/fonts/:file on the app host.
+  ASSETS: Fetcher;
   // Cloudflare Email Service (send_email binding). Absent -> mail is printed, not sent.
   EMAIL?: SendEmail;
   // Local only: "log" prints every email (with its links) to the console instead of sending.

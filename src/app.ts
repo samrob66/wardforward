@@ -132,6 +132,23 @@ export const appSite = new Hono<AppEnv>();
 // Unknown paths and uncaught errors get branded pages with the independence footer.
 installErrorPages(appSite);
 
+// Ward-theme fonts (self-hosted woff2, wrangler.toml [assets]). Registered before loadUser so a
+// font costs no D1 read. Only a plain lowercase file name ending .woff2 is looked up.
+const FONT_FILE = /^[a-z0-9-]+\.woff2$/;
+appSite.get('/assets/fonts/:file', async (c) => {
+  const file = c.req.param('file');
+  if (!FONT_FILE.test(file)) return c.html(notFoundPage(file), 404);
+  const res = await c.env.ASSETS.fetch(new Request(new URL(`/assets/fonts/${file}`, c.req.url)));
+  if (res.status !== 200) return c.html(notFoundPage(file), 404);
+  return new Response(res.body, {
+    headers: {
+      'Content-Type': 'font/woff2',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
 // Populate c.get('user') for every request.
 appSite.use('*', loadUser());
 

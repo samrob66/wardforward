@@ -64,6 +64,15 @@ describe('production config', () => {
     expect(toml).toMatch(/^preview_urls = false$/m);
   });
 
+  it('serves the theme fonts from public/ as static assets, through the Worker (host split first)', () => {
+    const assets = toml.split(/^\[assets\]\s*$/m)[1]?.split(/^\[/m)[0] ?? '';
+    expect(assets).toMatch(/^directory = "public"$/m);
+    expect(assets).toMatch(/^binding = "ASSETS"$/m);
+    // Without it Cloudflare would answer any public/ path on every host (the landing too)
+    // before the Worker's host split in src/index.ts ran.
+    expect(assets).toMatch(/^run_worker_first = true$/m);
+  });
+
   it('keeps the storage names', () => {
     expect(toml).toMatch(/^bucket_name = "wardforward-files"$/m);
     expect(toml).toMatch(/^database_name = "wardforward-db"$/m);

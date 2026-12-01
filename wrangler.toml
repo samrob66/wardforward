@@ -68,6 +68,15 @@ database_id = "d6b60be3-4338-4df7-a597-05c5c7f061ae"
 binding = "FILES"
 bucket_name = "wardforward-files"
 
+# --- Static assets: the self-hosted ward-theme fonts (public/assets/fonts/*.woff2, all SIL OFL;
+# public/assets/fonts/LICENSES.md). run_worker_first: every request reaches the Worker first, so
+# the host split in src/index.ts decides; only the app router's GET /assets/fonts/:file reads a
+# file, through the ASSETS binding. Nothing in public/ is served on the landing host.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
 # --- Production hostnames: Workers Custom Domains (Cloudflare creates their DNS records and
 # certificates at deploy; the names must have no existing A/AAAA/CNAME record). The apex keeps
 # Google's MX/TXT records, which are never touched. src/index.ts routes by Host: wardforward.com
