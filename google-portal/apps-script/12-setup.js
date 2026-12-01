@@ -35,8 +35,7 @@ function tzMismatchLine_(s) {
 }
 
 function ensurePortalFolder_(serviceSs) {
-  var p = props_();
-  var id = p.getProperty('PORTAL_FOLDER_ID');
+  var id = prop_('PORTAL_FOLDER_ID');
   var folder = null;
   if (id) {
     try {
@@ -48,15 +47,14 @@ function ensurePortalFolder_(serviceSs) {
   }
   if (!folder) {
     folder = DriveApp.createFolder('Service Portal');
-    p.setProperty('PORTAL_FOLDER_ID', folder.getId());
+    setProp_('PORTAL_FOLDER_ID', folder.getId());
     DriveApp.getFileById(serviceSs.getId()).moveTo(folder);
   }
   return folder;
 }
 
 function ensureSystemSheet_(s, folder) {
-  var p = props_();
-  var id = p.getProperty('SYSTEM_ID');
+  var id = prop_('SYSTEM_ID');
   var sys = null;
   if (id) {
     try {
@@ -68,7 +66,7 @@ function ensureSystemSheet_(s, folder) {
   if (!sys) {
     sys = SpreadsheetApp.create(s.ward_name + ' – Service System (private)');
     DriveApp.getFileById(sys.getId()).moveTo(folder);
-    p.setProperty('SYSTEM_ID', sys.getId());
+    setProp_('SYSTEM_ID', sys.getId());
   }
   gpEnsureSystemTabs_(sys);
   GP_MEMO_.systemSs = sys;
@@ -79,9 +77,9 @@ function ensureSystemSheet_(s, folder) {
 function gpMenuSetUp() {
   if (!menuStart_()) return;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  props_().setProperty('SERVICE_ID', ss.getId());
+  setProp_('SERVICE_ID', ss.getId());
   gpEnsureTabs_(ss);
-  if (!props_().getProperty('PHASE2_AT')) props_().setProperty('PHASE2_AT', nowLocal_());
+  if (!prop_('PHASE2_AT')) setProp_('PHASE2_AT', nowLocal_());
   var migrated = migratePhase1Volunteers_(true);
   var s = settings_();
   if (!s.ward_name || !s.time_zone || !s.contact_email) {
@@ -96,7 +94,7 @@ function gpMenuSetUp() {
   }
   var folder = ensurePortalFolder_(ss);
   ensureSystemSheet_(s, folder);
-  props_().setProperty('SCHEMA_VERSION', GP_VERSION);
+  setProp_('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
   var problems = [];
   var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
@@ -304,7 +302,7 @@ function gpMenuInstallTriggers() {
       ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
       forms++;
     });
-  props_().setProperty('INSTALLED_AT', nowLocal_());
+  setProp_('INSTALLED_AT', nowLocal_());
   ui_().alert('Triggers installed: every 10 minutes, hourly, daily at 2 am, and ' + forms + ' request form trigger(s).');
 }
 
@@ -414,7 +412,7 @@ function hubXmasMadeStamp_(giving) {
  * dates (not the link, which Google may shorten differently), so a remade giving form shows.
  */
 function hubXmasLine_(s) {
-  var made = props_().getProperty(HUB_XMAS_PROP);
+  var made = prop_(HUB_XMAS_PROP);
   if (!made) return null;
   var src = hubGivingSource_(s).source;
   var now = hubXmasStamp_(src);
@@ -464,7 +462,7 @@ function gpMenuMakeHubFiles() {
     var stale = folder.getFilesByName(name);
     while (stale.hasNext()) stale.next().setTrashed(true);
   });
-  props_().setProperty(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
+  setProp_(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
   var xmas = giving.card
     ? 'hub-sections.html has the Christmas card (Offer to give at Christmas): it shows from ' + giving.card.from + ' to ' + giving.card.to +
       " (month-day, by each visitor's own date). After the giving form is remade or the dates change, run Make hub files again."
@@ -639,10 +637,10 @@ function healthLines_(opts) {
   // Each job stamps LAST_RAN_<job> when it finishes; a job that stops (or whose runs are
   // refused) shows up here even though its trigger is still listed.
   var now = nowLocal_();
-  var installed = props_().getProperty('INSTALLED_AT') || '';
+  var installed = prop_('INSTALLED_AT') || '';
   Object.keys(JOB_MAX_MINUTES).forEach(function (job) {
     var max = JOB_MAX_MINUTES[job];
-    var last = props_().getProperty('LAST_RAN_' + job) || '';
+    var last = prop_('LAST_RAN_' + job) || '';
     if (last) {
       var age = minutesBetween_(last, now);
       add(age <= max, job + ' last ran ' + last + (age <= max ? '.' : ', more than ' + max + ' minutes ago. Open Extensions > Apps Script > Executions to see why.'));
@@ -747,9 +745,8 @@ function healthLines_(opts) {
  * (force) and once, lazily, from ensureUpgraded_. Returns how many rows it added or changed.
  */
 function migratePhase1Volunteers_(force) {
-  var p = props_();
-  if (!force && p.getProperty('VOLUNTEERS_MIGRATED')) return 0;
-  var webCut = p.getProperty('PHASE2_WEB_AT') || '';
+  if (!force && prop_('VOLUNTEERS_MIGRATED')) return 0;
+  var webCut = prop_('PHASE2_WEB_AT') || '';
   // Phase 1 code took every sign-up up to this moment (now, while the old web app is still live).
   var cut = webCut || nowLocal_();
   var n = withLock_(function () {
@@ -783,7 +780,7 @@ function migratePhase1Volunteers_(force) {
     volsT.appendMany(add);
     return add.length + changed;
   });
-  p.setProperty('VOLUNTEERS_MIGRATED', nowLocal_());
+  setProp_('VOLUNTEERS_MIGRATED', nowLocal_());
   return n;
 }
 
@@ -794,17 +791,16 @@ function migratePhase1Volunteers_(force) {
  * made the portal's tabs (no Posts tab), and nothing more once SCHEMA_VERSION is this version.
  */
 function ensureUpgraded_() {
-  var p = props_();
-  if (p.getProperty('SCHEMA_VERSION') === GP_VERSION) return;
+  if (prop_('SCHEMA_VERSION') === GP_VERSION) return;
   var ss = serviceSs_();
   if (!ss.getSheetByName(TAB.posts)) return;
   withLock_(function () {
-    if (p.getProperty('SCHEMA_VERSION') === GP_VERSION) return;
+    if (prop_('SCHEMA_VERSION') === GP_VERSION) return;
     gpEnsureTabs_(ss);
-    if (p.getProperty('SYSTEM_ID')) gpEnsureSystemTabs_(systemSs_());
-    if (!p.getProperty('PHASE2_AT')) p.setProperty('PHASE2_AT', nowLocal_());
+    if (prop_('SYSTEM_ID')) gpEnsureSystemTabs_(systemSs_());
+    if (!prop_('PHASE2_AT')) setProp_('PHASE2_AT', nowLocal_());
     migratePhase1Volunteers_(false);
-    p.setProperty('SCHEMA_VERSION', GP_VERSION);
+    setProp_('SCHEMA_VERSION', GP_VERSION);
     log_('upgraded', GP_VERSION);
   });
 }

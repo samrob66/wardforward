@@ -127,7 +127,7 @@ var GIVING_TEXT = {
 };
 
 function portalFolder_() {
-  var id = props_().getProperty('PORTAL_FOLDER_ID');
+  var id = prop_('PORTAL_FOLDER_ID');
   if (!id) throw new Error('Service Portal folder not found. Run Service Portal > Set up.');
   return DriveApp.getFolderById(id);
 }

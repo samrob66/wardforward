@@ -45,7 +45,7 @@ function signinLinks_(s) {
 
 /** The shared secret from Script Properties, or '' when missing or under 32 characters. */
 function signinSecret_() {
-  var v = props_().getProperty('SIGNIN_SECRET');
+  var v = prop_('SIGNIN_SECRET');
   v = v == null ? '' : String(v).trim();
   return v.length >= 32 ? v : '';
 }
@@ -55,7 +55,7 @@ function ensureSigninSecret_() {
   var have = signinSecret_();
   if (have) return have;
   var secret = newToken_();
-  props_().setProperty('SIGNIN_SECRET', secret);
+  setProp_('SIGNIN_SECRET', secret);
   return secret;
 }
 

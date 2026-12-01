@@ -28,11 +28,18 @@ function isBlankCell_(v) {
 }
 
 /**
- * table_(sheet) → {headers, rows(), find(col, value), append(obj), appendMany(objs),
+ * table_(sheet, memoKey) → {headers, rows(), find(col, value), append(obj), appendMany(objs),
  * update(rowObj, changes), remove(rowObj), removeMany(rowObjs)}.
  * Row objects are keyed by header text and carry a hidden (non-enumerable) _row.
+ *
+ * 2.10 (decision 34): a table tabOf_ remembers for this execution (memoKey) reads its rows once
+ * and hands out fresh row objects from that one read until a write through it (or the lock, or a
+ * header change) drops it. Any other table reads every time, as before, and a write through it
+ * drops every remembered table.
  */
-function table_(sheet) {
+function table_(sheet, memoKey) {
+  var self = {};
+  var cached = null;
   var lastCol = sheet.getLastColumn();
   var headers = lastCol
     ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
@@ -69,9 +76,27 @@ function table_(sheet) {
     return o;
   }
 
+  /** Whether this is the table this execution remembers for its sheet. */
+  function current() {
+    return !!memoKey && !!GP_MEMO_.tables && GP_MEMO_.tables[memoKey] === self;
+  }
+
+  /** The data rows' values: one read per execution for the remembered table. */
+  function values() {
+    if (!current()) return readValues();
+    if (!cached) cached = readValues();
+    return cached;
+  }
+
+  /** After a write: drop this table's rows (or, for any other table, every remembered one). */
+  function wrote() {
+    cached = null;
+    if (!current()) gpMemoDrop_();
+  }
+
   function rows() {
     var out = [];
-    readValues().forEach(function (values, i) {
+    values().forEach(function (values, i) {
       if (values.every(isBlankCell_)) return;
       out.push(toObj(values, i + 2));
     });
@@ -114,6 +139,7 @@ function table_(sheet) {
       if (needed > max) sheet.insertRowsAfter(max, needed - max + 50);
       textFormat(first, values.length);
       sheet.getRange(first, 1, values.length, headers.length).setValues(values);
+      wrote();
       return objs.map(function (obj, i) {
         var o = {};
         headers.forEach(function (h, j) {
@@ -133,6 +159,7 @@ function table_(sheet) {
       sheet.getRange(rowObj._row, c).setValue(sanitizeCell(v === null || v === undefined ? '' : v));
       rowObj[k] = v;
     });
+    wrote();
   }
 
   /** Deletes rows bottom-up, in contiguous runs. */
@@ -156,28 +183,28 @@ function table_(sheet) {
       else sheet.deleteRows(start, end - start + 1);
       i++;
     }
+    if (nums.length) wrote();
   }
 
-  return {
-    sheet: sheet,
-    headers: headers,
-    rows: rows,
-    find: function (col, value) {
-      colOf(col);
-      var all = rows();
-      for (var i = 0; i < all.length; i++) if (String(all[i][col]) === String(value)) return all[i];
-      return null;
-    },
-    append: function (obj) {
-      return appendMany([obj])[0];
-    },
-    appendMany: appendMany,
-    update: update,
-    remove: function (rowObj) {
-      removeMany([rowObj]);
-    },
-    removeMany: removeMany,
+  self.sheet = sheet;
+  self.headers = headers;
+  self.rows = rows;
+  self.find = function (col, value) {
+    colOf(col);
+    var all = rows();
+    for (var i = 0; i < all.length; i++) if (String(all[i][col]) === String(value)) return all[i];
+    return null;
   };
+  self.append = function (obj) {
+    return appendMany([obj])[0];
+  };
+  self.appendMany = appendMany;
+  self.update = update;
+  self.remove = function (rowObj) {
+    removeMany([rowObj]);
+  };
+  self.removeMany = removeMany;
+  return self;
 }
 
 // ---------- the two spreadsheets ----------
@@ -191,7 +218,7 @@ function serviceSs_() {
       ss = null;
     }
     if (!ss) {
-      var id = props_().getProperty('SERVICE_ID');
+      var id = prop_('SERVICE_ID');
       if (!id) throw new Error('Service Sheet not found. Open the Service Sheet and run Service Portal > Set up.');
       ss = SpreadsheetApp.openById(id);
     }
@@ -202,17 +229,26 @@ function serviceSs_() {
 
 function systemSs_() {
   if (!GP_MEMO_.systemSs) {
-    var id = props_().getProperty('SYSTEM_ID');
+    var id = prop_('SYSTEM_ID');
     if (!id) throw new Error('System Sheet not found. Run Service Portal > Set up.');
     GP_MEMO_.systemSs = SpreadsheetApp.openById(id);
   }
   return GP_MEMO_.systemSs;
 }
 
+/**
+ * The table for a tab, remembered for this execution (2.10): the same object, headers and one
+ * read of its rows, per spreadsheet id and tab name, until the lock, a header change or a write.
+ */
 function tabOf_(ss, name) {
+  var key = ss.getId() + '|' + name;
+  if (!GP_MEMO_.tables) GP_MEMO_.tables = {};
+  if (GP_MEMO_.tables[key]) return GP_MEMO_.tables[key];
   var sh = ss.getSheetByName(name);
   if (!sh) throw new Error('Tab "' + name + '" is missing. Run Service Portal > Set up.');
-  return table_(sh);
+  var t = table_(sh, key);
+  GP_MEMO_.tables[key] = t;
+  return t;
 }
 
 function serviceTab_(name) {
@@ -255,6 +291,8 @@ function ensureTab_(ss, name, headers) {
   }
   if (sh.getFrozenRows() !== 1) sh.setFrozenRows(1);
   var all = have.concat(missing);
+  // 2.10: headers may have changed, so every remembered table is read again.
+  if (missing.length) gpMemoDrop_();
   writeHeaderNotes_(sh, name, all);
   var rowsBelow = sh.getMaxRows() - 1;
   if (rowsBelow > 0) {
@@ -385,14 +423,13 @@ function ensureSettingsRows_(ss) {
  * re-added after someone deletes it; a row Sam typed is never changed.
  */
 function seedMeals_(ss) {
-  var p = props_();
-  if (p.getProperty('MEALS_SEEDED')) return;
+  if (prop_('MEALS_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var add = MEAL_CATEGORIES.filter(function (c) {
     return !t.find('Id', c.Id);
   });
   if (add.length) t.appendMany(add);
-  p.setProperty('MEALS_SEEDED', 'yes');
+  setProp_('MEALS_SEEDED', 'yes');
 }
 
 /**
@@ -403,8 +440,7 @@ function seedMeals_(ss) {
  * re-added, and an un-ticked Archived is left alone on later runs.
  */
 function seedMealForms_(ss) {
-  var p = props_();
-  if (p.getProperty('MEAL_FORMS_SEEDED')) return;
+  if (prop_('MEAL_FORMS_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var add = MEAL_CATEGORIES.filter(function (c) {
     return c.Kind === CATEGORY_KIND.request && !t.find('Id', c.Id);
@@ -412,16 +448,15 @@ function seedMealForms_(ss) {
   if (add.length) t.appendMany(add);
   var old = t.find('Id', MEAL_REQUEST_ID);
   if (old && !isTicked(old.Archived)) t.update(old, { Archived: true });
-  p.setProperty('MEAL_FORMS_SEEDED', 'yes');
+  setProp_('MEAL_FORMS_SEEDED', 'yes');
 }
 
 /** Seeds the default categories once: only while the tab has never been seeded. */
 function seedCategories_(ss) {
-  var p = props_();
-  if (p.getProperty('CATEGORIES_SEEDED')) return;
+  if (prop_('CATEGORIES_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   if (!t.rows().length) t.appendMany(DEFAULT_CATEGORIES);
-  p.setProperty('CATEGORIES_SEEDED', 'yes');
+  setProp_('CATEGORIES_SEEDED', 'yes');
 }
 
 /**
@@ -430,12 +465,11 @@ function seedCategories_(ss) {
  * cell cleared later stays clear.
  */
 function seedNotify_(ss) {
-  var p = props_();
-  if (p.getProperty('NOTIFY_SEEDED')) return;
+  if (prop_('NOTIFY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var other = t.find('Id', 'other');
   if (other && String(other.Notify == null ? '' : other.Notify).trim() === '') t.update(other, { Notify: 'Bishop' });
-  p.setProperty('NOTIFY_SEEDED', 'yes');
+  setProp_('NOTIFY_SEEDED', 'yes');
 }
 
 /**
@@ -444,11 +478,10 @@ function seedNotify_(ss) {
  * someone deletes it.
  */
 function seedGiving_(ss) {
-  var p = props_();
-  if (p.getProperty('GIVING_SEEDED')) return;
+  if (prop_('GIVING_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   if (!t.find('Id', GIVING_ID)) t.append(GIVING_CATEGORY);
-  p.setProperty('GIVING_SEEDED', 'yes');
+  setProp_('GIVING_SEEDED', 'yes');
 }
 
 /**
@@ -458,12 +491,11 @@ function seedGiving_(ss) {
  * stays clear.
  */
 function seedMovingNotify_(ss) {
-  var p = props_();
-  if (p.getProperty('MOVING_NOTIFY_SEEDED')) return;
+  if (prop_('MOVING_NOTIFY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var moving = t.find('Id', 'moving');
   if (moving && String(moving.Notify == null ? '' : moving.Notify).trim() === '') t.update(moving, { Notify: 'Owners, Coordinators' });
-  p.setProperty('MOVING_NOTIFY_SEEDED', 'yes');
+  setProp_('MOVING_NOTIFY_SEEDED', 'yes');
 }
 
 /**
@@ -472,14 +504,13 @@ function seedMovingNotify_(ss) {
  * is kept, and a cell cleared later stays clear.
  */
 function seedMovingOpportunity_(ss) {
-  var p = props_();
-  if (p.getProperty('MOVING_OPPORTUNITY_SEEDED')) return;
+  if (prop_('MOVING_OPPORTUNITY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var moving = t.find('Id', 'moving');
   if (moving && String(moving['Opportunity category'] == null ? '' : moving['Opportunity category']).trim() === '') {
     t.update(moving, { 'Opportunity category': 'moving-help' });
   }
-  p.setProperty('MOVING_OPPORTUNITY_SEEDED', 'yes');
+  setProp_('MOVING_OPPORTUNITY_SEEDED', 'yes');
 }
 
 function addDropdowns_(ss) {

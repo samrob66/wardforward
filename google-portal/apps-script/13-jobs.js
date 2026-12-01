@@ -5,12 +5,11 @@
 
 /** Emails the administrators at most maxPerDay times a day for one key. */
 function alertCapped_(key, lines, maxPerDay) {
-  var p = props_();
   var today = todayLocal_();
-  var parts = String(p.getProperty('ALERTS_' + key) || '').split('|');
+  var parts = String(prop_('ALERTS_' + key) || '').split('|');
   var n = parts[0] === today ? Number(parts[1]) || 0 : 0;
   if (n >= maxPerDay) return;
-  p.setProperty('ALERTS_' + key, today + '|' + (n + 1));
+  setProp_('ALERTS_' + key, today + '|' + (n + 1));
   alertAdmins_(lines);
 }
 
@@ -47,7 +46,7 @@ function runJob_(name, e, fn) {
     // first, so no job works on missing columns.
     ensureUpgraded_();
     fn();
-    props_().setProperty('LAST_RAN_' + name, nowLocal_());
+    setProp_('LAST_RAN_' + name, nowLocal_());
   } catch (err) {
     var msg = clip(err && err.message ? err.message : err, 300);
     log_('job error', name + ' | ' + msg);
@@ -67,7 +66,7 @@ function runJob_(name, e, fn) {
  */
 function runParts_(job, parts) {
   var errors = [];
-  var upgraded = props_().getProperty('SCHEMA_VERSION') === GP_VERSION;
+  var upgraded = prop_('SCHEMA_VERSION') === GP_VERSION;
   parts.forEach(function (p) {
     try {
       p[1]();
@@ -107,7 +106,7 @@ var SENT_WARN = 'SENT_WARN_';
 var SENT_KEEP_DAYS = 30;
 
 function sentKeys_(prefix) {
-  var all = props_().getProperties();
+  var all = propsAll_();
   var out = {};
   Object.keys(all).forEach(function (k) {
     if (k.indexOf(prefix) === 0) out[k.slice(prefix.length)] = all[k];
@@ -116,16 +115,15 @@ function sentKeys_(prefix) {
 }
 
 function markSent_(prefix, key) {
-  props_().setProperty(prefix + key, todayLocal_());
+  setProp_(prefix + key, todayLocal_());
 }
 
 /** Forgets sent keys older than 30 days (their dates are long past). */
 function pruneSentKeys_(today) {
   var cutoff = addDays(today, -SENT_KEEP_DAYS);
-  var p = props_();
-  var all = p.getProperties();
+  var all = propsAll_();
   Object.keys(all).forEach(function (k) {
-    if ((k.indexOf(SENT_NUDGE) === 0 || k.indexOf(SENT_WARN) === 0) && String(all[k]) < cutoff) p.deleteProperty(k);
+    if ((k.indexOf(SENT_NUDGE) === 0 || k.indexOf(SENT_WARN) === 0) && String(all[k]) < cutoff) deleteProp_(k);
   });
 }
 

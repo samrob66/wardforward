@@ -104,6 +104,28 @@ export function loadPortal(opts = {}) {
   vm.runInContext(FAKE_CLOCK, ctx);
   compiled().runInContext(ctx);
   ctx.fakes = fakes;
+  // 2.10: the script remembers Script Properties and the mail quota for one execution. A test that
+  // changes them by hand (as another execution or the editor would) is seen at once.
+  const forgetProps = () => {
+    if (ctx.GP_MEMO_) ctx.GP_MEMO_.props = null;
+  };
+  const setProp = fakes.props.set.bind(fakes.props);
+  const deleteProp = fakes.props.delete.bind(fakes.props);
+  fakes.props.set = (k, v) => {
+    const r = setProp(k, v);
+    forgetProps();
+    return r;
+  };
+  fakes.props.delete = (k) => {
+    const r = deleteProp(k);
+    forgetProps();
+    return r;
+  };
+  const setQuota = fakes.setQuota;
+  fakes.setQuota = (n) => {
+    setQuota(n);
+    if (ctx.GP_MEMO_) ctx.GP_MEMO_.quota = null;
+  };
   // By default the deployed web app is this very build: its ping answers with GP_BUILD.
   fakes.state.fetch = (url) => ({ code: 200, text: JSON.stringify(String(url).includes('?api=ping') ? { ok: true, build: ctx.GP_BUILD } : { ok: true }) });
   if (opts.seed) seed(ctx, opts.seed === true ? {} : opts.seed);

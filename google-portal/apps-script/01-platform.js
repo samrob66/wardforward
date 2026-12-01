@@ -3,12 +3,24 @@
  * properties, mail). The tests fake the Google services themselves, not these functions.
  */
 
-/** Per-execution memo (settings, open spreadsheets). Every entry point calls gpBegin_(). */
+/**
+ * Per-execution memo (settings, open spreadsheets, 2.10: tables, Script Properties, the mail
+ * quota). Every entry point calls gpBegin_().
+ */
 var GP_MEMO_ = {};
 var GP_LOCK_DEPTH_ = 0;
 
 function gpBegin_() {
   GP_MEMO_ = {};
+}
+
+/**
+ * Forgets every table this execution has read (2.10, decision 34), so the next tabOf_ reads its
+ * headers and rows again. Called when the script lock is taken (withLock_), after headers change
+ * (ensureTab_), and after a write through a table that is not the remembered one.
+ */
+function gpMemoDrop_() {
+  GP_MEMO_.tables = {};
 }
 
 /** The ward's time zone: Settings time_zone, else the script's own. */
@@ -71,6 +83,9 @@ function withLock_(fn) {
     throw err;
   }
   GP_LOCK_DEPTH_ = 1;
+  // 2.10: rows and Script Properties read before the lock may be stale now; read them again.
+  gpMemoDrop_();
+  GP_MEMO_.props = null;
   try {
     return fn();
   } finally {
@@ -145,8 +160,35 @@ function props_() {
   return PropertiesService.getScriptProperties();
 }
 
+/**
+ * Every Script Property, read once per execution (2.10, decision 34) and again after the lock is
+ * taken. prop_ / setProp_ / deleteProp_ read and write through it.
+ */
+function propsAll_() {
+  if (!GP_MEMO_.props) GP_MEMO_.props = props_().getProperties() || {};
+  return GP_MEMO_.props;
+}
+
+/** One Script Property (null when unset). */
+function prop_(key) {
+  var all = propsAll_();
+  return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : null;
+}
+
+function setProp_(key, value) {
+  props_().setProperty(key, String(value));
+  if (GP_MEMO_.props) GP_MEMO_.props[key] = String(value);
+}
+
+function deleteProp_(key) {
+  props_().deleteProperty(key);
+  if (GP_MEMO_.props) delete GP_MEMO_.props[key];
+}
+
+/** Email left today, asked once per execution (2.10) and counted down by sendMailNow_. */
 function mailQuota_() {
-  return MailApp.getRemainingDailyQuota();
+  if (typeof GP_MEMO_.quota !== 'number') GP_MEMO_.quota = MailApp.getRemainingDailyQuota();
+  return GP_MEMO_.quota;
 }
 
 /**
@@ -207,5 +249,6 @@ function sendMailNow_(msg) {
   if (msg.name) opts.name = msg.name;
   if (msg.replyTo) opts.replyTo = msg.replyTo;
   MailApp.sendEmail(opts);
+  if (typeof GP_MEMO_.quota === 'number') GP_MEMO_.quota--;
   return result;
 }

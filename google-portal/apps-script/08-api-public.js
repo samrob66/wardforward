@@ -203,7 +203,7 @@ function bumpCount_(key) {
 
 /** An address as the counters and the Log keep it: a salted hash (salt: the System Sheet id). */
 function addrTag_(email) {
-  return sha256Hex_(String(props_().getProperty('SYSTEM_ID') || '') + '|' + normEmail(email)).slice(0, 32);
+  return sha256Hex_(String(prop_('SYSTEM_ID') || '') + '|' + normEmail(email)).slice(0, 32);
 }
 
 /** Today's day-long counters. Call inside the lock. */
@@ -525,16 +525,15 @@ function approverMsgs_(firstPost, name, items) {
  * under the script lock, re-read after taking it, so two requests can never write two salts.
  */
 function preapproveSalt_() {
-  return props_().getProperty('PREAPPROVE_SALT') || ensurePreapproveSalt_();
+  return prop_('PREAPPROVE_SALT') || ensurePreapproveSalt_();
 }
 
 function ensurePreapproveSalt_() {
   return withLock_(function () {
-    var p = props_();
-    var salt = p.getProperty('PREAPPROVE_SALT');
+    var salt = prop_('PREAPPROVE_SALT');
     if (!salt) {
       salt = newToken_();
-      p.setProperty('PREAPPROVE_SALT', salt);
+      setProp_('PREAPPROVE_SALT', salt);
     }
     return salt;
   });

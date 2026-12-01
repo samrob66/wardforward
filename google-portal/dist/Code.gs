@@ -616,12 +616,24 @@ var REQUEST_KEEP_DAYS = 30;
  * properties, mail). The tests fake the Google services themselves, not these functions.
  */
 
-/** Per-execution memo (settings, open spreadsheets). Every entry point calls gpBegin_(). */
+/**
+ * Per-execution memo (settings, open spreadsheets, 2.10: tables, Script Properties, the mail
+ * quota). Every entry point calls gpBegin_().
+ */
 var GP_MEMO_ = {};
 var GP_LOCK_DEPTH_ = 0;
 
 function gpBegin_() {
   GP_MEMO_ = {};
+}
+
+/**
+ * Forgets every table this execution has read (2.10, decision 34), so the next tabOf_ reads its
+ * headers and rows again. Called when the script lock is taken (withLock_), after headers change
+ * (ensureTab_), and after a write through a table that is not the remembered one.
+ */
+function gpMemoDrop_() {
+  GP_MEMO_.tables = {};
 }
 
 /** The ward's time zone: Settings time_zone, else the script's own. */
@@ -684,6 +696,9 @@ function withLock_(fn) {
     throw err;
   }
   GP_LOCK_DEPTH_ = 1;
+  // 2.10: rows and Script Properties read before the lock may be stale now; read them again.
+  gpMemoDrop_();
+  GP_MEMO_.props = null;
   try {
     return fn();
   } finally {
@@ -758,8 +773,35 @@ function props_() {
   return PropertiesService.getScriptProperties();
 }
 
+/**
+ * Every Script Property, read once per execution (2.10, decision 34) and again after the lock is
+ * taken. prop_ / setProp_ / deleteProp_ read and write through it.
+ */
+function propsAll_() {
+  if (!GP_MEMO_.props) GP_MEMO_.props = props_().getProperties() || {};
+  return GP_MEMO_.props;
+}
+
+/** One Script Property (null when unset). */
+function prop_(key) {
+  var all = propsAll_();
+  return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : null;
+}
+
+function setProp_(key, value) {
+  props_().setProperty(key, String(value));
+  if (GP_MEMO_.props) GP_MEMO_.props[key] = String(value);
+}
+
+function deleteProp_(key) {
+  props_().deleteProperty(key);
+  if (GP_MEMO_.props) delete GP_MEMO_.props[key];
+}
+
+/** Email left today, asked once per execution (2.10) and counted down by sendMailNow_. */
 function mailQuota_() {
-  return MailApp.getRemainingDailyQuota();
+  if (typeof GP_MEMO_.quota !== 'number') GP_MEMO_.quota = MailApp.getRemainingDailyQuota();
+  return GP_MEMO_.quota;
 }
 
 /**
@@ -820,6 +862,7 @@ function sendMailNow_(msg) {
   if (msg.name) opts.name = msg.name;
   if (msg.replyTo) opts.replyTo = msg.replyTo;
   MailApp.sendEmail(opts);
+  if (typeof GP_MEMO_.quota === 'number') GP_MEMO_.quota--;
   return result;
 }
 
@@ -1058,11 +1101,18 @@ function isBlankCell_(v) {
 }
 
 /**
- * table_(sheet) → {headers, rows(), find(col, value), append(obj), appendMany(objs),
+ * table_(sheet, memoKey) → {headers, rows(), find(col, value), append(obj), appendMany(objs),
  * update(rowObj, changes), remove(rowObj), removeMany(rowObjs)}.
  * Row objects are keyed by header text and carry a hidden (non-enumerable) _row.
+ *
+ * 2.10 (decision 34): a table tabOf_ remembers for this execution (memoKey) reads its rows once
+ * and hands out fresh row objects from that one read until a write through it (or the lock, or a
+ * header change) drops it. Any other table reads every time, as before, and a write through it
+ * drops every remembered table.
  */
-function table_(sheet) {
+function table_(sheet, memoKey) {
+  var self = {};
+  var cached = null;
   var lastCol = sheet.getLastColumn();
   var headers = lastCol
     ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
@@ -1099,9 +1149,27 @@ function table_(sheet) {
     return o;
   }
 
+  /** Whether this is the table this execution remembers for its sheet. */
+  function current() {
+    return !!memoKey && !!GP_MEMO_.tables && GP_MEMO_.tables[memoKey] === self;
+  }
+
+  /** The data rows' values: one read per execution for the remembered table. */
+  function values() {
+    if (!current()) return readValues();
+    if (!cached) cached = readValues();
+    return cached;
+  }
+
+  /** After a write: drop this table's rows (or, for any other table, every remembered one). */
+  function wrote() {
+    cached = null;
+    if (!current()) gpMemoDrop_();
+  }
+
   function rows() {
     var out = [];
-    readValues().forEach(function (values, i) {
+    values().forEach(function (values, i) {
       if (values.every(isBlankCell_)) return;
       out.push(toObj(values, i + 2));
     });
@@ -1144,6 +1212,7 @@ function table_(sheet) {
       if (needed > max) sheet.insertRowsAfter(max, needed - max + 50);
       textFormat(first, values.length);
       sheet.getRange(first, 1, values.length, headers.length).setValues(values);
+      wrote();
       return objs.map(function (obj, i) {
         var o = {};
         headers.forEach(function (h, j) {
@@ -1163,6 +1232,7 @@ function table_(sheet) {
       sheet.getRange(rowObj._row, c).setValue(sanitizeCell(v === null || v === undefined ? '' : v));
       rowObj[k] = v;
     });
+    wrote();
   }
 
   /** Deletes rows bottom-up, in contiguous runs. */
@@ -1186,28 +1256,28 @@ function table_(sheet) {
       else sheet.deleteRows(start, end - start + 1);
       i++;
     }
+    if (nums.length) wrote();
   }
 
-  return {
-    sheet: sheet,
-    headers: headers,
-    rows: rows,
-    find: function (col, value) {
-      colOf(col);
-      var all = rows();
-      for (var i = 0; i < all.length; i++) if (String(all[i][col]) === String(value)) return all[i];
-      return null;
-    },
-    append: function (obj) {
-      return appendMany([obj])[0];
-    },
-    appendMany: appendMany,
-    update: update,
-    remove: function (rowObj) {
-      removeMany([rowObj]);
-    },
-    removeMany: removeMany,
+  self.sheet = sheet;
+  self.headers = headers;
+  self.rows = rows;
+  self.find = function (col, value) {
+    colOf(col);
+    var all = rows();
+    for (var i = 0; i < all.length; i++) if (String(all[i][col]) === String(value)) return all[i];
+    return null;
   };
+  self.append = function (obj) {
+    return appendMany([obj])[0];
+  };
+  self.appendMany = appendMany;
+  self.update = update;
+  self.remove = function (rowObj) {
+    removeMany([rowObj]);
+  };
+  self.removeMany = removeMany;
+  return self;
 }
 
 // ---------- the two spreadsheets ----------
@@ -1221,7 +1291,7 @@ function serviceSs_() {
       ss = null;
     }
     if (!ss) {
-      var id = props_().getProperty('SERVICE_ID');
+      var id = prop_('SERVICE_ID');
       if (!id) throw new Error('Service Sheet not found. Open the Service Sheet and run Service Portal > Set up.');
       ss = SpreadsheetApp.openById(id);
     }
@@ -1232,17 +1302,26 @@ function serviceSs_() {
 
 function systemSs_() {
   if (!GP_MEMO_.systemSs) {
-    var id = props_().getProperty('SYSTEM_ID');
+    var id = prop_('SYSTEM_ID');
     if (!id) throw new Error('System Sheet not found. Run Service Portal > Set up.');
     GP_MEMO_.systemSs = SpreadsheetApp.openById(id);
   }
   return GP_MEMO_.systemSs;
 }
 
+/**
+ * The table for a tab, remembered for this execution (2.10): the same object, headers and one
+ * read of its rows, per spreadsheet id and tab name, until the lock, a header change or a write.
+ */
 function tabOf_(ss, name) {
+  var key = ss.getId() + '|' + name;
+  if (!GP_MEMO_.tables) GP_MEMO_.tables = {};
+  if (GP_MEMO_.tables[key]) return GP_MEMO_.tables[key];
   var sh = ss.getSheetByName(name);
   if (!sh) throw new Error('Tab "' + name + '" is missing. Run Service Portal > Set up.');
-  return table_(sh);
+  var t = table_(sh, key);
+  GP_MEMO_.tables[key] = t;
+  return t;
 }
 
 function serviceTab_(name) {
@@ -1285,6 +1364,8 @@ function ensureTab_(ss, name, headers) {
   }
   if (sh.getFrozenRows() !== 1) sh.setFrozenRows(1);
   var all = have.concat(missing);
+  // 2.10: headers may have changed, so every remembered table is read again.
+  if (missing.length) gpMemoDrop_();
   writeHeaderNotes_(sh, name, all);
   var rowsBelow = sh.getMaxRows() - 1;
   if (rowsBelow > 0) {
@@ -1415,14 +1496,13 @@ function ensureSettingsRows_(ss) {
  * re-added after someone deletes it; a row Sam typed is never changed.
  */
 function seedMeals_(ss) {
-  var p = props_();
-  if (p.getProperty('MEALS_SEEDED')) return;
+  if (prop_('MEALS_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var add = MEAL_CATEGORIES.filter(function (c) {
     return !t.find('Id', c.Id);
   });
   if (add.length) t.appendMany(add);
-  p.setProperty('MEALS_SEEDED', 'yes');
+  setProp_('MEALS_SEEDED', 'yes');
 }
 
 /**
@@ -1433,8 +1513,7 @@ function seedMeals_(ss) {
  * re-added, and an un-ticked Archived is left alone on later runs.
  */
 function seedMealForms_(ss) {
-  var p = props_();
-  if (p.getProperty('MEAL_FORMS_SEEDED')) return;
+  if (prop_('MEAL_FORMS_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var add = MEAL_CATEGORIES.filter(function (c) {
     return c.Kind === CATEGORY_KIND.request && !t.find('Id', c.Id);
@@ -1442,16 +1521,15 @@ function seedMealForms_(ss) {
   if (add.length) t.appendMany(add);
   var old = t.find('Id', MEAL_REQUEST_ID);
   if (old && !isTicked(old.Archived)) t.update(old, { Archived: true });
-  p.setProperty('MEAL_FORMS_SEEDED', 'yes');
+  setProp_('MEAL_FORMS_SEEDED', 'yes');
 }
 
 /** Seeds the default categories once: only while the tab has never been seeded. */
 function seedCategories_(ss) {
-  var p = props_();
-  if (p.getProperty('CATEGORIES_SEEDED')) return;
+  if (prop_('CATEGORIES_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   if (!t.rows().length) t.appendMany(DEFAULT_CATEGORIES);
-  p.setProperty('CATEGORIES_SEEDED', 'yes');
+  setProp_('CATEGORIES_SEEDED', 'yes');
 }
 
 /**
@@ -1460,12 +1538,11 @@ function seedCategories_(ss) {
  * cell cleared later stays clear.
  */
 function seedNotify_(ss) {
-  var p = props_();
-  if (p.getProperty('NOTIFY_SEEDED')) return;
+  if (prop_('NOTIFY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var other = t.find('Id', 'other');
   if (other && String(other.Notify == null ? '' : other.Notify).trim() === '') t.update(other, { Notify: 'Bishop' });
-  p.setProperty('NOTIFY_SEEDED', 'yes');
+  setProp_('NOTIFY_SEEDED', 'yes');
 }
 
 /**
@@ -1474,11 +1551,10 @@ function seedNotify_(ss) {
  * someone deletes it.
  */
 function seedGiving_(ss) {
-  var p = props_();
-  if (p.getProperty('GIVING_SEEDED')) return;
+  if (prop_('GIVING_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   if (!t.find('Id', GIVING_ID)) t.append(GIVING_CATEGORY);
-  p.setProperty('GIVING_SEEDED', 'yes');
+  setProp_('GIVING_SEEDED', 'yes');
 }
 
 /**
@@ -1488,12 +1564,11 @@ function seedGiving_(ss) {
  * stays clear.
  */
 function seedMovingNotify_(ss) {
-  var p = props_();
-  if (p.getProperty('MOVING_NOTIFY_SEEDED')) return;
+  if (prop_('MOVING_NOTIFY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var moving = t.find('Id', 'moving');
   if (moving && String(moving.Notify == null ? '' : moving.Notify).trim() === '') t.update(moving, { Notify: 'Owners, Coordinators' });
-  p.setProperty('MOVING_NOTIFY_SEEDED', 'yes');
+  setProp_('MOVING_NOTIFY_SEEDED', 'yes');
 }
 
 /**
@@ -1502,14 +1577,13 @@ function seedMovingNotify_(ss) {
  * is kept, and a cell cleared later stays clear.
  */
 function seedMovingOpportunity_(ss) {
-  var p = props_();
-  if (p.getProperty('MOVING_OPPORTUNITY_SEEDED')) return;
+  if (prop_('MOVING_OPPORTUNITY_SEEDED')) return;
   var t = table_(ss.getSheetByName(TAB.categories));
   var moving = t.find('Id', 'moving');
   if (moving && String(moving['Opportunity category'] == null ? '' : moving['Opportunity category']).trim() === '') {
     t.update(moving, { 'Opportunity category': 'moving-help' });
   }
-  p.setProperty('MOVING_OPPORTUNITY_SEEDED', 'yes');
+  setProp_('MOVING_OPPORTUNITY_SEEDED', 'yes');
 }
 
 function addDropdowns_(ss) {
@@ -3572,7 +3646,7 @@ function bumpCount_(key) {
 
 /** An address as the counters and the Log keep it: a salted hash (salt: the System Sheet id). */
 function addrTag_(email) {
-  return sha256Hex_(String(props_().getProperty('SYSTEM_ID') || '') + '|' + normEmail(email)).slice(0, 32);
+  return sha256Hex_(String(prop_('SYSTEM_ID') || '') + '|' + normEmail(email)).slice(0, 32);
 }
 
 /** Today's day-long counters. Call inside the lock. */
@@ -3894,16 +3968,15 @@ function approverMsgs_(firstPost, name, items) {
  * under the script lock, re-read after taking it, so two requests can never write two salts.
  */
 function preapproveSalt_() {
-  return props_().getProperty('PREAPPROVE_SALT') || ensurePreapproveSalt_();
+  return prop_('PREAPPROVE_SALT') || ensurePreapproveSalt_();
 }
 
 function ensurePreapproveSalt_() {
   return withLock_(function () {
-    var p = props_();
-    var salt = p.getProperty('PREAPPROVE_SALT');
+    var salt = prop_('PREAPPROVE_SALT');
     if (!salt) {
       salt = newToken_();
-      p.setProperty('PREAPPROVE_SALT', salt);
+      setProp_('PREAPPROVE_SALT', salt);
     }
     return salt;
   });
@@ -5831,7 +5904,7 @@ function dispatch_(action, data) {
   }
   try {
     // When the phase 2 web app first answered: the end of the old web app's gap (migration).
-    if (!props_().getProperty('PHASE2_WEB_AT')) props_().setProperty('PHASE2_WEB_AT', nowLocal_());
+    if (!prop_('PHASE2_WEB_AT')) setProp_('PHASE2_WEB_AT', nowLocal_());
   } catch (e1) {
     // not needed to answer
   }
@@ -6187,7 +6260,7 @@ var GIVING_TEXT = {
 };
 
 function portalFolder_() {
-  var id = props_().getProperty('PORTAL_FOLDER_ID');
+  var id = prop_('PORTAL_FOLDER_ID');
   if (!id) throw new Error('Service Portal folder not found. Run Service Portal > Set up.');
   return DriveApp.getFolderById(id);
 }
@@ -7405,8 +7478,7 @@ function tzMismatchLine_(s) {
 }
 
 function ensurePortalFolder_(serviceSs) {
-  var p = props_();
-  var id = p.getProperty('PORTAL_FOLDER_ID');
+  var id = prop_('PORTAL_FOLDER_ID');
   var folder = null;
   if (id) {
     try {
@@ -7418,15 +7490,14 @@ function ensurePortalFolder_(serviceSs) {
   }
   if (!folder) {
     folder = DriveApp.createFolder('Service Portal');
-    p.setProperty('PORTAL_FOLDER_ID', folder.getId());
+    setProp_('PORTAL_FOLDER_ID', folder.getId());
     DriveApp.getFileById(serviceSs.getId()).moveTo(folder);
   }
   return folder;
 }
 
 function ensureSystemSheet_(s, folder) {
-  var p = props_();
-  var id = p.getProperty('SYSTEM_ID');
+  var id = prop_('SYSTEM_ID');
   var sys = null;
   if (id) {
     try {
@@ -7438,7 +7509,7 @@ function ensureSystemSheet_(s, folder) {
   if (!sys) {
     sys = SpreadsheetApp.create(s.ward_name + ' – Service System (private)');
     DriveApp.getFileById(sys.getId()).moveTo(folder);
-    p.setProperty('SYSTEM_ID', sys.getId());
+    setProp_('SYSTEM_ID', sys.getId());
   }
   gpEnsureSystemTabs_(sys);
   GP_MEMO_.systemSs = sys;
@@ -7449,9 +7520,9 @@ function ensureSystemSheet_(s, folder) {
 function gpMenuSetUp() {
   if (!menuStart_()) return;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  props_().setProperty('SERVICE_ID', ss.getId());
+  setProp_('SERVICE_ID', ss.getId());
   gpEnsureTabs_(ss);
-  if (!props_().getProperty('PHASE2_AT')) props_().setProperty('PHASE2_AT', nowLocal_());
+  if (!prop_('PHASE2_AT')) setProp_('PHASE2_AT', nowLocal_());
   var migrated = migratePhase1Volunteers_(true);
   var s = settings_();
   if (!s.ward_name || !s.time_zone || !s.contact_email) {
@@ -7466,7 +7537,7 @@ function gpMenuSetUp() {
   }
   var folder = ensurePortalFolder_(ss);
   ensureSystemSheet_(s, folder);
-  props_().setProperty('SCHEMA_VERSION', GP_VERSION);
+  setProp_('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
   var problems = [];
   var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
@@ -7674,7 +7745,7 @@ function gpMenuInstallTriggers() {
       ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
       forms++;
     });
-  props_().setProperty('INSTALLED_AT', nowLocal_());
+  setProp_('INSTALLED_AT', nowLocal_());
   ui_().alert('Triggers installed: every 10 minutes, hourly, daily at 2 am, and ' + forms + ' request form trigger(s).');
 }
 
@@ -7784,7 +7855,7 @@ function hubXmasMadeStamp_(giving) {
  * dates (not the link, which Google may shorten differently), so a remade giving form shows.
  */
 function hubXmasLine_(s) {
-  var made = props_().getProperty(HUB_XMAS_PROP);
+  var made = prop_(HUB_XMAS_PROP);
   if (!made) return null;
   var src = hubGivingSource_(s).source;
   var now = hubXmasStamp_(src);
@@ -7834,7 +7905,7 @@ function gpMenuMakeHubFiles() {
     var stale = folder.getFilesByName(name);
     while (stale.hasNext()) stale.next().setTrashed(true);
   });
-  props_().setProperty(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
+  setProp_(HUB_XMAS_PROP, hubXmasMadeStamp_(giving));
   var xmas = giving.card
     ? 'hub-sections.html has the Christmas card (Offer to give at Christmas): it shows from ' + giving.card.from + ' to ' + giving.card.to +
       " (month-day, by each visitor's own date). After the giving form is remade or the dates change, run Make hub files again."
@@ -8009,10 +8080,10 @@ function healthLines_(opts) {
   // Each job stamps LAST_RAN_<job> when it finishes; a job that stops (or whose runs are
   // refused) shows up here even though its trigger is still listed.
   var now = nowLocal_();
-  var installed = props_().getProperty('INSTALLED_AT') || '';
+  var installed = prop_('INSTALLED_AT') || '';
   Object.keys(JOB_MAX_MINUTES).forEach(function (job) {
     var max = JOB_MAX_MINUTES[job];
-    var last = props_().getProperty('LAST_RAN_' + job) || '';
+    var last = prop_('LAST_RAN_' + job) || '';
     if (last) {
       var age = minutesBetween_(last, now);
       add(age <= max, job + ' last ran ' + last + (age <= max ? '.' : ', more than ' + max + ' minutes ago. Open Extensions > Apps Script > Executions to see why.'));
@@ -8117,9 +8188,8 @@ function healthLines_(opts) {
  * (force) and once, lazily, from ensureUpgraded_. Returns how many rows it added or changed.
  */
 function migratePhase1Volunteers_(force) {
-  var p = props_();
-  if (!force && p.getProperty('VOLUNTEERS_MIGRATED')) return 0;
-  var webCut = p.getProperty('PHASE2_WEB_AT') || '';
+  if (!force && prop_('VOLUNTEERS_MIGRATED')) return 0;
+  var webCut = prop_('PHASE2_WEB_AT') || '';
   // Phase 1 code took every sign-up up to this moment (now, while the old web app is still live).
   var cut = webCut || nowLocal_();
   var n = withLock_(function () {
@@ -8153,7 +8223,7 @@ function migratePhase1Volunteers_(force) {
     volsT.appendMany(add);
     return add.length + changed;
   });
-  p.setProperty('VOLUNTEERS_MIGRATED', nowLocal_());
+  setProp_('VOLUNTEERS_MIGRATED', nowLocal_());
   return n;
 }
 
@@ -8164,17 +8234,16 @@ function migratePhase1Volunteers_(force) {
  * made the portal's tabs (no Posts tab), and nothing more once SCHEMA_VERSION is this version.
  */
 function ensureUpgraded_() {
-  var p = props_();
-  if (p.getProperty('SCHEMA_VERSION') === GP_VERSION) return;
+  if (prop_('SCHEMA_VERSION') === GP_VERSION) return;
   var ss = serviceSs_();
   if (!ss.getSheetByName(TAB.posts)) return;
   withLock_(function () {
-    if (p.getProperty('SCHEMA_VERSION') === GP_VERSION) return;
+    if (prop_('SCHEMA_VERSION') === GP_VERSION) return;
     gpEnsureTabs_(ss);
-    if (p.getProperty('SYSTEM_ID')) gpEnsureSystemTabs_(systemSs_());
-    if (!p.getProperty('PHASE2_AT')) p.setProperty('PHASE2_AT', nowLocal_());
+    if (prop_('SYSTEM_ID')) gpEnsureSystemTabs_(systemSs_());
+    if (!prop_('PHASE2_AT')) setProp_('PHASE2_AT', nowLocal_());
     migratePhase1Volunteers_(false);
-    p.setProperty('SCHEMA_VERSION', GP_VERSION);
+    setProp_('SCHEMA_VERSION', GP_VERSION);
     log_('upgraded', GP_VERSION);
   });
 }
@@ -8188,12 +8257,11 @@ function ensureUpgraded_() {
 
 /** Emails the administrators at most maxPerDay times a day for one key. */
 function alertCapped_(key, lines, maxPerDay) {
-  var p = props_();
   var today = todayLocal_();
-  var parts = String(p.getProperty('ALERTS_' + key) || '').split('|');
+  var parts = String(prop_('ALERTS_' + key) || '').split('|');
   var n = parts[0] === today ? Number(parts[1]) || 0 : 0;
   if (n >= maxPerDay) return;
-  p.setProperty('ALERTS_' + key, today + '|' + (n + 1));
+  setProp_('ALERTS_' + key, today + '|' + (n + 1));
   alertAdmins_(lines);
 }
 
@@ -8230,7 +8298,7 @@ function runJob_(name, e, fn) {
     // first, so no job works on missing columns.
     ensureUpgraded_();
     fn();
-    props_().setProperty('LAST_RAN_' + name, nowLocal_());
+    setProp_('LAST_RAN_' + name, nowLocal_());
   } catch (err) {
     var msg = clip(err && err.message ? err.message : err, 300);
     log_('job error', name + ' | ' + msg);
@@ -8250,7 +8318,7 @@ function runJob_(name, e, fn) {
  */
 function runParts_(job, parts) {
   var errors = [];
-  var upgraded = props_().getProperty('SCHEMA_VERSION') === GP_VERSION;
+  var upgraded = prop_('SCHEMA_VERSION') === GP_VERSION;
   parts.forEach(function (p) {
     try {
       p[1]();
@@ -8290,7 +8358,7 @@ var SENT_WARN = 'SENT_WARN_';
 var SENT_KEEP_DAYS = 30;
 
 function sentKeys_(prefix) {
-  var all = props_().getProperties();
+  var all = propsAll_();
   var out = {};
   Object.keys(all).forEach(function (k) {
     if (k.indexOf(prefix) === 0) out[k.slice(prefix.length)] = all[k];
@@ -8299,16 +8367,15 @@ function sentKeys_(prefix) {
 }
 
 function markSent_(prefix, key) {
-  props_().setProperty(prefix + key, todayLocal_());
+  setProp_(prefix + key, todayLocal_());
 }
 
 /** Forgets sent keys older than 30 days (their dates are long past). */
 function pruneSentKeys_(today) {
   var cutoff = addDays(today, -SENT_KEEP_DAYS);
-  var p = props_();
-  var all = p.getProperties();
+  var all = propsAll_();
   Object.keys(all).forEach(function (k) {
-    if ((k.indexOf(SENT_NUDGE) === 0 || k.indexOf(SENT_WARN) === 0) && String(all[k]) < cutoff) p.deleteProperty(k);
+    if ((k.indexOf(SENT_NUDGE) === 0 || k.indexOf(SENT_WARN) === 0) && String(all[k]) < cutoff) deleteProp_(k);
   });
 }
 
@@ -8596,7 +8663,7 @@ function signinLinks_(s) {
 
 /** The shared secret from Script Properties, or '' when missing or under 32 characters. */
 function signinSecret_() {
-  var v = props_().getProperty('SIGNIN_SECRET');
+  var v = prop_('SIGNIN_SECRET');
   v = v == null ? '' : String(v).trim();
   return v.length >= 32 ? v : '';
 }
@@ -8606,7 +8673,7 @@ function ensureSigninSecret_() {
   var have = signinSecret_();
   if (have) return have;
   var secret = newToken_();
-  props_().setProperty('SIGNIN_SECRET', secret);
+  setProp_('SIGNIN_SECRET', secret);
   return secret;
 }
 
@@ -8810,4 +8877,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "c1b77a316271";
+var GP_BUILD = "1db961709931";
