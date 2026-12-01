@@ -835,8 +835,9 @@ the Service Opportunities card and the leader page), as a full `https://` addres
 picture works well).
 
 **Size:** 1600 × 400 pixels (the same as a Google Forms header picture), so it shows whole across
-the top of the post page and the leader page. Keep the subject in the middle: the Service
-Opportunities card shows a small square cut from the centre.
+the top of the post page and the leader page. The Service Opportunities card shows a small
+square cut from the left part, about a fifth of the way in, so put the drawing on the left and
+any words on the right.
 
 **Blank:** no picture. **Anything that isn't a plain `https://` address** is ignored, and Check health
 names the row. Works at once; no Make hub files needed.

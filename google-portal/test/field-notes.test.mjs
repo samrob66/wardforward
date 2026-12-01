@@ -23,10 +23,13 @@ describe('the FIELD_NOTES table', () => {
     for (const l of lines) expect(String(l).trim()).not.toBe('');
   };
 
-  it('the Categories Picture note gives the 1600 x 400 size and says to keep the subject in the middle (2.10.1)', () => {
+  it('the Categories Picture note gives the 1600 x 400 size and says the square is cut a fifth of the way in, drawing on the left (2.10.1, 2.10.2)', () => {
     const note = text(N.tabs.Categories.Picture);
     expect(note).toContain('1600 × 400');
-    expect(note).toMatch(/middle/);
+    expect(note).toMatch(/a fifth of the way in/);
+    expect(note).toMatch(/drawing on the left/);
+    expect(note).toMatch(/words on the right/);
+    expect(note).not.toMatch(/middle|centre/);
   });
 
   it('has a note for every Settings key and every header of every tab', () => {

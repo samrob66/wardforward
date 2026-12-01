@@ -39,6 +39,26 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.10.1**, 2.10.2 moves the small square on the Service Opportunities card:
+> it is now cut from the left part of the Categories **Picture**, about a fifth of the way in,
+> where the drawing is, instead of from the centre. The wide strip at the top of a post is
+> unchanged. Do this once, signed in to the shared account in a private window. Nothing you typed
+> changes, and the sign-in project is unchanged:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Open the Service Sheet and run **Service Portal > Set up** once. It only rewrites the note on
+>    the Categories **Picture** header (hover it: it now says to put the drawing on the left). The
+>    version hasn't changed, so the upgrade won't do this for you.
+> 4. Run **Service Portal > Make hub files** and give the hub owner **all five page files**
+>    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
+>    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
+> 5. Try it: open the Service Opportunities page from the hub. Each card's small square now shows
+>    the drawing. Pictures need not be remade.
+>
+> Coming from before 2.10.1: do the 2.10 box (below) first; its steps 1–4 cover steps 1–4 here.
+
 > **If you already run 2.10**, 2.10.1 tidies the leader page's **Volunteers** tab: no **Sort**
 > box, the status buttons wrap onto a second line on a phone, and each person is one line (name,
 > mark and, for the bishopric and the approvers, the address). Tap a name to open it: their
@@ -57,8 +77,9 @@ How a volunteer is known (no Google account needed):
 >    (`serve.html`, `post.html`, `confirm.html`, `leader.html`, `me.html`) to replace the hub's
 >    copies (section 6, steps 1–3). The hub section (`hub-sections.html`) hasn't changed.
 > 5. Pictures made for the old, taller box now show as a thinner strip (the middle of the
->    picture). Make each Categories **Picture** again at 1600 × 400 pixels with the subject in the
->    middle (the Service Opportunities card shows a small square cut from the centre), put it
+>    picture). Make each Categories **Picture** again at 1600 × 400 pixels with the drawing on the
+>    left and any words on the right (the Service Opportunities card shows a small square cut
+>    from the left part, about a fifth of the way in), put it
 >    back on the hub at the same address, and it shows at once.
 > 6. Try it: open the leader page from the hub on a phone, tap **Volunteers**, tap a name: their
 >    sign-ups open under it; tap it again to close it.
@@ -673,7 +694,7 @@ private window, use a separate Chrome profile signed in only to the shared accou
    | Warn hours | How many hours before a date to warn if a role is still short. Blank means 48; `0` turns warnings off | `72` |
    | Also warn | More emails for that warning, separated by commas | `brother.clerk@example.test` |
    | Approvers | Emails, separated by commas: who gets the *Waiting for approval* email and the 48-hour reminder when someone's first sign-up is in this category, and who may approve them. Blank uses **default_approvers** (Settings); if that is blank too, the usual rule: the leaders of the opportunity's organization and the bishopric. Each person needs a row in **Leaders** (no role box needed); anyone who isn't there is skipped, and Check health names them. The bishopric can always approve, but isn't emailed when a list is set | `sister.example@example.test` |
-   | Picture | A picture shown at the top of this category's posts (post page, Service Opportunities card, leader page): a full `https://` address of an image, e.g. a file on the hub next to the background picture, 1600 × 400 (a Google Forms header's size) with the subject in the middle (the card shows a square from the centre). Blank: no picture. Anything else is ignored and Check health says so | `https://rb1.example.test/links/meals-baby.jpg` |
+   | Picture | A picture shown at the top of this category's posts (post page, Service Opportunities card, leader page): a full `https://` address of an image, e.g. a file on the hub next to the background picture, 1600 × 400 (a Google Forms header's size). The card's small square is cut from the left part, about a fifth of the way in, so put the drawing on the left and any words on the right. Blank: no picture. Anything else is ignored and Check health says so | `https://rb1.example.test/links/meals-baby.jpg` |
    | Sign-up notices to | Emails or a Google Group, separated by commas: each gets an email for **every** sign-up and **every** cancellation in this category (the volunteer's first name, the date and the role; never their email). No Leaders row needed. These emails count against the day's 100 | `rb1-meals@example.test` |
 
    **Approvers see the opportunities they approve for.** A listed approver who doesn't otherwise
