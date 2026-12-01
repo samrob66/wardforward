@@ -345,3 +345,5 @@ Never copy request or offer details into an email or into Gemini.
 
 **The Service Sheet.** The bishopric edits it; other ward council members can view it. To change
 Settings, Leaders or Categories, ask the Executive Secretary.
+
+**What every setting and column does.** SETTINGS-MANUAL.md explains each Settings row, Leaders and Categories column, and request-sheet column, one entry each.

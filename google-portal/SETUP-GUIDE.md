@@ -10,6 +10,8 @@ then the test checklist in section 9.
 The examples use an invented ward, **Riverbend 1st Ward (example)**, with the short prefix
 **rb1**. Use your own ward's details where the examples show Riverbend's.
 
+**Every setting and column, explained:** `SETTINGS-MANUAL.md` (beside this guide) has one entry each.
+
 What you are building:
 
 - a **Service Sheet** (a Google Sheet) with the portal's script inside it;
