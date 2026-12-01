@@ -50,6 +50,19 @@ Fix the page's wording instead of promising what Google won't do:
   signed pass; never show it anywhere else or log it beyond today's rules.)
 - Check the claim in a test fixture only; nothing here signs in to Google.
 
+## Also: extra viewers that Sync sharing keeps (Sam, 2026-12-01)
+
+Sam: "I think it's going to unshare with you ... every time I sync sharing, correct?" Yes: Sync
+sharing makes the Service Sheet's sharing match the Leaders tab (bishopric edit, ward council
+view) and removes everyone else.
+- New Settings row **`sheet_viewers`** (plain text; comma-separated addresses; FIELD_NOTE): Sync
+  sharing keeps each valid address as a **viewer** of the Service Sheet only (never an editor, never
+  the System Sheet, request folders or the portal folder), and never removes them. Invalid entries
+  are skipped and named in Sync sharing's summary and Check health. They are not leaders: no
+  leader link, no emails, no access through the leader page. Blank: today's behaviour.
+- GP_VERSION bump (the upgrade adds the row as plain text); SETTINGS-MANUAL entry ("for a helper
+  who only needs to read the Sheet, e.g. someone checking the setup").
+
 ## Tests
 
 - A link used on day 80 still works on day 150; one unused for 91 days doesn't.
