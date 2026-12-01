@@ -4,7 +4,7 @@
 //                                         project's dist/signin/Code.gs + dist/signin/appsscript.json
 //   node google-portal/build.mjs --check  exit 1 (naming the stale file) when dist/ is out of date
 //
-// Code.gs = every apps-script/NN-*.js file in numeric order, then each page in pages/ with
+// Code.gs = every apps-script/NN-*.js (or NNx-*.js, e.g. 03b-cache.js) file in numeric order, then each page in pages/ with
 // gp.css and gp.js inlined, as `var GP_PAGES = {...}` (JSON strings), then the hub sections
 // snippet as `var GP_HUB_SECTIONS = "..."`. Everything is normalized to LF line endings.
 // signin/Code.gs (2.8, decision 30) = every signin-script/NN-*.js file in numeric order: the separate
@@ -21,7 +21,7 @@ const DIST_DIR = join(GP_DIR, 'dist');
 const SIGNIN_SRC_DIR = join(GP_DIR, 'signin-script');
 
 export const SOURCE_ORDER = readdirSync(SRC_DIR)
-  .filter((f) => /^\d\d-[a-z0-9-]+\.js$/.test(f))
+  .filter((f) => /^\d\d[a-z]?-[a-z0-9-]+\.js$/.test(f))
   .sort();
 
 export const SIGNIN_SOURCE_ORDER = readdirSync(SIGNIN_SRC_DIR)

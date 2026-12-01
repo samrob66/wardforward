@@ -83,7 +83,7 @@ function apiServe_() {
   var today = todayLocal_();
   var counts = countsBySlot(d.signups);
   var slotsByPost = groupBy_(d.slots, 'Post id');
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   var posts = d.posts
     .filter(function (p) {
       // Show on Serve = No (2.6): left off the page; the post's own link still works.
@@ -126,7 +126,7 @@ var GIVING_URL_CACHE_KEY = 'giving_url';
  */
 function serveOffers_() {
   try {
-    var c = serviceTab_(TAB.categories).find('Id', GIVING_ID);
+    var c = categoryById_(GIVING_ID);
     if (!c || c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !isTicked(c['On Serve page'])) return [];
     var f = systemTab_(SYS_TAB.requestFiles).find('Category id', GIVING_ID);
     if (!f || !f['Form id']) return [];
@@ -175,7 +175,7 @@ function apiPost_(publicId) {
   });
   var out = publicPost(post, slots, countsBySlot(d.signups), todayLocal_());
   // 2.6: the category's picture, and the meal fields (allergies first on the page) when it has any.
-  out.picture = categoryPicture_(serviceTab_(TAB.categories).find('Id', post.Category));
+  out.picture = categoryPicture_(categoryById_(post.Category));
   var meal = mealOf_(post);
   if (meal) out.meal = meal;
   return { ok: true, ward: wardInfo_(s), post: out };
@@ -505,7 +505,7 @@ function loggedEver_(what, detail) {
 /** Opportunity categories' coordinators (valid addresses, normalized). */
 function categoryCoordinators_(categoryId) {
   if (!categoryId) return [];
-  var c = indexBy_(serviceTab_(TAB.categories).rows(), 'Id')[categoryId];
+  var c = indexBy_(categories_(), 'Id')[categoryId];
   if (!c) return [];
   return uniq_(splitList(c.Coordinators).filter(isEmail).map(normEmail));
 }
@@ -515,7 +515,7 @@ function approverMsgs_(firstPost, name, items) {
   if (!items.length) return [];
   var s = settings_();
   var t = tplWaitingNotice_(s, name, items);
-  return approverEmailsFor(firstPost, indexBy_(serviceTab_(TAB.categories).rows(), 'Id'), s, leaders_()).map(function (to) {
+  return approverEmailsFor(firstPost, indexBy_(categories_(), 'Id'), s, leaders_()).map(function (to) {
     return mailMsg_(to, t, 'normal', true);
   });
 }
@@ -650,7 +650,7 @@ function confirmSignupsLocked_(list, d) {
  * category's Sign-up notices to (valid addresses, once each).
  */
 function familyNoticeTo_(post) {
-  var cat = serviceTab_(TAB.categories).find('Id', post.Category);
+  var cat = categoryById_(post.Category);
   var notices = cat
     ? splitList(cat['Sign-up notices to'])
         .filter(isEmail)

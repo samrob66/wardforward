@@ -1037,6 +1037,23 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
       },
       remove: (k) => cache.delete(k),
       removeAll: (ks) => ks.forEach((k) => cache.delete(k)),
+      // 2.10: several keys in one call; expiry by the fake clock as for get/put.
+      getAll: (ks) => {
+        cacheLog.gets++;
+        const out = {};
+        for (const k of ks) {
+          const e = cache.get(k);
+          if (e && e.until > state.nowMs) out[k] = e.v;
+        }
+        return out;
+      },
+      putAll: (values, ttl = 600) => {
+        cacheLog.puts++;
+        for (const [k, v] of Object.entries(values)) {
+          if (String(v).length > 100000) throw new Error('Argument too large: value');
+          cache.set(k, { v: String(v), until: state.nowMs + Math.min(ttl, 21600) * 1000 });
+        }
+      },
     }),
   };
 
@@ -1184,8 +1201,8 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
     t.getHandlerFunction = () => handler;
     t.getUniqueId = () => t.id;
     t.getEventType = () => kind;
-    t.getTriggerSourceId = () => detail.formId || '';
-    t.getTriggerSource = () => (kind === 'CLOCK' ? 'CLOCK' : 'FORMS');
+    t.getTriggerSourceId = () => detail.formId || detail.sheetId || '';
+    t.getTriggerSource = () => (kind === 'CLOCK' ? 'CLOCK' : detail.sheetId ? 'SPREADSHEETS' : 'FORMS');
     triggers.push(t);
     return t;
   };
@@ -1213,6 +1230,14 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
         forForm(formOrId) {
           const formId = typeof formOrId === 'string' ? formOrId : formOrId.getId();
           return { onFormSubmit: () => ({ create: () => makeTrigger(handler, 'ON_FORM_SUBMIT', { formId }) }) };
+        },
+        // 2.10: installable spreadsheet triggers (onChange, onEdit) by spreadsheet id.
+        forSpreadsheet(ssOrId) {
+          const sheetId = typeof ssOrId === 'string' ? ssOrId : ssOrId.getId();
+          return {
+            onChange: () => ({ create: () => makeTrigger(handler, 'ON_CHANGE', { sheetId }) }),
+            onEdit: () => ({ create: () => makeTrigger(handler, 'ON_EDIT', { sheetId }) }),
+          };
         },
       };
     },

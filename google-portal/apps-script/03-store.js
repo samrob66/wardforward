@@ -92,7 +92,9 @@ function table_(sheet, memoKey, tabName) {
   function wrote() {
     cached = null;
     if (!current()) gpMemoDrop_();
-    if (tabName === TAB.leaders) GP_MEMO_.leaderRows = null;
+    // 2.10: the cross-call cache of this tab (03b-cache.js) is forgotten.
+    if (!tabName) tabName = sheet.getName();
+    cacheWrote_(tabName);
   }
 
   function rows() {
@@ -613,14 +615,15 @@ function writeReadMe_(ss) {
 
 function settingsFrom_(ss) {
   var sh = ss.getSheetByName(TAB.settings);
+  return settingsFromRows_(sh ? table_(sh).rows() : []);
+}
+
+/** Settings from the Settings tab's rows (Key, Value). */
+function settingsFromRows_(rows) {
   var raw = {};
-  if (sh) {
-    table_(sh)
-      .rows()
-      .forEach(function (r) {
-        raw[String(r.Key).trim()] = r.Value;
-      });
-  }
+  rows.forEach(function (r) {
+    raw[String(r.Key).trim()] = r.Value;
+  });
   var s = {};
   SETTINGS_ROWS.forEach(function (row) {
     var key = row[0];
@@ -649,8 +652,11 @@ function settingDefault_(key) {
   return '';
 }
 
-/** Settings as typed values with defaults. Memoized per execution (gpBegin_ clears it). */
+/**
+ * Settings as typed values with defaults. Memoized per execution (gpBegin_ clears it); 2.10: the
+ * rows come from the cross-call cache (cachedRows_).
+ */
 function settings_() {
-  if (!GP_MEMO_.settings) GP_MEMO_.settings = settingsFrom_(serviceSs_());
+  if (!GP_MEMO_.settings) GP_MEMO_.settings = settingsFromRows_(cachedRows_(TAB.settings));
   return GP_MEMO_.settings;
 }

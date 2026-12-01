@@ -160,7 +160,9 @@ describe('the leader check once per call', () => {
     };
     const r = plain(gp.dispatch_('decideVolunteer', { k, vid, decision: 'approve' }));
     expect(r.ok).toBe(true);
-    expect(leaderReads).toBe(1);
+    // At most one read of the Leaders tab (none once the cross-call cache holds it) and one look-up
+    // of the link.
+    expect(leaderReads).toBeLessThanOrEqual(1);
     expect(lookups).toBe(1);
   });
 });

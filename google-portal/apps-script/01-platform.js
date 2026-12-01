@@ -91,6 +91,7 @@ function withLock_(fn) {
   // 2.10: rows and Script Properties read before the lock may be stale now; read them again.
   gpMemoDrop_();
   GP_MEMO_.props = null;
+  GP_MEMO_.gens = null;
   try {
     return fn();
   } finally {
@@ -106,6 +107,12 @@ function withLock_(fn) {
       // releasing the lock matters more
     }
     lock.releaseLock();
+    // 2.10: the second bump for every cached tab written under the lock (03b-cache.js).
+    try {
+      cacheBumpDirty_();
+    } catch (e) {
+      // the entries expire on their own
+    }
   }
 }
 
@@ -146,6 +153,8 @@ function calledByOwner_(e) {
 function menuStart_() {
   var ui = SpreadsheetApp.getUi();
   gpBegin_();
+  // 2.10: the owner may just have changed a tab by hand; every menu item reads it fresh.
+  cacheBumpAll_();
   var me = normEmail(Session.getEffectiveUser().getEmail());
   var ownerUser = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId()).getOwner();
   var owner = ownerUser ? normEmail(ownerUser.getEmail()) : '';

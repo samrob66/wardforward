@@ -132,14 +132,23 @@ export function loadPortal(opts = {}) {
   return ctx;
 }
 
-/** Sets one Settings value (row by Key) and clears the per-execution memo. */
+/**
+ * A hand edit to the Service Sheet (or, with system, the System Sheet) as the installed onChange
+ * trigger sees it (2.10): the cross-call cache forgets that spreadsheet, and the memo is cleared.
+ */
+export function handEdited(ctx, system = false) {
+  ctx.gpOnSheetChange({ source: system ? ctx.fakes.system : ctx.fakes.spreadsheet });
+  ctx.gpBegin_();
+}
+
+/** Sets one Settings value (row by Key) by hand and clears the per-execution memo. */
 export function setSetting(ctx, key, value) {
   const sh = ctx.fakes.spreadsheet.getSheetByName('Settings');
   const data = sh.getRange(1, 1, sh.getLastRow(), 2).getValues();
   const i = data.findIndex((r) => r[0] === key);
   if (i < 0) throw new Error('no setting ' + key);
   sh.getRange(i + 1, 2).setValue(value);
-  ctx.gpBegin_();
+  handEdited(ctx);
 }
 
 export function addLeader(ctx, leader) {

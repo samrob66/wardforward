@@ -21,6 +21,8 @@ const ENTRY = ['doGet', 'doPost', 'gpApi'];
 const GUARDED = [
   'gpOnRequestSubmit', 'onOpen', 'gpMenuSetUp', 'gpMenuSyncSharing', 'gpMenuInstallTriggers', 'gpMenuMakeHubFiles',
   'gpMenuSendLeaderLinks', 'gpMenuCheckHealth', 'gpMenuShowSigninSecret', 'gpTenMinute', 'gpHourly', 'gpDaily',
+  // 2.10: the change trigger.
+  'gpOnSheetChange',
 ];
 
 describe('functions a web visitor can call', () => {

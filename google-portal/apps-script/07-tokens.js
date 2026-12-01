@@ -74,18 +74,19 @@ function issueToken_(kind, subject, expiresLocal) {
 /** {subject, expires}, or null when unknown, of another kind, or expired. */
 function readToken_(raw, kind) {
   if (!isRawToken_(raw)) return null;
-  var row = systemTab_(SYS_TAB.tokens).find('Hash', sha256Hex_(raw));
-  if (!row || row.Kind !== kind) return null;
-  if (!row.Expires || row.Expires <= nowLocal_()) return null;
-  return { subject: String(row.Subject), expires: row.Expires };
+  // 2.10: looked up by its hash through the cross-call cache (tokenLookup_).
+  var row = tokenLookup_(sha256Hex_(raw));
+  if (!row || row.kind !== kind) return null;
+  if (!row.expires || row.expires <= nowLocal_()) return null;
+  return { subject: String(row.subject), expires: row.expires };
 }
 
 /** {kind, subject, expires, expired} for a raw token still in the Tokens tab, else null. */
 function tokenRow_(raw) {
   if (!isRawToken_(raw)) return null;
-  var row = systemTab_(SYS_TAB.tokens).find('Hash', sha256Hex_(raw));
+  var row = tokenLookup_(sha256Hex_(raw));
   if (!row) return null;
-  return { kind: String(row.Kind), subject: String(row.Subject), expires: row.Expires, expired: !row.Expires || row.Expires <= nowLocal_() };
+  return { kind: row.kind, subject: row.subject, expires: row.expires, expired: !row.expires || row.expires <= nowLocal_() };
 }
 
 /** Removes a sign-up's cancel, withdraw and confirm links. */
@@ -144,18 +145,13 @@ function revokeLeaderToken_(raw) {
 }
 
 /**
- * The Leaders rows with an address (read-only). 2.10: read once per execution, kept when the lock
- * is taken (a leader's own rows change only by hand); a write to the Leaders tab drops it.
+ * The Leaders rows with an address (read-only). 2.10: from the cross-call cache (cachedRows_);
+ * a write to the Leaders tab or a hand edit (gpOnSheetChange) forgets it.
  */
 function leaders_() {
-  if (!GP_MEMO_.leaderRows) {
-    GP_MEMO_.leaderRows = serviceTab_(TAB.leaders)
-      .rows()
-      .filter(function (l) {
-        return isEmail(l.Email);
-      });
-  }
-  return GP_MEMO_.leaderRows.slice();
+  return cachedRows_(TAB.leaders).filter(function (l) {
+    return isEmail(l.Email);
+  });
 }
 
 function leaderByEmail_(email) {

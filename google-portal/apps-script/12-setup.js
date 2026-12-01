@@ -3,7 +3,7 @@
  * which owns every file, form, script and trigger.
  */
 
-var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit'];
+var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit', 'gpOnSheetChange'];
 var HUB_FOLDER_NAME = 'Hub files (copy to the hub)';
 /** Hub files an older version made that Make hub files now moves to the Trash (2.7: help.html). */
 var RETIRED_HUB_FILES = ['help.html'];
@@ -97,7 +97,7 @@ function gpMenuSetUp() {
   setProp_('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
   var problems = [];
-  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
+  var made = buildRequestForms_(s, categories_(), problems);
   var lines = ['Set up is done.'];
   if (migrated) lines.push('Volunteers from before phase 2 marked Approved: ' + migrated + '.');
   // 2.9.1: a form that exists is never changed (its title and description are the ward's).
@@ -109,6 +109,7 @@ function gpMenuSetUp() {
   if (tz) lines.push('Time zone: ' + tz);
   lines.push('Next: deploy the web app, paste its address into Settings web_app_url, then run Install triggers and Sync sharing.');
   lines.push('Google sign-in (optional): Service Portal > Show sign-in secret gives the secret to paste into the sign-in project (setup section 12).');
+  cacheBumpAll_(); // 2.10: nothing cached from before Set up is used again
   ui_().alert(lines.join('\n\n'));
 }
 
@@ -219,7 +220,7 @@ function gpMenuSyncSharing() {
       d.add.length + ' added, ' + d.change.length + ' changed, ' + d.remove.length + ' removed.'
   );
 
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   systemTab_(SYS_TAB.requestFiles)
     .rows()
     .forEach(function (f) {
@@ -240,7 +241,7 @@ function gpMenuSyncSharing() {
       }
     });
 
-  problems = problems.concat(notifyBishopProblems_(serviceTab_(TAB.categories).rows(), leaders));
+  problems = problems.concat(notifyBishopProblems_(categories_(), leaders));
   applySharing_(systemSs_().getId(), {}, owner, 'System Sheet', problems);
   applySharing_(portalFolder_().getId(), {}, owner, 'Service Portal folder', problems);
   summary.push('System Sheet and Service Portal folder: only this account.');
@@ -251,6 +252,7 @@ function gpMenuSyncSharing() {
     summary.push('Problems (a person without a Google account cannot be given a file; ask them to make a free Google account with that address, or change their email in Leaders):');
     summary = summary.concat(problems);
   }
+  cacheBumpAll_(); // 2.10
   ui_().alert(summary.join('\n'));
   return problems;
 }
@@ -302,8 +304,14 @@ function gpMenuInstallTriggers() {
       ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
       forms++;
     });
+  // 2.10 (decision 34): a hand edit to either spreadsheet forgets the cached Settings, Leaders,
+  // Categories and tokens at once (gpOnSheetChange).
+  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(serviceSs_().getId()).onChange().create();
+  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(systemSs_().getId()).onChange().create();
   setProp_('INSTALLED_AT', nowLocal_());
-  ui_().alert('Triggers installed: every 10 minutes, hourly, daily at 2 am, and ' + forms + ' request form trigger(s).');
+  ui_().alert(
+    'Triggers installed: every 10 minutes, hourly, daily at 2 am, ' + forms + ' request form trigger(s), and 2 change triggers (Service Sheet and System Sheet).'
+  );
 }
 
 // ---------- hub files ----------
@@ -357,7 +365,7 @@ function christmasWindow_(s) {
 function hubGivingSource_(s) {
   var w = christmasWindow_(s);
   if (!w.on) return { source: null, why: 'Settings christmas_card_from and christmas_card_to are empty.' };
-  var c = serviceTab_(TAB.categories).find('Id', GIVING_ID);
+  var c = categoryById_(GIVING_ID);
   if (!c || c.Kind !== CATEGORY_KIND.request) return { source: null, why: 'there is no christmas-giving request row in Categories.' };
   if (isTicked(c.Archived)) return { source: null, why: 'the christmas-giving row is Archived.' };
   var f = null;
@@ -594,11 +602,12 @@ function healthLines_(opts) {
   var formCount = files.filter(function (f) {
     return f['Form id'];
   }).length;
-  var trigOk = have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount;
+  var trigOk = have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount && (have.gpOnSheetChange || 0) >= 2;
   add(
     !!trigOk,
     'Triggers: gpTenMinute ' + (have.gpTenMinute || 0) + ', gpHourly ' + (have.gpHourly || 0) + ', gpDaily ' + (have.gpDaily || 0) +
-      ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + (trigOk ? '.' : '. Run Install triggers.')
+      ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + ', gpOnSheetChange ' + (have.gpOnSheetChange || 0) + ' of 2' +
+      (trigOk ? '.' : '. Run Install triggers.')
   );
   // getProjectTriggers lists only the running account's triggers: say whose they are.
   var me = normEmail(Session.getEffectiveUser().getEmail());
@@ -652,8 +661,7 @@ function healthLines_(opts) {
   });
   add(systemOk, systemOk ? 'System Sheet present.' : 'System Sheet missing. Run Set up.');
 
-  var reqCats = serviceTab_(TAB.categories)
-    .rows()
+  var reqCats = categories_()
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.request && !isTicked(c.Archived);
     });
@@ -675,7 +683,7 @@ function healthLines_(opts) {
     add(false, line);
   });
   // Approvers (2.4): an address that isn't on the Leaders tab gets no approval email.
-  approverProblems_(serviceTab_(TAB.categories).rows(), s, leaders_()).forEach(function (line) {
+  approverProblems_(categories_(), s, leaders_()).forEach(function (line) {
     add(false, line);
   });
   // admin_alerts_to (2.5.2): a bad entry sends alerts to the Executive Secretary instead.
@@ -696,7 +704,7 @@ function healthLines_(opts) {
     add(false, line);
   });
   // Category pictures (2.6): the same check; a bad one shows no picture.
-  pictureProblems_(serviceTab_(TAB.categories).rows()).forEach(function (line) {
+  pictureProblems_(categories_()).forEach(function (line) {
     add(false, line);
   });
   var tpl = formTemplateId_(s.form_template_url);
@@ -803,4 +811,5 @@ function ensureUpgraded_() {
     setProp_('SCHEMA_VERSION', GP_VERSION);
     log_('upgraded', GP_VERSION);
   });
+  cacheBumpAll_(); // 2.10: the upgrade may have added Settings rows or Categories
 }

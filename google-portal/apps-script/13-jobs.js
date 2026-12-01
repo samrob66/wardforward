@@ -171,7 +171,7 @@ function sendNudges_() {
   if (!due.length) return 0;
   var vols = volunteersByEmail_(serviceTab_(TAB.volunteers).rows());
   var leaders = leaders_();
-  var categoriesById = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var categoriesById = indexBy_(categories_(), 'Id');
   due.forEach(function (n) {
     var post = postsById[n.postId];
     var here = d.signups.filter(function (su) {
@@ -197,7 +197,7 @@ function sendNudges_() {
 function sendWarnings_() {
   var s = settings_();
   var d = volunteerData_();
-  var categoriesById = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var categoriesById = indexBy_(categories_(), 'Id');
   var postsById = indexBy_(d.posts, 'Post id');
   var due = warningsDue(d.posts, groupBy_(d.slots, 'Post id'), countsBySlot(d.signups), categoriesById, nowLocal_(), sentKeys_(SENT_WARN));
   due.forEach(function (w) {

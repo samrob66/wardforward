@@ -704,6 +704,7 @@ function withLock_(fn) {
   // 2.10: rows and Script Properties read before the lock may be stale now; read them again.
   gpMemoDrop_();
   GP_MEMO_.props = null;
+  GP_MEMO_.gens = null;
   try {
     return fn();
   } finally {
@@ -719,6 +720,12 @@ function withLock_(fn) {
       // releasing the lock matters more
     }
     lock.releaseLock();
+    // 2.10: the second bump for every cached tab written under the lock (03b-cache.js).
+    try {
+      cacheBumpDirty_();
+    } catch (e) {
+      // the entries expire on their own
+    }
   }
 }
 
@@ -759,6 +766,8 @@ function calledByOwner_(e) {
 function menuStart_() {
   var ui = SpreadsheetApp.getUi();
   gpBegin_();
+  // 2.10: the owner may just have changed a tab by hand; every menu item reads it fresh.
+  cacheBumpAll_();
   var me = normEmail(Session.getEffectiveUser().getEmail());
   var ownerUser = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId()).getOwner();
   var owner = ownerUser ? normEmail(ownerUser.getEmail()) : '';
@@ -1173,7 +1182,9 @@ function table_(sheet, memoKey, tabName) {
   function wrote() {
     cached = null;
     if (!current()) gpMemoDrop_();
-    if (tabName === TAB.leaders) GP_MEMO_.leaderRows = null;
+    // 2.10: the cross-call cache of this tab (03b-cache.js) is forgotten.
+    if (!tabName) tabName = sheet.getName();
+    cacheWrote_(tabName);
   }
 
   function rows() {
@@ -1694,14 +1705,15 @@ function writeReadMe_(ss) {
 
 function settingsFrom_(ss) {
   var sh = ss.getSheetByName(TAB.settings);
+  return settingsFromRows_(sh ? table_(sh).rows() : []);
+}
+
+/** Settings from the Settings tab's rows (Key, Value). */
+function settingsFromRows_(rows) {
   var raw = {};
-  if (sh) {
-    table_(sh)
-      .rows()
-      .forEach(function (r) {
-        raw[String(r.Key).trim()] = r.Value;
-      });
-  }
+  rows.forEach(function (r) {
+    raw[String(r.Key).trim()] = r.Value;
+  });
   var s = {};
   SETTINGS_ROWS.forEach(function (row) {
     var key = row[0];
@@ -1730,10 +1742,284 @@ function settingDefault_(key) {
   return '';
 }
 
-/** Settings as typed values with defaults. Memoized per execution (gpBegin_ clears it). */
+/**
+ * Settings as typed values with defaults. Memoized per execution (gpBegin_ clears it); 2.10: the
+ * rows come from the cross-call cache (cachedRows_).
+ */
 function settings_() {
-  if (!GP_MEMO_.settings) GP_MEMO_.settings = settingsFrom_(serviceSs_());
+  if (!GP_MEMO_.settings) GP_MEMO_.settings = settingsFromRows_(cachedRows_(TAB.settings));
   return GP_MEMO_.settings;
+}
+
+// ===== 03b-cache.js =====
+
+/**
+ * Cross-call cache (2.10, decision 34, spec section 4.2). Settings, Leaders and Categories rows and
+ * token look-ups are kept in the script cache (CacheService) for CACHE_DATA_SECONDS, so most calls
+ * read none of them from the sheets.
+ *
+ * Every entry's key holds generation stamps: one per spreadsheet (service, system) and one per tab
+ * (Settings, Leaders, Categories, Tokens; posts for the public post answer). A new stamp makes
+ * every older entry unreachable at once:
+ *   - the script's own writes through a table bump that tab's stamp (table_ in 03-store.js), once
+ *     when the write is made and again after the lock is let go and the writes are flushed, so an
+ *     entry another run filled from the sheet in between can never be read;
+ *   - a hand edit bumps its spreadsheet's stamp through the installable onChange trigger
+ *     (gpOnSheetChange), and the expiry is the backstop when no trigger runs;
+ *   - Set up, Sync sharing, every Service Portal menu item and the upgrade bump both.
+ * Never in the cache: a raw token, a pass, a nonce, SIGNIN_SECRET or PREAPPROVE_SALT. A token is
+ * looked up only by the SHA-256 hash the Tokens tab already stores.
+ */
+
+var CACHE_DATA_SECONDS = 120;
+var CACHE_GEN_SECONDS = 21600;
+var CACHE_MAX_CHARS = 90000;
+/** The public post answer (apiPost_). */
+var POST_CACHE_SECONDS = 60;
+/** Every stamp, read together with one getAll. */
+var CACHE_GROUPS = ['service', 'system', 'Settings', 'Leaders', 'Categories', 'Tokens', 'posts'];
+/** The tabs whose rows are cached (read-only callers use cachedRows_). */
+var CACHED_TABS = ['Settings', 'Leaders', 'Categories'];
+/** Tabs whose writes change the public post answer. */
+var POST_TABS = ['Posts', 'Slots', 'Sign-ups'];
+
+function newGen_() {
+  return Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+}
+
+/** Every generation stamp, read once per execution (and again after the lock is taken). */
+function cacheGens_() {
+  if (GP_MEMO_.gens) return GP_MEMO_.gens;
+  var gens = {};
+  var keys = CACHE_GROUPS.map(function (g) {
+    return 'gp_gen_' + g;
+  });
+  var got = {};
+  try {
+    got = cache_().getAll(keys) || {};
+  } catch (e) {
+    got = {};
+  }
+  var fresh = {};
+  CACHE_GROUPS.forEach(function (g, i) {
+    var v = got[keys[i]];
+    if (!v) {
+      // A missing stamp is made fresh: a miss for every entry under it.
+      v = newGen_();
+      fresh[keys[i]] = v;
+    }
+    gens[g] = v;
+  });
+  if (Object.keys(fresh).length) {
+    try {
+      cache_().putAll(fresh, CACHE_GEN_SECONDS);
+    } catch (e) {
+      // the entries just miss
+    }
+  }
+  GP_MEMO_.gens = gens;
+  return gens;
+}
+
+function cacheGen_(group) {
+  return cacheGens_()[group] || '';
+}
+
+/** A new stamp for group: every cached entry under the old one is gone for every run. */
+function cacheBump_(group) {
+  var v = newGen_();
+  try {
+    cache_().put('gp_gen_' + group, v, CACHE_GEN_SECONDS);
+  } catch (e) {
+    // the entries expire on their own
+  }
+  if (GP_MEMO_.gens) GP_MEMO_.gens[group] = v;
+}
+
+/** The cache group a tab's writes bump ('' for a tab nothing caches). */
+function cacheGroupOf_(tabName) {
+  if (CACHED_TABS.indexOf(tabName) >= 0 || tabName === SYS_TAB.tokens) return tabName;
+  if (POST_TABS.indexOf(tabName) >= 0) return 'posts';
+  return '';
+}
+
+/**
+ * Called by table_ after a write to tabName. Outside the lock: bump now. Under the lock: bump at
+ * the first write (this run then reads its own writes) and again after the lock is let go
+ * (cacheBumpDirty_), when the writes are flushed.
+ */
+function cacheWrote_(tabName) {
+  var g = cacheGroupOf_(tabName);
+  if (!g) return;
+  if (tabName === TAB.settings) GP_MEMO_.settings = null;
+  if (GP_LOCK_DEPTH_ > 0) {
+    if (!GP_MEMO_.dirty) GP_MEMO_.dirty = {};
+    if (GP_MEMO_.dirty[g]) return;
+    GP_MEMO_.dirty[g] = true;
+  }
+  cacheBump_(g);
+}
+
+/** After the lock is let go (withLock_): the second bump for every group written under it. */
+function cacheBumpDirty_() {
+  var dirty = GP_MEMO_.dirty;
+  GP_MEMO_.dirty = null;
+  if (!dirty) return;
+  Object.keys(dirty).forEach(cacheBump_);
+}
+
+/** Dates survive the trip through JSON. */
+function rowsJson_(rows) {
+  return JSON.stringify(
+    rows.map(function (r) {
+      var o = {};
+      Object.keys(r).forEach(function (k) {
+        var v = r[k];
+        o[k] = isDateObj_(v) ? { __gpDate: v.getTime() } : v;
+      });
+      return o;
+    })
+  );
+}
+
+function rowsParse_(json) {
+  return JSON.parse(json, function (k, v) {
+    if (v && typeof v === 'object' && typeof v.__gpDate === 'number' && Object.keys(v).length === 1) return new Date(v.__gpDate);
+    return v;
+  });
+}
+
+/**
+ * The rows of a Service Sheet tab in CACHED_TABS, read-only (no _row: a caller that updates or
+ * removes rows uses serviceTab_). Fresh objects on every call. A missing Settings tab is no rows
+ * (the defaults); any other missing tab throws as serviceTab_ does. A value whose JSON is over
+ * CACHE_MAX_CHARS is never put in the cache (the tab is read on every call instead).
+ */
+function cachedRows_(tabName) {
+  var g = cacheGens_();
+  var key = 'gp_rows_' + tabName + '_' + g.service + '_' + g[tabName];
+  if (!GP_MEMO_.crows) GP_MEMO_.crows = {};
+  var json = GP_MEMO_.crows[key];
+  if (!json) {
+    try {
+      json = cache_().get(key);
+    } catch (e) {
+      json = null;
+    }
+    if (!json) {
+      var rows;
+      try {
+        rows = serviceTab_(tabName).rows();
+      } catch (e) {
+        if (tabName !== TAB.settings || !/is missing/.test(String(e && e.message))) throw e;
+        rows = [];
+      }
+      json = rowsJson_(rows);
+      if (json.length <= CACHE_MAX_CHARS) {
+        try {
+          cache_().put(key, json, CACHE_DATA_SECONDS);
+        } catch (e) {
+          // read the tab next time
+        }
+      }
+    }
+    GP_MEMO_.crows[key] = json;
+  }
+  return rowsParse_(json);
+}
+
+/** Categories rows (read-only, cached). */
+function categories_() {
+  return cachedRows_(TAB.categories);
+}
+
+/** One Categories row by Id (read-only, cached), or null. */
+function categoryById_(id) {
+  var all = categories_();
+  for (var i = 0; i < all.length; i++) if (String(all[i].Id) === String(id)) return all[i];
+  return null;
+}
+
+/**
+ * A token row by its hash: {kind, subject, expires} or null, cached under the System Sheet's and
+ * the Tokens tab's stamps. Every script write to Tokens bumps the Tokens stamp (table_), so a
+ * revoked link fails on the very next call.
+ */
+function tokenLookup_(hash) {
+  var g = cacheGens_();
+  var key = 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
+  var hit = null;
+  try {
+    hit = cache_().get(key);
+  } catch (e) {
+    hit = null;
+  }
+  if (hit) {
+    var o = JSON.parse(hit);
+    return o.none ? null : o;
+  }
+  var row = systemTab_(SYS_TAB.tokens).find('Hash', hash);
+  var val = row ? { kind: String(row.Kind), subject: String(row.Subject), expires: row.Expires } : null;
+  try {
+    cache_().put(key, JSON.stringify(val || { none: true }), CACHE_DATA_SECONDS);
+  } catch (e) {
+    // look it up again next time
+  }
+  return val;
+}
+
+/** Forgets every cached Service Sheet and System Sheet entry (Set up, Sync sharing, menus, upgrade). */
+function cacheBumpAll_() {
+  cacheBump_('service');
+  cacheBump_('system');
+  cacheBump_('posts');
+}
+
+/**
+ * Installable onChange trigger on the Service Sheet and on the System Sheet (Install triggers): a
+ * hand edit forgets that spreadsheet's cached entries (and the Service Opportunities and post
+ * answers). Runs only for a real change event (a web visitor can't send a spreadsheet object or
+ * know a trigger's id). Never throws.
+ */
+function gpOnSheetChange(e) {
+  try {
+    if (!e || typeof e !== 'object') return;
+    var id = '';
+    if (e.source && typeof e.source.getId === 'function') {
+      id = String(e.source.getId());
+    } else if (e.triggerUid) {
+      var uid = String(e.triggerUid);
+      var mine = ScriptApp.getProjectTriggers().filter(function (t) {
+        return String(t.getUniqueId()) === uid && t.getHandlerFunction() === 'gpOnSheetChange';
+      })[0];
+      if (!mine) return;
+      try {
+        id = String(mine.getTriggerSourceId() || '');
+      } catch (e2) {
+        id = '';
+      }
+    } else {
+      return;
+    }
+    gpBegin_();
+    var serviceId = prop_('SERVICE_ID');
+    var systemId = prop_('SYSTEM_ID');
+    if (id && id === serviceId) {
+      cacheBump_('service');
+      cacheBump_('posts');
+    } else if (id && id === systemId) {
+      cacheBump_('system');
+    } else {
+      cacheBumpAll_();
+    }
+    clearServeCache_();
+  } catch (err) {
+    try {
+      console.error('gpOnSheetChange: ' + (err && err.message ? err.message : err));
+    } catch (e3) {
+      // nothing more to do
+    }
+  }
 }
 
 // ===== 04-rules.js =====
@@ -3378,18 +3664,19 @@ function issueToken_(kind, subject, expiresLocal) {
 /** {subject, expires}, or null when unknown, of another kind, or expired. */
 function readToken_(raw, kind) {
   if (!isRawToken_(raw)) return null;
-  var row = systemTab_(SYS_TAB.tokens).find('Hash', sha256Hex_(raw));
-  if (!row || row.Kind !== kind) return null;
-  if (!row.Expires || row.Expires <= nowLocal_()) return null;
-  return { subject: String(row.Subject), expires: row.Expires };
+  // 2.10: looked up by its hash through the cross-call cache (tokenLookup_).
+  var row = tokenLookup_(sha256Hex_(raw));
+  if (!row || row.kind !== kind) return null;
+  if (!row.expires || row.expires <= nowLocal_()) return null;
+  return { subject: String(row.subject), expires: row.expires };
 }
 
 /** {kind, subject, expires, expired} for a raw token still in the Tokens tab, else null. */
 function tokenRow_(raw) {
   if (!isRawToken_(raw)) return null;
-  var row = systemTab_(SYS_TAB.tokens).find('Hash', sha256Hex_(raw));
+  var row = tokenLookup_(sha256Hex_(raw));
   if (!row) return null;
-  return { kind: String(row.Kind), subject: String(row.Subject), expires: row.Expires, expired: !row.Expires || row.Expires <= nowLocal_() };
+  return { kind: row.kind, subject: row.subject, expires: row.expires, expired: !row.expires || row.expires <= nowLocal_() };
 }
 
 /** Removes a sign-up's cancel, withdraw and confirm links. */
@@ -3448,18 +3735,13 @@ function revokeLeaderToken_(raw) {
 }
 
 /**
- * The Leaders rows with an address (read-only). 2.10: read once per execution, kept when the lock
- * is taken (a leader's own rows change only by hand); a write to the Leaders tab drops it.
+ * The Leaders rows with an address (read-only). 2.10: from the cross-call cache (cachedRows_);
+ * a write to the Leaders tab or a hand edit (gpOnSheetChange) forgets it.
  */
 function leaders_() {
-  if (!GP_MEMO_.leaderRows) {
-    GP_MEMO_.leaderRows = serviceTab_(TAB.leaders)
-      .rows()
-      .filter(function (l) {
-        return isEmail(l.Email);
-      });
-  }
-  return GP_MEMO_.leaderRows.slice();
+  return cachedRows_(TAB.leaders).filter(function (l) {
+    return isEmail(l.Email);
+  });
 }
 
 function leaderByEmail_(email) {
@@ -3630,7 +3912,7 @@ function apiServe_() {
   var today = todayLocal_();
   var counts = countsBySlot(d.signups);
   var slotsByPost = groupBy_(d.slots, 'Post id');
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   var posts = d.posts
     .filter(function (p) {
       // Show on Serve = No (2.6): left off the page; the post's own link still works.
@@ -3673,7 +3955,7 @@ var GIVING_URL_CACHE_KEY = 'giving_url';
  */
 function serveOffers_() {
   try {
-    var c = serviceTab_(TAB.categories).find('Id', GIVING_ID);
+    var c = categoryById_(GIVING_ID);
     if (!c || c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived) || !isTicked(c['On Serve page'])) return [];
     var f = systemTab_(SYS_TAB.requestFiles).find('Category id', GIVING_ID);
     if (!f || !f['Form id']) return [];
@@ -3722,7 +4004,7 @@ function apiPost_(publicId) {
   });
   var out = publicPost(post, slots, countsBySlot(d.signups), todayLocal_());
   // 2.6: the category's picture, and the meal fields (allergies first on the page) when it has any.
-  out.picture = categoryPicture_(serviceTab_(TAB.categories).find('Id', post.Category));
+  out.picture = categoryPicture_(categoryById_(post.Category));
   var meal = mealOf_(post);
   if (meal) out.meal = meal;
   return { ok: true, ward: wardInfo_(s), post: out };
@@ -4052,7 +4334,7 @@ function loggedEver_(what, detail) {
 /** Opportunity categories' coordinators (valid addresses, normalized). */
 function categoryCoordinators_(categoryId) {
   if (!categoryId) return [];
-  var c = indexBy_(serviceTab_(TAB.categories).rows(), 'Id')[categoryId];
+  var c = indexBy_(categories_(), 'Id')[categoryId];
   if (!c) return [];
   return uniq_(splitList(c.Coordinators).filter(isEmail).map(normEmail));
 }
@@ -4062,7 +4344,7 @@ function approverMsgs_(firstPost, name, items) {
   if (!items.length) return [];
   var s = settings_();
   var t = tplWaitingNotice_(s, name, items);
-  return approverEmailsFor(firstPost, indexBy_(serviceTab_(TAB.categories).rows(), 'Id'), s, leaders_()).map(function (to) {
+  return approverEmailsFor(firstPost, indexBy_(categories_(), 'Id'), s, leaders_()).map(function (to) {
     return mailMsg_(to, t, 'normal', true);
   });
 }
@@ -4197,7 +4479,7 @@ function confirmSignupsLocked_(list, d) {
  * category's Sign-up notices to (valid addresses, once each).
  */
 function familyNoticeTo_(post) {
-  var cat = serviceTab_(TAB.categories).find('Id', post.Category);
+  var cat = categoryById_(post.Category);
   var notices = cat
     ? splitList(cat['Sign-up notices to'])
         .filter(isEmail)
@@ -4652,13 +4934,12 @@ function leaderCtx_(data) {
   var leader = leaderFromLink_(data && data.k);
   if (!leader) return null;
   var s = settings_();
-  var categories = serviceTab_(TAB.categories).rows();
+  var categories = categories_();
   return { leader: leader, email: normEmail(leader.Email), access: leaderAccess(leader, s.organizations, categories, s.default_approvers), s: s, categories: categories };
 }
 
 function opportunityCategories_() {
-  return serviceTab_(TAB.categories)
-    .rows()
+  return categories_()
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.opportunity && !isTicked(c.Archived) && c.Id;
     })
@@ -7053,7 +7334,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
 function makeDraftsFromRequests_() {
   var s = settings_();
   var today = todayLocal_();
-  var categories = serviceTab_(TAB.categories).rows();
+  var categories = categories_();
   var catsById = indexBy_(categories, 'Id');
   var made = [];
   var errors = [];
@@ -7204,8 +7485,7 @@ function clearFormUrlCache_() {
 function formLinkLines_() {
   var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
   var out = [];
-  serviceTab_(TAB.categories)
-    .rows()
+  categories_()
     .forEach(function (c) {
       if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived)) return;
       var f = files[c.Id];
@@ -7478,7 +7758,7 @@ function onRequestSubmit_(e) {
       var file = systemTab_(SYS_TAB.requestFiles).find('Form id', formId);
       if (!file) throw new Error('no Request files row for this form');
       catId = file['Category id'];
-      var cat = serviceTab_(TAB.categories).find('Id', catId);
+      var cat = categoryById_(catId);
       if (!cat) throw new Error('category missing from the Categories tab');
       catName = cat.Name;
       var row = { 'Request id': newId_(cat.Id === GIVING_ID ? 'o' : 'r'), Received: nowLocal_(), Kind: cat.Name, Status: 'New' };
@@ -7517,7 +7797,7 @@ function onRequestSubmit_(e) {
 function dailyRequests_() {
   var today = todayLocal_();
   var filesT = systemTab_(SYS_TAB.requestFiles);
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   var problems = [];
   var trashed = [];
   filesT.rows().forEach(function (f) {
@@ -7573,7 +7853,7 @@ function rotateRequestFile_(f, filesT, oldTable, cat, today, trashed) {
  * which owns every file, form, script and trigger.
  */
 
-var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit'];
+var JOB_HANDLERS = ['gpTenMinute', 'gpHourly', 'gpDaily', 'gpOnRequestSubmit', 'gpOnSheetChange'];
 var HUB_FOLDER_NAME = 'Hub files (copy to the hub)';
 /** Hub files an older version made that Make hub files now moves to the Trash (2.7: help.html). */
 var RETIRED_HUB_FILES = ['help.html'];
@@ -7667,7 +7947,7 @@ function gpMenuSetUp() {
   setProp_('SCHEMA_VERSION', GP_VERSION);
   ensureSigninSecret_(); // 2.8: once; shown only by Service Portal > Show sign-in secret
   var problems = [];
-  var made = buildRequestForms_(s, serviceTab_(TAB.categories).rows(), problems);
+  var made = buildRequestForms_(s, categories_(), problems);
   var lines = ['Set up is done.'];
   if (migrated) lines.push('Volunteers from before phase 2 marked Approved: ' + migrated + '.');
   // 2.9.1: a form that exists is never changed (its title and description are the ward's).
@@ -7679,6 +7959,7 @@ function gpMenuSetUp() {
   if (tz) lines.push('Time zone: ' + tz);
   lines.push('Next: deploy the web app, paste its address into Settings web_app_url, then run Install triggers and Sync sharing.');
   lines.push('Google sign-in (optional): Service Portal > Show sign-in secret gives the secret to paste into the sign-in project (setup section 12).');
+  cacheBumpAll_(); // 2.10: nothing cached from before Set up is used again
   ui_().alert(lines.join('\n\n'));
 }
 
@@ -7789,7 +8070,7 @@ function gpMenuSyncSharing() {
       d.add.length + ' added, ' + d.change.length + ' changed, ' + d.remove.length + ' removed.'
   );
 
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   systemTab_(SYS_TAB.requestFiles)
     .rows()
     .forEach(function (f) {
@@ -7810,7 +8091,7 @@ function gpMenuSyncSharing() {
       }
     });
 
-  problems = problems.concat(notifyBishopProblems_(serviceTab_(TAB.categories).rows(), leaders));
+  problems = problems.concat(notifyBishopProblems_(categories_(), leaders));
   applySharing_(systemSs_().getId(), {}, owner, 'System Sheet', problems);
   applySharing_(portalFolder_().getId(), {}, owner, 'Service Portal folder', problems);
   summary.push('System Sheet and Service Portal folder: only this account.');
@@ -7821,6 +8102,7 @@ function gpMenuSyncSharing() {
     summary.push('Problems (a person without a Google account cannot be given a file; ask them to make a free Google account with that address, or change their email in Leaders):');
     summary = summary.concat(problems);
   }
+  cacheBumpAll_(); // 2.10
   ui_().alert(summary.join('\n'));
   return problems;
 }
@@ -7872,8 +8154,14 @@ function gpMenuInstallTriggers() {
       ScriptApp.newTrigger('gpOnRequestSubmit').forForm(f['Form id']).onFormSubmit().create();
       forms++;
     });
+  // 2.10 (decision 34): a hand edit to either spreadsheet forgets the cached Settings, Leaders,
+  // Categories and tokens at once (gpOnSheetChange).
+  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(serviceSs_().getId()).onChange().create();
+  ScriptApp.newTrigger('gpOnSheetChange').forSpreadsheet(systemSs_().getId()).onChange().create();
   setProp_('INSTALLED_AT', nowLocal_());
-  ui_().alert('Triggers installed: every 10 minutes, hourly, daily at 2 am, and ' + forms + ' request form trigger(s).');
+  ui_().alert(
+    'Triggers installed: every 10 minutes, hourly, daily at 2 am, ' + forms + ' request form trigger(s), and 2 change triggers (Service Sheet and System Sheet).'
+  );
 }
 
 // ---------- hub files ----------
@@ -7927,7 +8215,7 @@ function christmasWindow_(s) {
 function hubGivingSource_(s) {
   var w = christmasWindow_(s);
   if (!w.on) return { source: null, why: 'Settings christmas_card_from and christmas_card_to are empty.' };
-  var c = serviceTab_(TAB.categories).find('Id', GIVING_ID);
+  var c = categoryById_(GIVING_ID);
   if (!c || c.Kind !== CATEGORY_KIND.request) return { source: null, why: 'there is no christmas-giving request row in Categories.' };
   if (isTicked(c.Archived)) return { source: null, why: 'the christmas-giving row is Archived.' };
   var f = null;
@@ -8164,11 +8452,12 @@ function healthLines_(opts) {
   var formCount = files.filter(function (f) {
     return f['Form id'];
   }).length;
-  var trigOk = have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount;
+  var trigOk = have.gpTenMinute && have.gpHourly && have.gpDaily && (have.gpOnRequestSubmit || 0) >= formCount && (have.gpOnSheetChange || 0) >= 2;
   add(
     !!trigOk,
     'Triggers: gpTenMinute ' + (have.gpTenMinute || 0) + ', gpHourly ' + (have.gpHourly || 0) + ', gpDaily ' + (have.gpDaily || 0) +
-      ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + (trigOk ? '.' : '. Run Install triggers.')
+      ', gpOnRequestSubmit ' + (have.gpOnRequestSubmit || 0) + ' of ' + formCount + ', gpOnSheetChange ' + (have.gpOnSheetChange || 0) + ' of 2' +
+      (trigOk ? '.' : '. Run Install triggers.')
   );
   // getProjectTriggers lists only the running account's triggers: say whose they are.
   var me = normEmail(Session.getEffectiveUser().getEmail());
@@ -8222,8 +8511,7 @@ function healthLines_(opts) {
   });
   add(systemOk, systemOk ? 'System Sheet present.' : 'System Sheet missing. Run Set up.');
 
-  var reqCats = serviceTab_(TAB.categories)
-    .rows()
+  var reqCats = categories_()
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.request && !isTicked(c.Archived);
     });
@@ -8245,7 +8533,7 @@ function healthLines_(opts) {
     add(false, line);
   });
   // Approvers (2.4): an address that isn't on the Leaders tab gets no approval email.
-  approverProblems_(serviceTab_(TAB.categories).rows(), s, leaders_()).forEach(function (line) {
+  approverProblems_(categories_(), s, leaders_()).forEach(function (line) {
     add(false, line);
   });
   // admin_alerts_to (2.5.2): a bad entry sends alerts to the Executive Secretary instead.
@@ -8266,7 +8554,7 @@ function healthLines_(opts) {
     add(false, line);
   });
   // Category pictures (2.6): the same check; a bad one shows no picture.
-  pictureProblems_(serviceTab_(TAB.categories).rows()).forEach(function (line) {
+  pictureProblems_(categories_()).forEach(function (line) {
     add(false, line);
   });
   var tpl = formTemplateId_(s.form_template_url);
@@ -8373,6 +8661,7 @@ function ensureUpgraded_() {
     setProp_('SCHEMA_VERSION', GP_VERSION);
     log_('upgraded', GP_VERSION);
   });
+  cacheBumpAll_(); // 2.10: the upgrade may have added Settings rows or Categories
 }
 
 // ===== 13-jobs.js =====
@@ -8550,7 +8839,7 @@ function sendNudges_() {
   if (!due.length) return 0;
   var vols = volunteersByEmail_(serviceTab_(TAB.volunteers).rows());
   var leaders = leaders_();
-  var categoriesById = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var categoriesById = indexBy_(categories_(), 'Id');
   due.forEach(function (n) {
     var post = postsById[n.postId];
     var here = d.signups.filter(function (su) {
@@ -8576,7 +8865,7 @@ function sendNudges_() {
 function sendWarnings_() {
   var s = settings_();
   var d = volunteerData_();
-  var categoriesById = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var categoriesById = indexBy_(categories_(), 'Id');
   var postsById = indexBy_(d.posts, 'Post id');
   var due = warningsDue(d.posts, groupBy_(d.slots, 'Post id'), countsBySlot(d.signups), categoriesById, nowLocal_(), sentKeys_(SENT_WARN));
   due.forEach(function (w) {
@@ -9013,4 +9302,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The page it links (serve.html) sits next to index.html in the hub. There is no help.html any\n  more (2.7): request forms are shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "306afbd6ec6d";
+var GP_BUILD = "105b445f3262";

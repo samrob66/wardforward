@@ -802,7 +802,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
 function makeDraftsFromRequests_() {
   var s = settings_();
   var today = todayLocal_();
-  var categories = serviceTab_(TAB.categories).rows();
+  var categories = categories_();
   var catsById = indexBy_(categories, 'Id');
   var made = [];
   var errors = [];
@@ -953,8 +953,7 @@ function clearFormUrlCache_() {
 function formLinkLines_() {
   var files = indexBy_(systemTab_(SYS_TAB.requestFiles).rows(), 'Category id');
   var out = [];
-  serviceTab_(TAB.categories)
-    .rows()
+  categories_()
     .forEach(function (c) {
       if (c.Kind !== CATEGORY_KIND.request || isTicked(c.Archived)) return;
       var f = files[c.Id];
@@ -1227,7 +1226,7 @@ function onRequestSubmit_(e) {
       var file = systemTab_(SYS_TAB.requestFiles).find('Form id', formId);
       if (!file) throw new Error('no Request files row for this form');
       catId = file['Category id'];
-      var cat = serviceTab_(TAB.categories).find('Id', catId);
+      var cat = categoryById_(catId);
       if (!cat) throw new Error('category missing from the Categories tab');
       catName = cat.Name;
       var row = { 'Request id': newId_(cat.Id === GIVING_ID ? 'o' : 'r'), Received: nowLocal_(), Kind: cat.Name, Status: 'New' };
@@ -1266,7 +1265,7 @@ function onRequestSubmit_(e) {
 function dailyRequests_() {
   var today = todayLocal_();
   var filesT = systemTab_(SYS_TAB.requestFiles);
-  var cats = indexBy_(serviceTab_(TAB.categories).rows(), 'Id');
+  var cats = indexBy_(categories_(), 'Id');
   var problems = [];
   var trashed = [];
   filesT.rows().forEach(function (f) {

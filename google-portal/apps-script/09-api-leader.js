@@ -25,13 +25,12 @@ function leaderCtx_(data) {
   var leader = leaderFromLink_(data && data.k);
   if (!leader) return null;
   var s = settings_();
-  var categories = serviceTab_(TAB.categories).rows();
+  var categories = categories_();
   return { leader: leader, email: normEmail(leader.Email), access: leaderAccess(leader, s.organizations, categories, s.default_approvers), s: s, categories: categories };
 }
 
 function opportunityCategories_() {
-  return serviceTab_(TAB.categories)
-    .rows()
+  return categories_()
     .filter(function (c) {
       return c.Kind === CATEGORY_KIND.opportunity && !isTicked(c.Archived) && c.Id;
     })
