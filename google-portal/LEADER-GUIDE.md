@@ -337,7 +337,7 @@ The family (the post's **Family emails**) and your Google Group get an email for
 and every cancellation, with the volunteer's first name, the date and the role, never their
 email. Other request kinds stay as above: their drafts carry nothing from the request.
 On the leader page (2.6):
-- **Meal details** (in the form, after What): **Allergies** first, then favourite foods, how many
+- **Meal details** (in the form, after What): **Allergies** first, then favorite foods, how many
   it serves, the drop-off window, **Regular** or **Quiet** drop-off, and who to coordinate with
   (first names). Everyone with the link sees them, allergies highlighted at the top. The
   address and phone numbers go in **Private details**, never here.

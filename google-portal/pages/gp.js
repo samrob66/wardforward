@@ -767,7 +767,7 @@ var GP = (function () {
     var drop = mealText(meal.dropoff);
     var fields = [
       ['Allergies', mealText(meal.allergies), true],
-      ['Favourite foods', mealText(meal.likes)],
+      ['Favorite foods', mealText(meal.likes)],
       ['Serves', mealText(meal.serves)],
       ['Drop-off window', mealText(meal.dropoffWindow)],
       ['Drop-off', DROPOFF.hasOwnProperty(drop) ? DROPOFF[drop] : drop],

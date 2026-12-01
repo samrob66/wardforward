@@ -225,11 +225,11 @@ describe('GP.mealBlock: allergies first and highlighted, blanks left out', () =>
     expect(GP.mealBlock({})).toBe(null);
     expect(GP.mealBlock({ allergies: '', likes: '  ', serves: '', dropoffWindow: '', dropoff: '', coordinateWith: '' })).toBe(null);
   });
-  it('every field, in order: Allergies (highlighted, icon + word), Favourite foods, Serves, window, drop-off, coordinate with', () => {
+  it('every field, in order: Allergies (highlighted, icon + word), Favorite foods, Serves, window, drop-off, coordinate with', () => {
     const b = GP.mealBlock({ coordinateWith: 'Anna and Ben', dropoff: 'Quiet', dropoffWindow: '5:30–6:30 pm', serves: 'Feeds 2 adults, 3 kids', likes: 'Soups, Thai', allergies: 'Peanuts, shellfish' });
     expect(cls(b)).toBe('gp-meal');
     const r = rows(b);
-    expect(r.map((x) => x.children[0].textContent)).toEqual(['Allergies', 'Favourite foods', 'Serves', 'Drop-off window', 'Drop-off', 'Coordinate with']);
+    expect(r.map((x) => x.children[0].textContent)).toEqual(['Allergies', 'Favorite foods', 'Serves', 'Drop-off window', 'Drop-off', 'Coordinate with']);
     expect(cls(r[0])).toContain('gp-allergy');
     expect(r[0].all().some((n) => n.tagName === 'svg')).toBe(true);
     expect(r[0].textContent).toContain('Peanuts, shellfish');
@@ -239,7 +239,7 @@ describe('GP.mealBlock: allergies first and highlighted, blanks left out', () =>
   });
   it('Regular wording, any other drop-off value as given, blank rows left out', () => {
     const b = GP.mealBlock({ dropoff: 'Regular', likes: 'Pasta' });
-    expect(rows(b).map((x) => x.children[0].textContent)).toEqual(['Favourite foods', 'Drop-off']);
+    expect(rows(b).map((x) => x.children[0].textContent)).toEqual(['Favorite foods', 'Drop-off']);
     expect(rows(b)[1].textContent).toContain('Regular drop-off — knock or ring');
     expect(rows(GP.mealBlock({ dropoff: 'Leave on porch' }))[0].textContent).toContain('Leave on porch');
   });

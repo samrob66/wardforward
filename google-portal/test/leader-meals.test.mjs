@@ -349,6 +349,9 @@ describe('leader page 2.6: the form', () => {
     expect(sec).toBeTruthy();
     const fields = sec.all().filter((n) => n.tagName === 'textarea' || (n.tagName === 'input' && n.attrs.type !== 'radio'));
     expect(fields.map((n) => n.id)).toEqual(['gp-m-allergies', 'gp-m-likes', 'gp-m-serves', 'gp-m-window', 'gp-m-coord']);
+    // 2.10.3: US spelling on the likes field's label.
+    expect(sec.textContent).toContain('Favorite foods');
+    expect(sec.textContent).not.toContain('Favourite');
     expect(fields[0].tagName).toBe('textarea');
     expect(fields[0].value).toBe('Peanuts, shellfish');
     const radios = sec.all().filter((n) => n.attrs.type === 'radio');
