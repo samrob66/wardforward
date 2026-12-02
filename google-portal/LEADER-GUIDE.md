@@ -160,12 +160,13 @@ for you; **Copy this post** keeps the category when you may use it), then the or
 title, who it is for (Brothers, Sisters, Youth, Children), a public note, and any **private
 details** (an address, a gate code). On the Service Opportunities page a post for one audience
 shows under that audience; a post for more than one shows once, at the top under **Everyone**,
-with its audiences (e.g. *Brothers · Sisters*) under the title. Then **When** (a new opportunity
-starts on **Pick days**, 2.10; tap **Once** or **Every week** to change it):
-- **Once**: one date.
+with its audiences (e.g. *Brothers · Sisters*) under the title. Then **When** (it starts on
+**Pick days**, for a new opportunity and for a draft with no dates yet such as a meals draft;
+tap **Once** or **Every week** to change it):
 - **Pick days**: tap the days on the calendar; tap again (or the **×** in the list) to remove
   one. A small gold dot marks a day that already has another opportunity, so you can spread
   them out.
+- **Once**: one date.
 - **Every week**: tap the days of the week in the one row (say **Mon**, **Wed**, **Fri**), then
   **from** and **until**. The dates appear below at once, grouped by week, each with its
   weekday. Turn a date's switch off to **skip** it (a holiday, a family away that night). At
@@ -191,8 +192,8 @@ least one date and says *Add at least one date before publishing.* until there i
 
 ### Change a post
 
-Open it, then **•••** > **Edit**. It opens with its dates in **Pick days**
-(or **Once**, for one date). A date or start time with people signed up can't be moved or
+Open it, then **•••** > **Edit**. It opens in **Once** only for a post with one date;
+otherwise (no dates yet, or several) in **Pick days**. A date or start time with people signed up can't be moved or
 removed until you remove them (or cancel that date, below); everyone signed up keeps their
 place when you change other dates or roles. **•••** > **Copy this post** starts a new draft
 from it.
@@ -488,7 +489,7 @@ On the leader page (2.6):
   (first names). Everyone with the link sees them, allergies highlighted at the top. The
   address and phone numbers go in **Private details**, never here.
 - **Add dates.** A draft with no dates says *No dates yet*; tap **Add dates** on the post (or
-  **•••** > **Edit**) and the form opens at **When**. The schedule the family asked for is in
+  **•••** > **Edit**) and the form opens at **When**, on **Pick days**. The schedule the family asked for is in
   the request sheet. **Publish** needs at least one date.
 - **Family emails** (in the form, under **Sharing**; comma-separated, up to 10). **Copy this
   post** starts with none.

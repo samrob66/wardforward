@@ -39,6 +39,23 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.12.3**, 2.12.4 fixes the leader page's **When** for a draft with no
+> dates yet: a meals draft from **Make opportunity** (and any other draft with no dates) now opens
+> on **Pick days** instead of **Once**, and **Pick days** is now the first of the three choices:
+> **Pick days**, **Once**, **Every week**. A post with one date still opens on **Once**. Only the
+> leader page changes; nothing in the sheets changes, so no Set up or Install triggers is needed.
+> Do this once, signed in to the shared account in a private window:
+> 1. Paste the new main `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` and the sign-in project haven't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Make hub files** and give the hub owner the new `leader.html` (the
+>    other pages are unchanged).
+> 4. To check: open a meals draft on the leader page, then **•••** > **Edit** (or **Add dates**).
+>    Under **When**, **Pick days** is selected and is the first of the three choices.
+> 5. If Settings **leader_guide_url** points to a Leader Guide PDF, remake that PDF from the new
+>    `LEADER-GUIDE.md` (the When choices changed) and replace the file it points to.
+
 > **If you already run 2.12.2**, 2.12.3 fixes the leader page's tab bar along the bottom: the
 > small print (*This page is an independent tool…*) no longer shows through the tab names and the
 > **+ New** button, and it now scrolls up clear of the bar, on phones and computers. The tabs are
