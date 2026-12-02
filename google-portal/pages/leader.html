@@ -36,6 +36,11 @@
 .gp-askpost .gp-askq { margin: 0 0 0.4rem; font-weight: 600; }
 .gp-askpost .gp-askbtns { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .gp-askpost .gp-askbtns button { margin: 0; }
+/* 2.13 (decision 42): Copy for email's preview when the clipboard refuses. */
+.gp-askpost .gp-email-preview { margin: 0.2rem 0 0.6rem; padding: 0.7rem 0.8rem; border: 1px solid var(--gp-line); border-radius: 6px; background: var(--gp-card); font-family: Arial, Helvetica, sans-serif; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.gp-askpost .gp-email-preview p { margin: 0 0 0.8rem; }
+.gp-askpost .gp-email-preview p:last-child { margin-bottom: 0; }
+.gp-askpost .gp-email-preview img { display: block; max-width: 100%; height: auto; }
 .gp-discordnote { margin: -0.3rem 0 0.7rem; }
 /* 2.12.3: the footer is main's sibling with the same z-index, so it painted over the fixed tab
    bar (inside main's stacking context). Keep it under main, and clear the bar and the phone's
@@ -2023,6 +2028,7 @@ GP.footer();
    */
   function shareCopy(p, kind, opener) {
     if (GP.isBusy(opener)) return;
+    if (kind === 'email') return shareCopyEmail(p, opener);
     GP.busyCall(opener, GP.LABELS.work, function () {
       return call('shareText', { postId: p.postId }).then(function (res) {
         if (!res || !res.ok) {
@@ -2037,8 +2043,173 @@ GP.footer();
     });
   }
 
-  /** "Did you post it?" with Yes / Not yet; Yes ticks the Progress step (discord or ward_email). */
-  function askPosted(p, kind, text, copied) {
+  /**
+   * 2.13 (decision 42): Copy for email puts a formatted email (text/html, built here by emailHtml
+   * from the answer's parts with this page's own escaping) and the plain text (text/plain) on the
+   * clipboard. The ClipboardItem is made inside the click, before shareText is asked, with its
+   * blobs as promises filled when the answer comes (Safari keeps the click's permission that way).
+   * Refused or unsupported: the plain text through GP.copyText; refused again: the preview box.
+   * An answer without parts (an older script) copies the plain text as 2.11 did. Busy until the
+   * copy is done.
+   */
+  function shareCopyEmail(p, opener) {
+    GP.busyCall(opener, GP.LABELS.work, function () {
+      var rich = richClipboard();
+      return call('shareText', { postId: p.postId }).then(function (res) {
+        if (!res || !res.ok) {
+          if (rich) rich.cancel();
+          flash('alert', GP.errorText(res));
+          return renderFlashOnly();
+        }
+        var text = String(res.email || '');
+        var parts = res.parts && typeof res.parts === 'object' ? res.parts : null;
+        if (!parts) {
+          if (rich) rich.cancel();
+          return copyEmailPlain(p, text, null);
+        }
+        if (!rich) return copyEmailPlain(p, text, parts);
+        rich.fill(emailHtml(parts), text);
+        return rich.written.then(function (ok) {
+          if (ok) return askPosted(p, 'email', text, true);
+          return copyEmailPlain(p, text, parts);
+        });
+      }, function (e) {
+        if (rich) rich.cancel();
+        failed(e, state.shareBox);
+      });
+    });
+  }
+
+  /** The plain text through GP.copyText, then Did you post it? (with the preview when refused and parts given). */
+  function copyEmailPlain(p, text, parts) {
+    return new Promise(function (resolve) {
+      GP.copyText(text, null, function (copied) {
+        askPosted(p, 'email', text, copied, !copied && parts ? emailPreview(parts) : null);
+        resolve();
+      });
+    });
+  }
+
+  /**
+   * A ClipboardItem with text/html and text/plain blobs still to come, already being written; null
+   * where the browser has no rich clipboard. {written: Promise<boolean>, fill(html, text), cancel()}.
+   */
+  function richClipboard() {
+    var CI = typeof ClipboardItem === 'function' ? ClipboardItem : window.ClipboardItem;
+    var clip = typeof navigator !== 'undefined' && navigator ? navigator.clipboard : null;
+    if (typeof CI !== 'function' || !clip || typeof clip.write !== 'function' || typeof Blob !== 'function') return null;
+    var h = {};
+    var t = {};
+    var htmlP = new Promise(function (res, rej) { h.res = res; h.rej = rej; });
+    var textP = new Promise(function (res, rej) { t.res = res; t.rej = rej; });
+    // Cancelled blobs are expected: never an unhandled rejection.
+    htmlP.catch(function () {});
+    textP.catch(function () {});
+    var written;
+    try {
+      written = Promise.resolve(clip.write([new CI({ 'text/html': htmlP, 'text/plain': textP })])).then(
+        function () { return true; },
+        function () { return false; }
+      );
+    } catch (e) {
+      written = Promise.resolve(false);
+    }
+    return {
+      written: written,
+      fill: function (html, text) {
+        try {
+          h.res(new Blob([html], { type: 'text/html' }));
+          t.res(new Blob([text], { type: 'text/plain' }));
+        } catch (e) {
+          h.rej(e);
+          t.rej(e);
+        }
+      },
+      cancel: function () {
+        var err = new Error('cancelled');
+        h.rej(err);
+        t.rej(err);
+      },
+    };
+  }
+
+  var EMAIL_CTA = 'Tap the link to see available spots:';
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function partText(v) {
+    return String(v == null ? '' : v);
+  }
+
+  function partLines(v) {
+    return (Array.isArray(v) ? v : partText(v).split(/\r?\n/)).map(partText);
+  }
+
+  /** The formatted email (2.13): inline styles only, no class, id or script; every text escaped. */
+  function emailHtml(parts) {
+    var P = '<p style="margin:0 0 16px">';
+    var out = ['<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222222">'];
+    var title = partText(parts.title).trim();
+    if (title) out.push(P + '<strong style="font-size:20px">' + escHtml(title) + '</strong></p>');
+    var pic = partText(parts.picture).trim();
+    if (/^https:\/\//i.test(pic)) {
+      out.push(P + '<img src="' + escHtml(pic) + '" alt="' + escHtml(parts.alt) + '" width="600" style="display:block;width:600px;max-width:100%;height:auto;border:0"></p>');
+    }
+    var greeting = partText(parts.greeting).trim();
+    if (greeting) out.push(P + partLines(greeting).map(escHtml).join('<br>') + '</p>');
+    var url = partText(parts.url).trim();
+    var link = /^https?:\/\//i.test(url) ? '<a href="' + escHtml(url) + '">' + escHtml(url) + '</a>' : escHtml(url);
+    var when = partText(parts.when).trim();
+    out.push(P + (when ? '<strong>When:</strong> ' + escHtml(when) + '<br>' : '') + '<strong>Sign up:</strong> ' + EMAIL_CTA + ' ' + link + '</p>');
+    var signoff = partLines(parts.signoff);
+    if (signoff.join('').trim()) out.push('<p style="margin:0">' + signoff.map(escHtml).join('<br>') + '</p>');
+    out.push('</div>');
+    return out.join('');
+  }
+
+  /** Lines as text nodes with <br> between them (never HTML). */
+  function linesWithBreaks(lines) {
+    var out = [];
+    lines.forEach(function (l, i) {
+      if (i) out.push(el('br'));
+      if (l) out.push(l);
+    });
+    return out;
+  }
+
+  /** The same email as DOM nodes, for selecting by hand when the clipboard refuses (2.13). */
+  function emailPreview(parts) {
+    var kids = [];
+    var title = partText(parts.title).trim();
+    if (title) kids.push(el('p', null, el('strong', null, title)));
+    var pic = partText(parts.picture).trim();
+    if (/^https:\/\//i.test(pic)) kids.push(el('p', null, el('img', { src: pic, alt: partText(parts.alt), width: '600' })));
+    var greeting = partText(parts.greeting).trim();
+    if (greeting) kids.push(el('p', null, linesWithBreaks(partLines(greeting))));
+    var url = partText(parts.url).trim();
+    var link = /^https?:\/\//i.test(url) ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url) : url;
+    var when = partText(parts.when).trim();
+    var line = [];
+    if (when) line.push(el('strong', null, 'When:'), ' ' + when, el('br'));
+    line.push(el('strong', null, 'Sign up:'), ' ' + EMAIL_CTA + ' ', link);
+    kids.push(el('p', null, line));
+    var signoff = partLines(parts.signoff);
+    if (signoff.join('').trim()) kids.push(el('p', null, linesWithBreaks(signoff)));
+    return el('div', { class: 'gp-email-preview', role: 'group', 'aria-label': 'Email preview' }, kids);
+  }
+
+  /**
+   * "Did you post it?" with Yes / Not yet; Yes ticks the Progress step (discord or ward_email).
+   * preview (2.13, email only): shown above the plain text when the clipboard refused.
+   */
+  function askPosted(p, kind, text, copied, preview) {
     var box = state.shareBox;
     if (!box) return;
     var key = kind === 'discord' ? 'discord' : 'ward_email';
@@ -2047,6 +2218,13 @@ GP.footer();
     var ta = null;
     if (copied) {
       parts.push(GP.message('ok', 'Copied.'));
+    } else if (preview) {
+      var pvId = nextId('gp-copybox-');
+      ta = el('textarea', { id: pvId, class: 'gp-copybox', readonly: true, value: text, rows: '7' });
+      parts.push(el('p', null, 'Your browser did not let the page copy it. Select it and copy:'));
+      parts.push(preview);
+      parts.push(el('label', { for: pvId }, 'Or the plain text:'));
+      parts.push(ta);
     } else {
       var taId = nextId('gp-copybox-');
       ta = el('textarea', { id: taId, class: 'gp-copybox', readonly: true, value: text, rows: '7' });
