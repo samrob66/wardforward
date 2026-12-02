@@ -39,6 +39,38 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.12**, 2.12.1 keeps saved leader pages working: a leader's sign-in on a
+> device (and their emailed link) now keeps working as long as it is used at least once every 90
+> days, a leader can be signed in on up to 10 devices (an 11th signs out the one used longest
+> ago), and a device whose sign-in has ended says *This device was signed out. Sign in again to
+> keep going.* above **Sign in with Google**. The sign-in page no longer offers *Use a different
+> account* (Google ignores it and keeps the browser's first account); it shows a *Wrong account?*
+> note instead, and the leader page names the address Google gave when it isn't on the Leaders
+> tab. A new Settings row, **sheet_viewers**, lists helpers who only read the Service Sheet, so
+> Sync sharing keeps them instead of removing them. Do this once, signed in to the shared account
+> in a private window. Nothing you typed changes:
+> 1. Paste the new `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` hasn't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. If you set up Google sign-in (section 12): open the sign-in project, paste the new
+>    `dist/signin/Code.gs` over its `Code.gs` and Save (its `appsscript.json` hasn't changed),
+>    then **Deploy > Manage deployments > pencil > Version: New version > Deploy** there too. Its
+>    **SIGNIN_URL** Script Property is no longer used; you may delete it.
+> 4. Run **Service Portal > Set up** once. It adds the Settings row **sheet_viewers**, blank, as
+>    plain text, with its note (hover the key). (The portal also does this by itself the next
+>    time a page or the ten-minute job asks the script for anything.) Optional: type a helper's
+>    address there, then run **Service Portal > Sync sharing**.
+> 5. Run **Service Portal > Make hub files** and give the hub owner the new `leader.html` (the
+>    other pages are unchanged).
+> 6. Check each leader's Leaders-tab **Email**: for **Sign in with Google** it must be their
+>    Google account's **main** address. Google gives the sign-in page only that one, so an alias
+>    (e.g. the same name at a second domain) won't match, and the leader page then says *Google
+>    signed you in as <main address>, which isn't on the ward leader list*. Put the main address
+>    in **Email** (their emailed links follow it).
+> 7. Send the leaders the new LEADER-GUIDE (*Signing in*): bookmark the leader page; it stays
+>    signed in while it is used.
+
 > **If you already run 2.11.1**, 2.12 adds Help to the leader page: a **?** button at the top of
 > every screen (and on the sign-in screen) opens the Leader Guide inside the page, with a search
 > box, sections that open and close, and a list of contents; the bishopric also get the Settings
@@ -357,7 +389,7 @@ How a volunteer is known (no Google account needed):
 >    and the history holds it). A device's sign-in from an emailed link lasts no longer than
 >    that link.
 > Coming from 2.8: this box covers 2.8.1 too (the steps are the same); also run section 12's
-> **Up to 5 devices** test.
+> **Up to 10 devices** test (*Up to 5 devices* before 2.12.1).
 
 > **If you already run 2.8** (Google sign-in), 2.8.1 keeps a leader signed in on up to 5
 > devices instead of one. Do this once, signed in to the shared account in a private window.
@@ -369,8 +401,8 @@ How a volunteer is known (no Google account needed):
 >    **Version** to **New version**, click **Deploy**.
 > 3. Run **Make hub files** and give the hub owner the new `leader.html` (section 6, steps
 >    1–3). Only its **Sign out everywhere** question changed (it now says every device).
-> 4. Run section 12's **Up to 5 devices** test, then send the leaders the new LEADER-GUIDE
->    (*Up to 5 devices*).
+> 4. Run section 12's **Up to 10 devices** test (*Up to 5 devices* before 2.12.1), then send the
+>    leaders the new LEADER-GUIDE (*Up to 10 devices*).
 
 > **If you already set up before 2.8** (before leaders could sign in with Google), do this once,
 > signed in to the shared account in a private window. Nothing you typed changes, and every
@@ -1065,8 +1097,8 @@ Google's notice *This application was created by a Google Apps Script user* at t
 2. Click **Service Portal > Send leader links now**. It says how many it sent, unticks the boxes
    and fills **Link sent**. (Ticks left alone are also sent within 10 minutes.)
 
-Each leader gets an email with their personal link to the leader page. It lasts 90 days. A
-leader can get a new one any time by opening `leader.html` and typing their email. Removing a
+Each leader gets an email with their personal link to the leader page. It keeps working as long
+as it is used at least once every 90 days (2.12.1). A leader can get a new one any time by opening `leader.html` and typing their email. Removing a
 leader from the Leaders tab stops all of their links at once.
 
 With Google sign-in set up (section 12), leaders don't need the email at all: on the leader
@@ -1515,15 +1547,19 @@ public pages keep using the old one until step 4.
 With this, a leader opens the leader page, clicks **Sign in with Google**, and lands on their
 own leader page: no emailed link needed. The emailed link stays as the backup (section 7), and
 **Send leader links** and **Sign out everywhere** work as before. A leader stays signed in on
-up to 5 devices at once (2.8.1), however each one got in, and the leader page remembers them on
-each device (2.8.2): one device, one slot. The leader's Google address
-must be the one on the Leaders tab.
+up to 10 devices at once (2.8.1; 10 since 2.12.1), however each one got in, and the leader page
+remembers them on each device (2.8.2): one device, one slot, kept as long as it is used at least
+once every 90 days. The leader's Google address must be the one on the Leaders tab, and it must be
+the Google account's **main** address (an alias of the same account, such as a second domain,
+won't match).
 
 It uses a **second, small Apps Script project, the sign-in project**. It is separate from the
 Service Sheet's script on purpose: it asks Google only for the leader's email address, so it
 can't open the Service Sheet, Drive, Gmail or Forms, and leaders are never asked for those.
 It shows one short page: *Signed in as <address>.*, a big **Open my leader page** button, and a
-**Use a different account** link. The button opens the leader page with a pass that works once,
+short *Wrong account?* note (2.12.1: Google runs the page as the browser's first signed-in
+account and doesn't let it switch, so the note says to use a private window, sign out of Google
+first, or use *Email me a leader link*). The button opens the leader page with a pass that works once,
 for 5 minutes; the leader page checks it with the Service Sheet's script and opens as if from
 an emailed link.
 
@@ -1557,13 +1593,12 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
    in a sheet, an email or a chat. (Set up made it once; the menu item shows it again whenever
    you need it.)
 8. Back in the sign-in project: **Project Settings > Script Properties > Add script property**,
-   three times, then **Save script properties**:
+   twice, then **Save script properties**:
 
    | Property | Value | Riverbend example |
    |---|---|---|
    | `SIGNIN_SECRET` | The secret from step 7 | (64 letters and digits) |
    | `LEADER_PAGE_URL` | The leader page: hub_url followed by `leader.html`; with no hub, web_app_url followed by `?page=leader` | `https://example.github.io/rb1links/leader.html` |
-   | `SIGNIN_URL` | The sign-in project's own Web app URL from step 6 (for *Use a different account*) | `https://script.google.com/macros/s/…/exec` |
 
    Properties need no new deployment.
 9. Run **Service Portal > Check health**: the line **OK Google sign-in set up (…)** should show.
@@ -1585,17 +1620,19 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   already used. Please sign in with Google again.*
 - [ ] **Expired.** Open the sign-in page, wait 7 minutes, then click **Open my leader page**:
   *This sign-in has expired. Please sign in with Google again.*
-- [ ] **Not a leader.** Sign in with a Google account that is **not** on the Leaders tab: *This
-  Google account (<address>) isn't on the leaders list. …* with **Use a different account**.
+- [ ] **Not a leader.** Sign in with a Google account that is **not** on the Leaders tab: *Google
+  signed you in as <address>, which isn't on the ward leader list.*, then the *Wrong account?*
+  note, **Sign in with Google** and **Email me a leader link**.
 - [ ] **Phone with two Google accounts.** On a phone signed in to two Google accounts, open the
-  leader page and tap **Sign in with Google**. Note which account Google picks and whether it
-  asks. Tap **Use a different account**, pick the other account: you should come back to the
-  sign-in page showing that address. If it doesn't come back, write down where it ends up and
-  tell whoever maintains the portal (the account chooser's address may need changing).
-- [ ] **Up to 5 devices.** With the computer's leader page still open, sign in on the phone and
+  leader page and tap **Sign in with Google**. Google uses the first account signed in on that
+  browser (2.12.1: the page no longer offers *Use a different account*, which Google ignored). If
+  it is the wrong one, the page's *Wrong account?* note says what to do: open the leader page in
+  a private window and sign in there with the leader account, or sign out of Google first, or use
+  *Email me a leader link*.
+- [ ] **Up to 10 devices.** With the computer's leader page still open, sign in on the phone and
   open your leader page there. Then on the computer tap **New**: the form opens as usual (the
-  computer is still signed in). A leader stays signed in on up to 5 devices; a 6th sign-in or
-  new emailed link signs out the one made longest ago.
+  computer is still signed in). A leader stays signed in on up to 10 devices; an 11th sign-in or
+  new emailed link signs out the one used longest ago.
 - [ ] **Remembered** (2.8.2). On the phone, close the leader page's tab, then open
   `leader.html` again from the hub (no link, no sign-in): your Opportunities open at once and
   the address has nothing after `leader.html`. Add it to the home screen and open it from
@@ -1618,8 +1655,8 @@ Do steps 1–9 on a computer, in a private window signed in only to the shared a
   email). Sign in on the computer again. Opportunities says **Signed in as** your name under
   its title.
 - [ ] **Sign out everywhere.** On the phone tap **•••** > **Sign out everywhere** (and OK). On
-  the computer tap **New** again: a box says the link expired and offers **Sign in with
-  Google**. Reload `leader.html` on the computer: the sign-in screen, with no error (it forgot
+  the computer tap **New** again: a box says *This leader link no longer works. Sign in again to
+  keep going.* and offers **Sign in with Google**. Reload `leader.html` on the computer: the sign-in screen, with no error (it forgot
   the old link). Sign in there again; the computer opens Opportunities.
 - [ ] **The script's own page** (2.8.2). Open `<web_app_url>?page=leader` (the address ending
   in `/exec`) and sign in or open your emailed link there. Read the address bar: write down

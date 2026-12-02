@@ -11,16 +11,27 @@ leader page. Click **Sign in with Google**
 leader list. The first time, Google shows two screens: one says the app is *Unverified* and
 *needs your permission*; click **Review permissions**, then **Continue** on the *Sign in with
 Google* screen (it asks only for your email address). A short page says *Signed in as <your
-address>*: click **Open my leader page**. If it shows the wrong account (a phone or a browser
-signed in to more than one), click **Use a different account** and pick the right one. That
-button works for 5 minutes and only once; if it says it expired or was already used, just
-click **Sign in with Google** again.
+address>*: click **Open my leader page**. That button works for 5 minutes and only once; if it
+says it expired or was already used, just click **Sign in with Google** again. Then bookmark the
+leader page (or add it to your phone's home screen): it stays signed in (below).
+
+### Wrong account?
+
+(2.12.1.) On a phone or a browser signed in to more than one Google account, Google uses the
+first account you signed in to in that browser, and it doesn't let you pick another on this
+page. If *Signed in as* shows the wrong address, or the leader page says *Google signed you in as
+<address>, which isn't on the ward leader list*, open the leader page in a private (incognito)
+window and sign in there with your leader account, or sign out of Google and sign in with your
+leader account first. Or use **Email me a leader link** instead. Your leader account is the
+Google account whose address is on the ward's leader list (its main address: a second address
+of the same account isn't recognized).
 
 ### Your emailed link (the backup)
 
 You can also open your leader page from a personal link
-emailed to you. If you don't have one (or it expired after 90 days), open the leader page, type
-your email and click **Email me a leader link**. Keep the link to yourself: whoever has it can
+emailed to you. If you don't have one (or it stopped working), open the leader page, type
+your email and click **Email me a leader link**. Like every sign-in, it keeps working as long as
+you use it at least once every 90 days. Keep the link to yourself: whoever has it can
 act as you on the leader page.
 
 ### This device remembers you
@@ -29,24 +40,35 @@ act as you on the leader page.
 device and browser: next time, just open the leader page from the hub (bookmark it, or add it
 to your phone's home screen) and you are in, with no link and no sign-in. Your link no longer
 shows in the address bar. The top of Opportunities says **Signed in as** your name, so on a
-shared device you can see whose page it is. If your browser blocks this (some private windows do), the page keeps
+shared device you can see whose page it is. It stays signed in as long as you use the leader
+page there at least once every 90 days (2.12.1): each day you use it counts as a fresh start, so
+a bookmark you use keeps working. If your browser blocks this (some private windows do), the page keeps
 your link in the address bar instead, as before; bookmark the page while it is open.
 Remembering works best on the leader page on the ward's hub; the script's own page (an address
 ending in `/exec?page=leader`) may not remember you.
 
-### Up to 5 devices
+### Signed out on this device
 
-(2.8.1, 2.8.2). You stay signed in on up to 5 devices (a phone, a computer,
+If a device's sign-in has ended (not used for 90 days, signed out with **Sign out everywhere**
+from another device, used least recently when you signed in on an 11th, or you were taken off
+the leader list), the page
+says *This device was signed out. Sign in again to keep going.* Click **Sign in with Google**
+(when your ward has it), or type your email in the box below it for a new emailed link. Your
+bookmark stays the same.
+
+### Up to 10 devices
+
+(2.8.1, 2.8.2, 2.12.1). You stay signed in on up to 10 devices (a phone, a computer,
 a tablet…) at once, whether you got in with Google or an emailed link: signing in on one doesn't
 sign you out on the others. Each device is signed in on its own, even when you open the same
 emailed link on two of them: each gets a sign-in of its own, so signing out on one leaves the
 other signed in. Signing in again, or opening a new emailed link, on a device that already
 remembers you replaces that device's sign-in instead of taking another. The emailed link itself
-also takes one of the 5 (so you can still open it on another device) until 90 days pass or it
-is the oldest when a 6th comes. A device's sign-in from an emailed link lasts no longer than
-that link (90 days from when it was sent). A 6th signs you out on the one made longest ago; a page still
-open there then says the link expired, so sign in there again. **Sign out everywhere** (below)
-signs you out on all of them.
+also takes one of the 10 (so you can still open it on another device). Every sign-in, the
+emailed link's too, keeps working as long as it is used at least once every 90 days. An 11th
+signs you out on the one used longest ago, so the device you use every day is never the one
+that goes; a page still open there then says the link no longer works, so sign in there again.
+**Sign out everywhere** (below) signs you out on all of them.
 
 ### On a shared computer
 
@@ -71,7 +93,7 @@ Opportunities, then **Sign out everywhere**.
 You are signed out on every device (every link you had stops working, and this device forgets
 you) and a new link is emailed to you. Open the newest link on every device you use (phone, computer), or **Sign in with
 Google** again on each. If a page is still open with an old link, it shows *This leader link
-has expired…* and an **Email me a leader link** box at the top as soon as you come back to it or
+no longer works. Sign in again to keep going.* and an **Email me a leader link** box at the top as soon as you come back to it or
 open a form. Nothing you type there can be saved: copy it, then open the newest link. A device
 that remembered you forgets the old link by itself; next time it shows **Sign in with Google**
 and **Email me a leader link**.

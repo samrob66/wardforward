@@ -120,15 +120,18 @@ decision 35): `docs/superpowers/plans/2026-12-01-google-portal-2.10.1-volunteers
   the lock, and the secret (`SIGNIN_SECRET`, Script Properties in
   both projects), the pass and the nonce never reach the Log, Outbox, Counters, cache, an email
   or an answer. A good pass gets an ordinary leader link (`issueLeaderToken_`). Every leader
-  link, emailed or from a sign-in, follows one rule (2.8.1): up to `LIMITS.leaderTokensPerLeader`
-  (5) stay live per leader, a 6th ends the oldest, Sign out everywhere ends them all.
+  link, emailed or from a sign-in, follows one rule (2.8.1; 2.12.1): up to
+  `LIMITS.leaderTokensPerLeader` (10) stay live per leader, an 11th ends the least recently used,
+  Sign out everywhere ends them all. 2.12.1 (decision 41): a link's expiry slides to 90 days
+  after its last use, renewed under the lock at most once a day (`renewLeaderToken_`, found again
+  by hash; nothing is written for a link signed out meanwhile).
   `leader.html` remembers its link (2.8.2) in `localStorage` under `gp_leader_k_` + a short
   hash of the web app address (one key per portal), every access in try/catch; once kept, `#k`
   leaves the address bar. An emailed link is swapped for the device's own (`deviceLink {k}`:
-  a fresh leader token for the same leader, under the lock, the 5-cap applying,
+  a fresh leader token for the same leader, under the lock, the cap applying,
   `LIMITS.deviceLinksPerLeaderPerDay` a day; the emailed one stays live for other devices), so
-  each device is signed in on its own, even from one email. A device link inherits the
-  presented link's expiry (it never outlives its email, and chained calls never extend access).
+  each device is signed in on its own, even from one email. A device link gets the full 90 days
+  from now (2.12.1: opening the page is a use; before, it inherited the email's expiry).
   The emailed link stays live (and in the browser's history), so on a shared computer leaders
   use Google sign-in, or Sign out everywhere / clear the history after an emailed link. A new link on a device that kept
   another ends the old one (`signOutDevice`, after the new one works), and **Sign out on this

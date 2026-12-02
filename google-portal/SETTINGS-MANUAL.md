@@ -448,6 +448,27 @@ cell is plain text.
 
 **After a change:** run **Make hub files** and give the hub owner the new `leader.html`.
 
+### sheet_viewers (from 2.12.1)
+
+Optional. Email addresses, separated by commas, of helpers who only need to read the Service
+Sheet, e.g. someone checking the setup: `helper.one@example.test, helper.two@example.test`.
+
+**What it does.** **Sync sharing** keeps each address as a **viewer** of the Service Sheet and
+never removes it (without this row, Sync sharing takes away everyone who isn't on the Leaders
+tab). Only the Service Sheet: never an editor, never the System Sheet, the request folders or the
+Service Portal folder.
+
+**They are not leaders:** no leader link, no emails, no leader page (typing their address under
+*Email me a leader link* sends nothing). Someone who also has a Leaders row keeps that row's
+access (a bishopric member stays an editor). The shared account itself is never changed.
+
+**Blank:** only the Leaders tab decides who opens the Sheet, as before.
+
+**An entry that isn't an email address** is skipped; Sync sharing's message and Check health say
+*sheet_viewers: skipped, not email addresses: …*. The cell is plain text.
+
+**After a change:** run **Service Portal > Sync sharing** (nothing happens until it runs).
+
 ### theme_background_position (from 2.9.2)
 
 Optional. Which part of the **theme_background_url** picture shows in the top band. The band is
@@ -629,7 +650,10 @@ on their leader page.
 
 The one address their leader link goes to, e.g. `sister.example@example.test`. If they use Google
 sign-in or open their request folders, it must be the address of their Google account (a free
-Google account made with any address works).
+Google account made with any address works). For **Sign in with Google** it must be the account's
+**main** address: Google gives the sign-in page only that one, so an alias of the same account
+(e.g. the same name at a second domain) doesn't match, and the leader page says *Google signed you
+in as <main address>, which isn't on the ward leader list*. Put the main address here.
 
 **Common mistakes:** two addresses in one cell (the row then has no valid address: no link, and
 **Link sent** says *Not sent: check the email*); a leader who has two rows with different
@@ -707,9 +731,10 @@ Org editor or ward council member).
 Tick it to email this leader a new leader link. Then run **Service Portal > Send leader links now**,
 or leave it: the 10-minute job sends ticked links by itself.
 
-**What happens.** The leader gets *Your leader link: … Service Portal* (it works for 90 days), the
-box unticks itself and **Link sent** gets the time. A leader stays signed in on up to 5 devices; a
-6th link signs out the device signed in longest ago. Leaders can also get a new link themselves by
+**What happens.** The leader gets *Your leader link: … Service Portal* (it keeps working as long
+as it is used at least once every 90 days), the box unticks itself and **Link sent** gets the
+time. A leader stays signed in on up to 10 devices (2.12.1); an 11th link signs out the one used
+longest ago. Leaders can also get a new link themselves by
 opening `leader.html` and typing their email.
 
 ### Link sent
@@ -1151,11 +1176,12 @@ The leader page the sign-in button opens: `hub_url` followed by `leader.html`, e
 `leader.html`: `web_app_url` followed by `?page=leader`. It must start with `https://`; anything else
 counts as missing.
 
-### In the sign-in project: SIGNIN_URL
+### In the sign-in project: SIGNIN_URL (not used since 2.12.1)
 
-The sign-in project's own web app address (ends in `/exec`), so **Use a different account** brings
-the leader back to the sign-in page after they pick another Google account. Missing or wrong: the
-link still opens Google's account chooser, but doesn't come back.
+Before 2.12.1 this was for a **Use a different account** link. Google runs the sign-in page as the
+browser's first signed-in account and ignores the account chooser, so the link is gone and the
+sign-in page shows a *Wrong account?* note instead. A **SIGNIN_URL** left from before changes
+nothing; you may delete it.
 
 Properties take effect at once; no new deployment is needed.
 
@@ -1172,8 +1198,8 @@ window signed in to just that account. Every item is safe to run again.
   pasting a new script, after changing **organizations**, and after adding a request kind. It never
   makes a second copy of anything, and never changes a form that exists.
 - **Sync sharing**: makes who can open each file match the Leaders and Categories tabs (share emails
-  off): the bishopric edits the Service Sheet and other ward council members view it; each request
-  folder goes to its readers; the System Sheet and the Service Portal folder stay private; the tabs
+  off): the bishopric edits the Service Sheet and other ward council members view it, and (2.12.1)
+  the Settings **sheet_viewers** view it too; each request folder goes to its readers; the System Sheet and the Service Portal folder stay private; the tabs
   only the script writes are protected. Run it after any change to Leaders, Owning organizations,
   Coordinators or Confidential. Read its **Problems** (usually an address with no Google account).
 - **Install triggers**: (re)installs the 10-minute, hourly and 2 am jobs, one trigger per request
