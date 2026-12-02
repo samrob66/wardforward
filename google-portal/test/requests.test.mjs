@@ -755,7 +755,7 @@ describe('Christmas giving on the Service Opportunities page (decision 17)', () 
     const before = gp.fakes.spreadsheet.rowsOf('Categories').map(({ '': gone, ...rest }) => rest);
     gp.gpEnsureTabs_(gp.fakes.spreadsheet);
     const after = gp.fakes.spreadsheet.rowsOf('Categories');
-    expect(after.map(({ 'On Serve page': x, 'Opportunity category': y, Approvers: z, Picture: pic, 'Sign-up notices to': sn, ...rest }) => rest)).toEqual(before);
+    expect(after.map(({ 'On Serve page': x, 'Opportunity category': y, Approvers: z, Picture: pic, 'Sign-up notices to': sn, 'Email sign-off': es, 'Greeting template': gt, ...rest }) => rest)).toEqual(before);
     for (const r of after) expect(r['On Serve page']).toBe(false);
   });
 });

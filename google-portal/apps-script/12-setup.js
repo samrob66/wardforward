@@ -865,6 +865,10 @@ function healthLines_(opts) {
   pictureProblems_(categories_()).forEach(function (line) {
     add(false, line);
   });
+  // Greeting templates (2.13): only meals categories use one.
+  greetingHealthLines_(categories_()).forEach(function (line) {
+    add(false, line);
+  });
   var tpl = formTemplateId_(s.form_template_url);
   if (tpl && tpl.error) add(false, tpl.error);
   // Google sign-in (2.8): optional; a bad address or a missing secret is a problem.

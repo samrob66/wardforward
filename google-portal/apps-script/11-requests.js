@@ -682,10 +682,87 @@ function familyName_(names) {
 }
 
 /**
+ * The family's names for a greeting (2.13, decision 42), from the named parents or adults (blank
+ * ones skipped, spaces collapsed): one person as typed ("Mary Sample", "Mary"); everyone with the
+ * same last name (any case) "Mary and Gary Sample" (the first person's spelling); everyone with a
+ * one-word name "Mary and Gary"; else the full names "Mary Sample and Gary Testing". '' for nobody.
+ */
+function greetingNames_(names) {
+  var list = (names || [])
+    .map(function (n) {
+      return String(n == null ? '' : n)
+        .trim()
+        .split(/\s+/)
+        .join(' ');
+    })
+    .filter(String);
+  if (list.length <= 1) return list.join('');
+  var words = list.map(function (n) {
+    return n.split(' ');
+  });
+  var full = words.every(function (w) {
+    return w.length > 1;
+  });
+  if (full) {
+    var last = words[0][words[0].length - 1];
+    var same = words.every(function (w) {
+      return w[w.length - 1].toLowerCase() === last.toLowerCase();
+    });
+    if (same) {
+      return (
+        joinNames_(
+          words.map(function (w) {
+            return w.slice(0, -1).join(' ');
+          })
+        ) +
+        ' ' +
+        last
+      );
+    }
+  }
+  return joinNames_(list);
+}
+
+/**
+ * A meals draft's Public note from the category's Greeting template (2.13): every exact {names}
+ * becomes greetingNames_(names) (split / join, so nothing in the names is read as a pattern);
+ * any other {…} stays as typed. '' when the template is blank or nobody is named. Clipped to the
+ * Public note's limit and made safe for a cell.
+ */
+function fillGreeting_(template, names) {
+  var t = String(template == null ? '' : template);
+  if (!t.trim()) return '';
+  var who = greetingNames_(names);
+  if (!who) return '';
+  return sanitizeCell(clip(t.split('{names}').join(who).trim(), 2000));
+}
+
+/**
+ * Check health lines (2.13): a Greeting template on a category that is not a meals one (the two
+ * meals ids, or the Opportunity category of any meals request kind) is ignored; say so once each.
+ */
+function greetingHealthLines_(categories) {
+  var cats = categories || [];
+  var meals = MEAL_CATEGORY_IDS.slice();
+  cats.forEach(function (c) {
+    if (isMealRequestKind_(c.Id)) meals = meals.concat(splitList(c['Opportunity category']));
+  });
+  var out = [];
+  cats.forEach(function (c) {
+    var id = String(c.Id == null ? '' : c.Id).trim();
+    if (!String(c['Greeting template'] == null ? '' : c['Greeting template']).trim()) return;
+    if (meals.indexOf(id) >= 0) return;
+    out.push((String(c.Name == null ? '' : c.Name).trim() || id) + ' has a Greeting template, but only meals categories use it; it is ignored.');
+  });
+  return out;
+}
+
+/**
  * A meals draft (2.6, decision 28; changes decision 19 for meals only, by Sam's choice: "Go ahead
  * and include their names"). Public: the title (mealTitle_), allergies, food
  * likes, how many it feeds, the drop-off window and kind, and the first names to coordinate
- * with; the Public note stays blank (2.10, spec 5.4: when meals start and how often stay in the
+ * with; the Public note is the category's Greeting template with the family's names (2.13,
+ * decision 42; blank template: blank, as 2.10 made it; when meals start and how often stay in the
  * request sheet). Private: the address, the
  * phones of the people ticked to coordinate with and the Other contact. Family emails: the addresses of the people ticked (or all
  * given, when nobody is ticked). No dates (the coordinator adds them once baby is here) and
@@ -733,8 +810,15 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
   if (ticks.indexOf('Other') >= 0 && (v('Other contact name') || v('Other contact phone'))) {
     lines.push('Other contact: ' + [v('Other contact name'), v('Other contact phone')].filter(String).join(', '));
   }
-  // 2.10 (spec 5.4, Sam): the Public note stays blank; when meals start and how often stay in
-  // the request sheet.
+  // 2.10 (spec 5.4, Sam): when meals start and how often stay in the request sheet. 2.13
+  // (decision 42): the Public note is the category's Greeting template with {names} filled
+  // (blank template or nobody named: blank, as in 2.10).
+  var greeting = fillGreeting_(
+    oc['Greeting template'],
+    people.map(function (p) {
+      return p.name;
+    })
+  );
   var postId = newId_('p');
   return {
     post: {
@@ -744,7 +828,7 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
       Category: String(oc.Id),
       Title: clip(title, 100),
       Audiences: (audiencesOf_(oc['Default audiences']).length ? audiencesOf_(oc['Default audiences']) : ['Sisters']).join(', '),
-      'Public note': '',
+      'Public note': greeting,
       'Private details': clip(lines.join('\n'), 1000),
       'Cancel cutoff hours': s.default_cancel_cutoff_hours,
       Status: POST_STATUS.draft,

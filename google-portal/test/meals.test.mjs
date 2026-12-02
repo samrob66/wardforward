@@ -16,7 +16,7 @@ describe('task 1: Categories columns and the meals seeds', () => {
   it('Set up adds Picture and Sign-up notices to, and the four meals rows once (2.7: two request kinds)', () => {
     const gp = loadPortal({ seed: true });
     const headers = gp.table_(gp.fakes.spreadsheet.getSheetByName('Categories')).headers;
-    expect(headers.slice(-2)).toEqual(['Picture', 'Sign-up notices to']);
+    expect(headers.slice(-4, -2)).toEqual(['Picture', 'Sign-up notices to']); // 2.13 adds two after them
     const byId = Object.fromEntries(cats(gp).map((c) => [c.Id, c]));
     expect(byId[BABY]).toMatchObject({
       Name: 'Meals for New Moms & Dads',

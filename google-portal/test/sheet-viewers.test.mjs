@@ -29,9 +29,9 @@ const sync = (gp) => {
 const count = (text, part) => text.split(part).length - 1;
 
 describe('Settings sheet_viewers (2.12.1)', () => {
-  it('GP_VERSION is phase-2.12.1; the row comes after settings_manual_url, blank, as plain text, with its note', () => {
+  it('GP_VERSION is at least phase-2.12.1 (phase-2.13 since decision 42); the row comes after settings_manual_url, blank, as plain text, with its note', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.12.1');
+    expect(versionAtLeast(gp.GP_VERSION, 'phase-2.12.1')).toBe(true);
     expect(versionAtLeast(gp.GP_VERSION, 'phase-2.12')).toBe(true);
     const keys = gp.SETTINGS_ROWS.map((r) => r[0]);
     expect(keys.indexOf('sheet_viewers')).toBe(keys.indexOf('settings_manual_url') + 1);
@@ -63,7 +63,7 @@ describe('Settings sheet_viewers (2.12.1)', () => {
       gp.fakes.props.set('SCHEMA_VERSION', 'phase-2.12');
       gp.gpBegin_();
       gp.ensureUpgraded_();
-      expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe('phase-2.12.1');
+      expect(gp.fakes.props.get('SCHEMA_VERSION')).toBe(gp.GP_VERSION);
     }
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');
