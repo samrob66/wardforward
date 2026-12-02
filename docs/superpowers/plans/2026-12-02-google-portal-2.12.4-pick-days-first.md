@@ -8,8 +8,8 @@ Branch `claude/gp-2124-pick-days-first`, cut from origin/main 34a11ea.
 
 - `google-portal/pages/leader.html`
   - `blankForm` (~line 2518): `how: 'days'` for a new post (2.10). Unchanged.
-  - `toForm` (~line 2589): `how: dates.length > 1 ? 'days' : 'once'`. A zero-date Draft (Make
-    opportunity's meal and non-meal drafts) therefore opens on Once. The comment above it (~line
+  - `toForm` (~line 2589): `how: dates.length > 1 ? 'days' : 'once'`. A zero-date Draft (e.g. Make
+    opportunity's meals drafts; its non-meal drafts carry one date) therefore opens on Once. The comment above it (~line
     2548) says "An existing post opens in Once (one date) or Pick days, never guessed back into
     Every week."
   - The How often segmented control (~line 2955): `[['once', 'Once'], ['days', 'Pick days'],

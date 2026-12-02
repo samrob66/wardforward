@@ -2545,8 +2545,8 @@ GP.footer();
   /**
    * Server post → form model. Roles shared by every date go in roles (each date's slot ids kept
    * in ids[date][rk]); a date whose roles differ keeps its own copy (own[date], with its slot ids).
-   * An existing post opens in Once only when it has exactly one date; no dates (Make opportunity's
-   * drafts, meals included) or several open in Pick days (2.12.4). Never guessed into Every week.
+   * An existing post opens in Once only when it has exactly one date; no dates (e.g. Make opportunity's
+   * meals drafts) or several open in Pick days (2.12.4). Never guessed into Every week.
    */
   function toForm(post) {
     var dates = [];
