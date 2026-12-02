@@ -71,6 +71,11 @@ decision 35): `docs/superpowers/plans/2026-12-01-google-portal-2.10.1-volunteers
 Service Sheet, so the instant Make opportunity in a request sheet's `gpOnRequestEdit` finds the
 Service Sheet's tabs; spec `docs/superpowers/specs/2026-12-01-google-portal-instant-draft-fix-design.md`):
 `docs/superpowers/plans/2026-12-01-google-portal-2.12.2-instant-draft-fix.md`.
+2.12.3 fix (bug fix to decision 25's Meadow layout: the leader page's footer stacks under the
+fixed bottom tab bar and scrolls clear of it and the phone's safe area; tabs reordered to
+Opportunities, New, Short soon, Volunteers, Waiting, Forms; spec
+`docs/superpowers/specs/2026-12-01-google-portal-tabbar-fix-design.md`):
+`docs/superpowers/plans/2026-12-01-google-portal-2.12.3-tabbar.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).

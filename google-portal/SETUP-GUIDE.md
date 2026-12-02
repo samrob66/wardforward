@@ -39,6 +39,23 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.12.2**, 2.12.3 fixes the leader page's tab bar along the bottom: the
+> small print (*This page is an independent tool…*) no longer shows through the tab names and the
+> **+ New** button, and it now scrolls up clear of the bar, on phones and computers. The tabs are
+> also in a new order: **Opportunities**, **New**, **Short soon**, **Volunteers**, **Waiting**,
+> **Forms** (leaders who don't see Waiting or Short soon keep the same order without them). Only
+> the leader page changes; nothing in the sheets changes, so no Set up or Install triggers is
+> needed. Do this once, signed in to the shared account in a private window:
+> 1. Paste the new main `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` and the sign-in project haven't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Make hub files** and give the hub owner the new `leader.html` (the
+>    other pages are unchanged).
+> 4. To check: open the leader page on a phone and scroll to the bottom. The small print sits
+>    above the tab bar and never shows through it, and the tabs read Opportunities, New, Short
+>    soon, Volunteers, Waiting, Forms (as you can see them).
+
 > **If you already run 2.12.1**, 2.12.2 fixes ticking **Make opportunity** on a request sheet: the
 > draft now appears within a few seconds, as 2.10 meant, instead of waiting for the hourly job (the
 > System Log showed *request edit error … Tab "Posts" is missing*). Nothing in the sheets changes,
@@ -1233,8 +1250,8 @@ Do this before the ward starts using the portal.
 **A. Make a test opportunity**
 
 - [ ] Open your leader link. The page says *Signed in as …* and shows the tabs along the
-      bottom: **Opportunities**, **Waiting** (leaders who approve), **New**, **Short soon**
-      (ward council and bishopric), **Volunteers** and **Forms** (every leader).
+      bottom: **Opportunities**, **New**, **Short soon** (ward council and bishopric),
+      **Volunteers**, **Waiting** (leaders who approve) and **Forms** (every leader).
 - [ ] **New**: Category **Service project** (Category comes first; it has no
       owning organization, so any leader who makes opportunities may use it), tick **Sisters**,
       a title, two dates (**tomorrow** and **in three days**), each with role `Bring a meal`,
