@@ -8,8 +8,42 @@
 
 var SHARE_TEXT = {
   discordCta: 'Tap the link to see open spots.',
-  emailCta: 'Open the link to see open spots.',
+  // 2.13 (decision 42): after "Sign up: ", before the link. "spots", never "slots".
+  emailCta: 'Tap the link to see available spots:',
 };
+
+/**
+ * The email's When (2.13): one date 'Dec 7'; two or more '3 dates between Dec 7 and Dec 11'
+ * (unique, sorted); '' for none. Discord keeps datesLine_.
+ */
+function emailWhen_(dates) {
+  var list = uniq_(
+    (dates || [])
+      .map(function (d) {
+        return normDate(d);
+      })
+      .filter(String)
+  ).sort();
+  if (!list.length) return '';
+  if (list.length === 1) return fmtMonthDay_(list[0]);
+  return list.length + ' dates between ' + fmtMonthDay_(list[0]) + ' and ' + fmtMonthDay_(list[list.length - 1]);
+}
+
+/**
+ * The category's Email sign-off as lines (2.13): split on line breaks (Windows ones too), each
+ * line's trailing spaces dropped, blank lines at the start and end dropped, blank lines between
+ * kept. [] for none.
+ */
+function signoffLines_(text) {
+  var lines = String(text == null ? '' : text)
+    .split(/\r?\n|\r/)
+    .map(function (l) {
+      return l.replace(/\s+$/, '');
+    });
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return lines;
+}
 
 /** 'Dec 9' (no weekday). */
 function fmtMonthDay_(dateStr) {
@@ -86,32 +120,50 @@ function shareNote_(post, category) {
 }
 
 /**
- * {discord, email}: the two ready-made messages for a post. slots: the post's own Slots rows; only
- * dates from today on are listed, like the Discord message (none left: no When line).
+ * {discord, email, parts}: the two ready-made messages for a post, and (2.13, decision 42) the
+ * email's parts, from which the leader page builds the formatted email with its own escaping:
+ * {title, picture (the category Picture when an https image, else ''), alt (the category Name),
+ * greeting, when (emailWhen_), url, signoff (lines)}. slots: the post's own Slots rows; only dates
+ * from today on are listed, like the Discord message (none left: no When line). The sign-off is
+ * never in the Discord text.
  */
 function shareText_(s, post, slots, category) {
   var title = String(post.Title == null ? '' : post.Title).trim();
   var note = shareNote_(post, category);
   var today = todayLocal_();
-  var when = datesLine_(
-    (slots || [])
-      .map(function (sl) {
-        return normDate(sl.Date);
-      })
-      .filter(function (d) {
-        return d && d >= today;
-      })
-  );
+  var dates = (slots || [])
+    .map(function (sl) {
+      return normDate(sl.Date);
+    })
+    .filter(function (d) {
+      return d && d >= today;
+    });
+  var when = datesLine_(dates);
   var url = publicPostUrl_(s, post);
   var d = [];
   if (title) d.push('**' + discordEscape_(title) + '**');
   if (note) d.push(discordEscape_(note));
   if (when) d.push('When: ' + when);
   d.push(SHARE_TEXT.discordCta, url);
+  var emailWhen = emailWhen_(dates);
+  var signoff = signoffLines_(category && category['Email sign-off']);
   var e = [];
   if (title) e.push(title, '');
   if (note) e.push(note, '');
-  if (when) e.push('When: ' + when);
-  e.push(SHARE_TEXT.emailCta, url);
-  return { discord: d.join('\n'), email: e.join('\n') };
+  if (emailWhen) e.push('When: ' + emailWhen);
+  e.push('Sign up: ' + SHARE_TEXT.emailCta + ' ' + url);
+  if (signoff.length) e = e.concat([''], signoff);
+  return {
+    discord: d.join('\n'),
+    email: e.join('\n'),
+    parts: {
+      title: title,
+      picture: categoryPicture_(category),
+      alt: String((category && category.Name) == null ? '' : category.Name).trim(),
+      greeting: note,
+      when: emailWhen,
+      url: url,
+      signoff: signoff,
+    },
+  };
 }

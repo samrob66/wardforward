@@ -540,7 +540,7 @@ function apiShareText_(data) {
       return sl['Post id'] === post['Post id'];
     });
   var t = shareText_(lc.s, post, slots, indexBy_(lc.categories, 'Id')[post.Category] || null);
-  return { ok: true, discord: t.discord, email: t.email };
+  return { ok: true, discord: t.discord, email: t.email, parts: t.parts }; // parts: 2.13
 }
 
 /** data: {k, postId, show}. Shows or hides the post on the Service Opportunities page (editors). */

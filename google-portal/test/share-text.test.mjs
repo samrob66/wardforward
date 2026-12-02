@@ -31,10 +31,14 @@ const EMAIL = [
   '',
   'Thank you for helping a family in our ward.',
   '',
-  'When: 6 dates, Dec 9 – Jan 3',
-  'Open the link to see open spots.',
-  'https://hub.example.org/post.html#p=pub123',
+  'When: 6 dates between Dec 9 and Jan 3',
+  'Sign up: Tap the link to see available spots: https://hub.example.org/post.html#p=pub123',
 ].join('\n');
+const setSignoff = (gp, catId, text) => {
+  const t = gp.serviceTab_('Categories');
+  t.update(t.find('Id', catId), { 'Email sign-off': text });
+  gp.gpBegin_();
+};
 
 describe('datesLine_', () => {
   const gp = loadPortal({ seed: true });
@@ -98,7 +102,7 @@ describe('shareText', () => {
     const gp = setup({}, ['2026-11-20', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03']);
     const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
     expect(r.discord).toContain('When: Dec 1–3');
-    expect(r.email).toContain('When: Dec 1–3');
+    expect(r.email).toContain('When: 3 dates between Dec 1 and Dec 3');
     const gp2 = setup({}, ['2026-11-20', '2026-11-30']);
     const r2 = gp2.dispatch_('shareText', { k: linkFor(gp2, EDITOR), postId: 'p1' });
     expect(r2.discord).not.toContain('When:');
@@ -117,7 +121,7 @@ describe('shareText', () => {
     const gp = setup({ 'Public note': '' }, []);
     const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
     expect(r.discord).toBe(['**Meals for a new mom**', 'Meals', 'Tap the link to see open spots.', 'https://hub.example.org/post.html#p=pub123'].join('\n'));
-    expect(r.email).toBe(['Meals for a new mom', '', 'Meals', '', 'Open the link to see open spots.', 'https://hub.example.org/post.html#p=pub123'].join('\n'));
+    expect(r.email).toBe(['Meals for a new mom', '', 'Meals', '', 'Sign up: Tap the link to see available spots: https://hub.example.org/post.html#p=pub123'].join('\n'));
   });
 
   it('never holds private fields, meal fields, family emails or a spots count; email has no markdown', () => {
@@ -158,6 +162,107 @@ describe('shareText', () => {
     const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
     expect(r.ok).toBe(true);
     expect(r.discord).toBe(DISCORD);
+  });
+
+  it('Discord text byte-identical to 2.12.4 (a sign-off never reaches it)', () => {
+    const gp = setup({}, ['2026-12-07', '2026-12-09', '2026-12-11']);
+    setSignoff(gp, 'meals', 'Questions? Just click "reply." Thank you!\nThe service committee');
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    expect(r.discord).toBe(
+      [
+        '**Meals for a new mom**',
+        'Thank you for helping a family in our ward.',
+        'When: 3 dates, Dec 7 – Dec 11',
+        'Tap the link to see open spots.',
+        'https://hub.example.org/post.html#p=pub123',
+      ].join('\n')
+    );
+    expect(r.discord).not.toContain('service committee');
+  });
+
+  it('email When wording: one date, several, none', () => {
+    const one = setup({}, ['2026-12-07']);
+    expect(one.dispatch_('shareText', { k: linkFor(one, EDITOR), postId: 'p1' }).email).toContain('\nWhen: Dec 7\n');
+    const many = setup({}, ['2026-11-20', '2026-12-11', '2026-12-07', '2026-12-09', '2026-12-09']);
+    const r = many.dispatch_('shareText', { k: linkFor(many, EDITOR), postId: 'p1' });
+    expect(r.email).toContain('\nWhen: 3 dates between Dec 7 and Dec 11\n');
+    expect(r.parts.when).toBe('3 dates between Dec 7 and Dec 11');
+    const none = setup({}, ['2026-11-20']);
+    const r0 = none.dispatch_('shareText', { k: linkFor(none, EDITOR), postId: 'p1' });
+    expect(r0.email).not.toContain('When');
+    expect(r0.parts.when).toBe('');
+    expect(many.emailWhen_([])).toBe('');
+    expect(many.emailWhen_(['2026-12-30', '2027-01-02'])).toBe('2 dates between Dec 30 and Jan 2');
+  });
+
+  it('plain text layout exactly, and the parts', () => {
+    const gp = setup({ Title: 'Meals for Mom and Dad Sample', 'Public note': 'Mom and Dad Sample just welcomed their sweet baby!' }, ['2026-12-07']);
+    setSignoff(gp, 'meals', 'Questions? Just click "reply." Thank you!\nThe service committee');
+    const t = gp.serviceTab_('Categories');
+    t.update(t.find('Id', 'meals'), { Picture: 'https://pic.example.test/moon.jpg' });
+    gp.gpBegin_();
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    const url = 'https://hub.example.org/post.html#p=pub123';
+    expect(r.email).toBe(
+      [
+        'Meals for Mom and Dad Sample',
+        '',
+        'Mom and Dad Sample just welcomed their sweet baby!',
+        '',
+        'When: Dec 7',
+        'Sign up: Tap the link to see available spots: ' + url,
+        '',
+        'Questions? Just click "reply." Thank you!',
+        'The service committee',
+      ].join('\n')
+    );
+    expect(JSON.parse(JSON.stringify(r.parts))).toEqual({
+      title: 'Meals for Mom and Dad Sample',
+      picture: 'https://pic.example.test/moon.jpg',
+      alt: 'Meals',
+      greeting: 'Mom and Dad Sample just welcomed their sweet baby!',
+      when: 'Dec 7',
+      url,
+      signoff: ['Questions? Just click "reply." Thank you!', 'The service committee'],
+    });
+    expect(r.email).not.toContain('moon.jpg');
+  });
+
+  it('sign-off: CRLF and trailing blanks', () => {
+    const gp = loadPortal();
+    const lines = (t) => JSON.parse(JSON.stringify(gp.signoffLines_(t)));
+    expect(lines('\r\nLine one\r\n\r\nLine two  \r\n\r\n')).toEqual(['Line one', '', 'Line two']);
+    expect(lines('')).toEqual([]);
+    expect(lines(null)).toEqual([]);
+    expect(lines('  \n \n')).toEqual([]);
+  });
+
+  it('no picture unless an https image', () => {
+    const gp = setup();
+    const t = gp.serviceTab_('Categories');
+    t.update(t.find('Id', 'meals'), { Picture: 'http://x.example.test/a.jpg' });
+    gp.gpBegin_();
+    expect(gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' }).parts.picture).toBe('');
+    t.update(t.find('Id', 'meals'), { Picture: 'https://x.example.test/a.jpg' });
+    gp.gpBegin_();
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    expect(r.parts.picture).toBe('https://x.example.test/a.jpg');
+    expect(r.parts.alt).toBe('Meals');
+  });
+
+  it('no category: no picture, no alt, no sign-off', () => {
+    const gp = loadPortal({ seed: true });
+    const p = gp.shareText_({ hub_url: 'https://hub.example.org/' }, { Title: 'T', 'Public id': 'x' }, [], null);
+    expect(p.parts.picture).toBe('');
+    expect(p.parts.alt).toBe('');
+    expect(JSON.parse(JSON.stringify(p.parts.signoff))).toEqual([]);
+  });
+
+  it('the leader answer carries parts; a non-editor gets none', () => {
+    const gp = setup();
+    const r = gp.dispatch_('shareText', { k: linkFor(gp, EDITOR), postId: 'p1' });
+    expect(Object.keys(r).sort()).toEqual(['discord', 'email', 'ok', 'parts']);
+    expect(gp.dispatch_('shareText', { k: linkFor(gp, OTHER), postId: 'p1' })).toEqual({ ok: false, error: gp.TEXT.notAllowed });
   });
 
   it('is a POST action', () => {
