@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { env, makeLeader, uniqueEmail } from './helpers';
+import { env, makeLeader, makeWard, uniqueEmail } from './helpers';
 import { NOW, fixture, counts, tokenFrom, volunteerRow, signupRows, type Fx } from './volFixtures';
 import {
   submitSignup, verifyAddress, approveVolunteer, declineVolunteer, undoDecline, revokeApproval,
@@ -496,12 +496,12 @@ describe('submitSignup / verify / approve', () => {
 
   it('approve/decline only act on this ward', async () => {
     const fx = await fixture();
-    const other = await fixture();
+    const other = await makeWard(env); // its founder is that ward's superadmin
     const email = uniqueEmail('cross');
     const s = await submit(fx, email);
     await verifyAddress(env, tokenFrom(s.messages[0], '/vol/verify/'), NOW);
     const v = (await volunteerRow(fx.wardId, email))!;
-    expect((await approveVolunteer(env, other.wardId, v.id, other.eqPres, NOW)).messages).toHaveLength(0);
+    expect((await approveVolunteer(env, other.wardId, v.id, other.founderId, NOW)).messages).toHaveLength(0);
     expect((await volunteerRow(fx.wardId, email))!.approval).toBe('pending');
   });
 });

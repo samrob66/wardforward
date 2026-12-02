@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SELF } from 'cloudflare:test';
-import { env, makeLeader, uniqueEmail, sentEmails, settle } from './helpers';
+import { env, makeLeader, makeWard, uniqueEmail, sentEmails, settle } from './helpers';
 import { fixture, tokenFrom, signupRows, type Fx, futureDate } from './volFixtures';
 import { submitSignup, verifyAddress, revokeApproval } from '../src/lib/volSignup';
 import { makeLinkToken } from '../src/lib/volSession';
@@ -37,7 +37,7 @@ async function signIn(fx: Fx, volunteerId: string): Promise<string> {
   return `wardforward_vol=${m![1]}`;
 }
 
-async function mine(fx: Fx, cookie?: string) {
+async function mine(fx: Pick<Fx, 'prefix'>, cookie?: string) {
   const res = await SELF.fetch(`http://localhost/vol/${fx.prefix}/me`, { headers: cookie ? { cookie } : {} });
   expect(res.status).toBe(200);
   return res.text();
@@ -187,7 +187,7 @@ describe('My sign-ups', () => {
 
   it('a session for one ward is signed out on another ward', async () => {
     const fx = await fixture({ date: FUTURE });
-    const other = await fixture({ date: FUTURE });
+    const other = await makeWard(env); // another ward, visited by prefix only
     const a = await memberVolunteer(fx, 'Alice Able', fx.bigRoleId);
     const cookie = await signIn(fx, a.id);
     const html = await mine(other, cookie);

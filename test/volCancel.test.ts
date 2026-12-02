@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SELF } from 'cloudflare:test';
-import { env, asUser, makeLeader, uniqueEmail } from './helpers';
+import { env, asUser, makeLeader, makeWard, uniqueEmail } from './helpers';
 import { NOW, fixture, signupRows, tokenFrom, type Fx, futureDate } from './volFixtures';
 import {
   submitSignup, cancelSignup, withdrawOffer, removeSignup, cutoffInstant, approveVolunteer, verifyAddress,
@@ -168,7 +168,7 @@ describe('cancel / withdraw / remove routes', () => {
   });
 
   it("a token naming ward A but holding ward B's sign-up id -> not found", async () => {
-    const fx = await fixture({ date: futureDate() });
+    const fx = await makeWard(env); // ward A: only its id goes in the token
     const other = await fixture({ date: futureDate() });
     const b = await memberSignup(other, other.bigRoleId, new Date());
     const forged = await makeLinkToken(env, { typ: 'vcan', wardId: fx.wardId, id: b.id });
