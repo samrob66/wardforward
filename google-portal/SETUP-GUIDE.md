@@ -39,6 +39,19 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.12.1**, 2.12.2 fixes ticking **Make opportunity** on a request sheet: the
+> draft now appears within a few seconds, as 2.10 meant, instead of waiting for the hourly job (the
+> System Log showed *request edit error … Tab "Posts" is missing*). Nothing in the sheets changes,
+> so no Set up, Install triggers or Make hub files is needed. Do this once, signed in to the shared
+> account in a private window:
+> 1. Paste the new main `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` and the sign-in project haven't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. To check: tick **Make opportunity** on a request row. Within a few seconds **Posted as** says
+>    *Draft made …* and the Draft is on the Posts tab; the System Sheet's **Log** has no
+>    *request edit error*. (Delete the test Draft afterwards.)
+
 > **If you already run 2.12**, 2.12.1 keeps saved leader pages working: a leader's sign-in on a
 > device (and their emailed link) now keeps working as long as it is used at least once every 90
 > days, a leader can be signed in on up to 10 devices (an 11th signs out the one used longest

@@ -67,6 +67,10 @@ opens to their upcoming and past sign-ups, details and buttons, from `upcoming` 
 `listVolunteers` item; and Sam's addition: Categories pictures 1600 × 400, `.gp-pic-top`
 `aspect-ratio: 4 / 1`; spec `docs/superpowers/specs/2026-12-01-google-portal-volunteers-tab-design.md`,
 decision 35): `docs/superpowers/plans/2026-12-01-google-portal-2.10.1-volunteers-tab.md`.
+2.12.2 fix (bug fix to decision 34: `serviceSs_` takes the active spreadsheet only when it is the
+Service Sheet, so the instant Make opportunity in a request sheet's `gpOnRequestEdit` finds the
+Service Sheet's tabs; spec `docs/superpowers/specs/2026-12-01-google-portal-instant-draft-fix-design.md`):
+`docs/superpowers/plans/2026-12-01-google-portal-2.12.2-instant-draft-fix.md`.
 
 - **Setting it up:** [SETUP-GUIDE.md](SETUP-GUIDE.md) (for the Executive Secretary, all in a
   browser).
