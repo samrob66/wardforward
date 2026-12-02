@@ -22,9 +22,8 @@ function attr(html, name) {
 }
 
 describe('Help PDF links in Settings (2.12)', () => {
-  it('GP_VERSION is phase-2.12', () => {
+  it('GP_VERSION is at least phase-2.12 (phase-2.12.1 since decision 41)', () => {
     const gp = loadPortal({ seed: true });
-    expect(gp.GP_VERSION).toBe('phase-2.12');
     expect(versionAtLeast(gp.GP_VERSION, 'phase-2.12')).toBe(true);
   });
 

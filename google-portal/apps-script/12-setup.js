@@ -200,6 +200,31 @@ function protectScriptTabs_(ss) {
   });
 }
 
+/**
+ * Settings sheet_viewers (2.12.1, decision 41): {emails, bad}. emails: the valid addresses,
+ * normalized, each once; bad: every other entry, each once, clipped to 80 characters. Read only by
+ * Sync sharing and Check health (never by leaders_(): they are not leaders).
+ */
+function sheetViewers_(s) {
+  var emails = [];
+  var bad = [];
+  splitList(s && s.sheet_viewers).forEach(function (v) {
+    if (isEmail(v)) {
+      var e = normEmail(v);
+      if (emails.indexOf(e) < 0) emails.push(e);
+    } else {
+      var b = clip(v, 80);
+      if (bad.indexOf(b) < 0) bad.push(b);
+    }
+  });
+  return { emails: emails, bad: bad };
+}
+
+/** The sheet_viewers problem line, or '' when every entry is an address. */
+function sheetViewersProblem_(viewers) {
+  return viewers.bad.length ? 'sheet_viewers: skipped, not email addresses: ' + viewers.bad.join(', ') + '.' : '';
+}
+
 /** Service Portal > Sync sharing. */
 function gpMenuSyncSharing() {
   if (!menuStart_()) return;
@@ -218,11 +243,24 @@ function gpMenuSyncSharing() {
   bishopricEmails(leaders).forEach(function (e) {
     sheetWant[e] = 'writer';
   });
+  var leaderCount = Object.keys(sheetWant).length;
+  // 2.12.1 (decision 41): Settings sheet_viewers view the Service Sheet (and nothing else) and are
+  // kept by every sync. A leader's own role wins, and the owner is never touched.
+  var s = settings_();
+  var viewers = sheetViewers_(s);
+  var kept = 0;
+  viewers.emails.forEach(function (e) {
+    if (e === owner || sheetWant.hasOwnProperty(e)) return;
+    sheetWant[e] = 'reader';
+    kept++;
+  });
   var d = applySharing_(serviceSs_().getId(), sheetWant, owner, 'Service Sheet', problems);
   summary.push(
-    'Service Sheet: ' + Object.keys(sheetWant).length + ' people (the bishopric edits; other ward council members view); ' +
+    'Service Sheet: ' + leaderCount + ' people (the bishopric edits; other ward council members view); ' +
       d.add.length + ' added, ' + d.change.length + ' changed, ' + d.remove.length + ' removed.'
   );
+  if (String(s.sheet_viewers == null ? '' : s.sheet_viewers).trim()) summary.push('Extra viewers (sheet_viewers): ' + kept + ' kept.');
+  var viewersProblem = sheetViewersProblem_(viewers);
 
   var cats = indexBy_(categories_(), 'Id');
   systemTab_(SYS_TAB.requestFiles)
@@ -246,6 +284,7 @@ function gpMenuSyncSharing() {
     });
 
   problems = problems.concat(notifyBishopProblems_(categories_(), leaders));
+  if (viewersProblem) problems.push(viewersProblem);
   applySharing_(systemSs_().getId(), {}, owner, 'System Sheet', problems);
   applySharing_(portalFolder_().getId(), {}, owner, 'Service Portal folder', problems);
   summary.push('System Sheet and Service Portal folder: only this account.');
@@ -819,6 +858,9 @@ function healthLines_(opts) {
   themeOf_(s).problems.forEach(function (line) {
     add(false, line);
   });
+  // 2.12.1: Settings sheet_viewers entries Sync sharing skips.
+  var viewersLine = sheetViewersProblem_(sheetViewers_(s));
+  if (viewersLine) add(false, viewersLine);
   // Category pictures (2.6): the same check; a bad one shows no picture.
   pictureProblems_(categories_()).forEach(function (line) {
     add(false, line);

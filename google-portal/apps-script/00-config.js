@@ -7,7 +7,7 @@
  */
 
 /** Bumped when a sheet needs bringing up to date (ensureUpgraded_ runs gpEnsureTabs_ again). */
-var GP_VERSION = 'phase-2.12';
+var GP_VERSION = 'phase-2.12.1';
 
 /** Independence notices (General Handbook 38.8.21.2). Verbatim; do not reword. */
 var PAGE_FOOTER =
@@ -250,6 +250,7 @@ var SETTINGS_ROWS = [
   ['leader_banner_url', '', 'Optional wide picture across the top of the leader page: a full https address, 4:1 (2400 x 600 or 1600 x 400). Blank: no picture. Run Make hub files after a change.'],
   ['leader_guide_url', '', "Optional: the https link to the Leader Guide PDF in the Service Portal's Drive folder (shared with leaders). Help on the leader page links to it. Blank: no PDF link. Run Make hub files after a change."],
   ['settings_manual_url', '', "Optional: the https link to the Settings manual PDF in the Service Portal's Drive folder. Help links to it for the bishopric only. Blank: no PDF link. Run Make hub files after a change."],
+  ['sheet_viewers', '', 'Optional: email addresses, separated by commas, of helpers who only need to read this Service Sheet (e.g. someone checking the setup). Sync sharing keeps each as a viewer of the Service Sheet only. They are not leaders. Blank: only the Leaders tab decides.'],
   ['theme_background_position', '', 'Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom), e.g. 85%. Blank: the middle.'],
   ['theme_background_fade', '', 'Optional: how washed out the band picture is, with a veil of the page colour over it: a percent from 0% (as it is) to 90%, e.g. 50%. Blank: as it is.'],
   ['theme_accent', '', 'Optional accent colour as #rrggbb, e.g. #2f5d50. Blank: the standard colours.'],
@@ -263,7 +264,7 @@ var SETTINGS_ROWS = [
 /** Month-day Settings (2.9): written as plain text; empty means off, not the default. */
 var MONTH_DAY_SETTINGS = ['christmas_card_from', 'christmas_card_to'];
 /** Settings rows written as plain text when added (2.9.2), so Sheets never turns 85% into 0.85. */
-var TEXT_SETTINGS = MONTH_DAY_SETTINGS.concat(['theme_background_position', 'theme_background_fade', 'theme_icon_url', 'leader_banner_url', 'leader_guide_url', 'settings_manual_url']);
+var TEXT_SETTINGS = MONTH_DAY_SETTINGS.concat(['theme_background_position', 'theme_background_fade', 'theme_icon_url', 'leader_banner_url', 'leader_guide_url', 'settings_manual_url', 'sheet_viewers']);
 var NUMBER_SETTINGS = ['reminder_hour', 'default_cancel_cutoff_hours', 'email_reserve', 'signup_limit_per_day', 'confirm_limit_per_day'];
 
 /**
@@ -302,6 +303,12 @@ var FIELD_NOTES = {
     theme_icon_url: ['Optional (2.10.2): the page icon, shown as the browser-tab icon and the Add to Home Screen icon. A full https address of a square PNG at least 180 × 180 with a solid (not transparent) background, since iPhones fill transparent corners with black.', 'Blank: no icon. A bad value: Check health says so and no icon is shown. Run Make hub files after a change.', 'Example: https://rb1.example.test/icon-180.png'],
     leader_banner_url: ['Optional (2.11.1): a wide picture across the top of the leader page, the full width of the page. A full https address of a picture 4:1, like the Categories pictures (2400 × 600 or 1600 × 400); the whole picture shows, so words may sit anywhere.', 'Blank: no picture. A bad value: Check health says so and no picture is shown. Run Make hub files after a change.', 'Example: https://rb1.example.test/links/pictures/leaders.png'],
     leader_guide_url: ["Optional. The https link to the Leader Guide PDF in the Service Portal's Drive folder (shared with leaders). Help on the leader page shows it at the bottom (2.12).", 'Blank: Help shows no PDF link. A bad value: Check health says so and no link is shown. Run Make hub files after changing it.', 'Example: https://drive.google.com/file/d/EXAMPLE/view'],
+    sheet_viewers: [
+      'Optional. Email addresses, separated by commas, of helpers who only need to read this Service Sheet, e.g. someone checking the setup (2.12.1).',
+      'Sync sharing keeps each one as a viewer of the Service Sheet only (never an editor; never the System Sheet, the request folders or the portal folder) and never removes them. A leader listed here keeps their own role.',
+      'They are not leaders: no leader link, no emails, no leader page. Blank: only the Leaders tab decides who sees the Sheet. An entry that is not an email address is skipped, and Sync sharing and Check health name it.',
+      'Example: helper.one@example.test, helper.two@example.test',
+    ],
     settings_manual_url: ["Optional. The https link to the Settings manual PDF in the Service Portal's Drive folder (shared with leaders), shown to the bishopric only, at the bottom of Help on the leader page (2.12).", 'Blank: Help shows no PDF link. A bad value: Check health says so and no link is shown. Run Make hub files after changing it.', 'Example: https://drive.google.com/file/d/EXAMPLE/view'],
     theme_background_position: ['Optional: which part of the background picture shows in the band across the top of every page: top, center, bottom, or a percent from 0% (top) to 100% (bottom).', 'Blank: the middle (center). A bad value: Check health says so and the middle is used.', 'Example: bottom, or 85%'],
     theme_background_fade: ['Optional (2.10): washes out the band picture with a pale veil of the page colour, so text over it reads easily. A percent from 0% (the picture as it is) to 90% (nearly white); the % is optional.', 'Blank or 0: the picture as it is. A bad value: Check health says so and the picture stays as it is.', 'Example: 50%'],
