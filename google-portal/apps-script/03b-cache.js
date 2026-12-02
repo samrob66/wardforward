@@ -202,8 +202,7 @@ function categoryById_(id) {
  */
 function tokenLookup_(hash) {
   if (cacheDirty_(SYS_TAB.tokens)) return tokenRowByHash_(hash);
-  var g = cacheGens_();
-  var key = 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
+  var key = tokenCacheKey_(hash, cacheGens_());
   var hit = null;
   try {
     hit = cache_().get(key);
@@ -221,6 +220,29 @@ function tokenLookup_(hash) {
     // look it up again next time
   }
   return val;
+}
+
+/** The cache key of a token look-up: its hash under the System Sheet's and the Tokens tab's stamps. */
+function tokenCacheKey_(hash, g) {
+  return 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
+}
+
+/**
+ * Puts a token row the script has just written into the cache under this run's current stamps
+ * (2.12.1, decision 41: a renewed leader link's new expiry, so the next call reads no Tokens
+ * rows). Called after the lock is let go; renewLeaderToken_ reads the stamps under the lock, so
+ * the lock's own bumps are the ones used here and a revoke made after it bumps past this entry.
+ * Under a lock still held it puts nothing (the lock's last bump would hide it). Keyed by the
+ * hash only, never a raw token. Never throws.
+ */
+function tokenCachePut_(hash, row) {
+  if (GP_LOCK_DEPTH_ > 0) return;
+  try {
+    var val = { kind: String(row.kind), subject: String(row.subject), expires: row.expires };
+    cache_().put(tokenCacheKey_(hash, cacheGens_()), JSON.stringify(val), CACHE_DATA_SECONDS);
+  } catch (e) {
+    // look it up again next time
+  }
 }
 
 function tokenRowByHash_(hash) {

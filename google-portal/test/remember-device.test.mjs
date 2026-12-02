@@ -707,29 +707,30 @@ describe('remember this device (2.8.2, b1): each device gets its own link, even 
     expect(fromGoogle.text()).not.toContain('Your emailed link still works');
   });
 
-  it('end to end: a device link lasts no longer than the email it came from', async () => {
+  it('end to end: a device link gets 90 days from when it was opened (2.12.1: opening is a use)', async () => {
     const p = realPortal();
     const emailed = p.emailed();
+    p.gp.fakes.setNow('2026-12-11 09:30');
     const store = storage();
     await open(p.answers, { hash: '#k=' + emailed, store });
     const key = keysOf(store).find((k) => /^gp_leader_k_[0-9a-z]+$/.test(k));
     const dev = store.map.get(key);
     expect(dev).not.toBe(emailed);
-    expect(p.gp.readToken_(dev, 'leader').expires).toBe(p.gp.readToken_(emailed, 'leader').expires);
+    expect(p.gp.readToken_(dev, 'leader').expires).toBe('2027-03-11 09:30');
   });
 
-  it('end to end: the 5-cap still holds when many devices open one email', async () => {
+  it('end to end: the 10-cap still holds when many devices open one email', async () => {
     const p = realPortal();
     const emailed = p.emailed();
     const stores = [];
-    for (let i = 0; i < 6; i++) {
-      p.gp.fakes.setNow('2026-12-01 10:0' + (i + 1));
+    for (let i = 0; i < 11; i++) {
+      p.gp.fakes.setNow('2026-12-01 10:' + String(i + 1).padStart(2, '0'));
       const store = storage();
       stores.push(store);
       await open(p.answers, { hash: '#k=' + emailed, store });
     }
-    expect(p.live()).toBe(5);
-    expect(p.works(emailed)).toBe(false); // the oldest, so the first to go
+    expect(p.live()).toBe(10);
+    expect(p.works(emailed)).toBe(false); // the least recently used (made first, never renewed the same day), so the first to go
   });
 });
 

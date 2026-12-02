@@ -93,8 +93,9 @@ var LIMITS = {
   signupEmailsPerAddressPerDay: 3,
   signupsPerPostPerMinute: 10,
   leaderLinksPerAddressPerDay: 3,
-  // Live leader links (emailed or Google sign-in) per leader: signed in on up to 5 devices (2.8.1).
-  leaderTokensPerLeader: 5,
+  // Live leader links (emailed or Google sign-in) per leader: signed in on up to 10 devices (2.8.1;
+  // 2.12.1, decision 41: 5 -> 10, and an 11th ends the least recently used one).
+  leaderTokensPerLeader: 10,
   confirmEmailsPerAddressPerDay: 3,
   meLinksPerAddressPerDay: 3,
   // Google sign-in (2.8): tries a minute for the whole ward, and sign-ins a day per address.
@@ -629,6 +630,10 @@ var LOCK_WAIT_MS = 10000;
 var SERVE_CACHE_SECONDS = 60;
 /** How long a request form's public link is cached (Set up clears it). */
 var FORM_URL_CACHE_SECONDS = 21600;
+/**
+ * A leader link's life in days (2.12.1, decision 41: counted from its last use; renewLeaderToken_
+ * moves the expiry at most once a day, when it is less than LEADER_LINK_DAYS - 1 days away).
+ */
 var LEADER_LINK_DAYS = 90;
 /** Google sign-in (2.8): a pass lasts this long; clocks may differ by SIGNIN_SKEW_SECONDS. */
 var SIGNIN_PASS_SECONDS = 300;

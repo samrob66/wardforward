@@ -20,9 +20,10 @@ function sameTokenSubject_(kind, a, b) {
 
 /**
  * The leader's token rows to remove before a new one is added (2.8.1, decision 30): their expired
- * ones, and the oldest live ones beyond LIMITS.leaderTokensPerLeader - 1, so that with the new one
- * at most LIMITS.leaderTokensPerLeader stay live. Oldest = earliest Created, then row order (the
- * order they were made) within the same minute.
+ * ones, and the least recently used live ones beyond LIMITS.leaderTokensPerLeader - 1, so that
+ * with the new one at most LIMITS.leaderTokensPerLeader stay live. 2.12.1 (decision 41): a link's
+ * Expires moves with its use (renewLeaderToken_), so least recently used = earliest Expires, then
+ * earliest Created, then row order (the order they were made) within the same minute.
  */
 function leaderTokensToDrop_(rows, subject, nowLocal) {
   var mine = [];
@@ -36,8 +37,11 @@ function leaderTokensToDrop_(rows, subject, nowLocal) {
     else live.push(x);
   });
   live.sort(function (x, y) {
-    var a = String(x.r.Created || '');
-    var b = String(y.r.Created || '');
+    var a = String(x.r.Expires || '');
+    var b = String(y.r.Expires || '');
+    if (a !== b) return a < b ? -1 : 1;
+    a = String(x.r.Created || '');
+    b = String(y.r.Created || '');
     if (a !== b) return a < b ? -1 : 1;
     return x.i - y.i;
   });
@@ -50,7 +54,8 @@ function leaderTokensToDrop_(rows, subject, nowLocal) {
 /**
  * Stores the hash and returns the raw token. A new My sign-ups link deletes that address's older
  * ones. A new leader token keeps the leader's other live ones, up to LIMITS.leaderTokensPerLeader
- * (2.8.1: signed in on up to 5 devices; the 6th ends the oldest), and clears their expired ones.
+ * (2.8.1; 2.12.1: signed in on up to 10 devices, an 11th ends the least recently used one), and
+ * clears their expired ones.
  */
 function issueToken_(kind, subject, expiresLocal) {
   var raw = newToken_();
@@ -161,11 +166,63 @@ function leaderByEmail_(email) {
   return null;
 }
 
-/** The Leaders row for a leader link, only while that email is on the Leaders tab now. */
+/**
+ * The Leaders row for a leader link, only while that email is on the Leaders tab now. 2.12.1
+ * (decision 41): every working use slides the link's life to LEADER_LINK_DAYS from now, written
+ * at most once a day (renewLeaderToken_), so a saved leader page keeps working while it is used.
+ */
 function leaderFromLink_(raw) {
   var t = readToken_(raw, 'leader');
   if (!t) return null;
-  return leaderByEmail_(t.subject);
+  var leader = leaderByEmail_(t.subject);
+  if (!leader) return null;
+  if (leaderLinkDue_(t.expires, nowLocal_())) renewLeaderToken_(sha256Hex_(raw), { kind: 'leader', subject: t.subject, expires: t.expires });
+  return leader;
+}
+
+/** now + LEADER_LINK_DAYS, as 'YYYY-MM-DD HH:mm' (a new or renewed leader link's expiry). */
+function leaderLinkExpiry_(now) {
+  return addDays(now.slice(0, 10), LEADER_LINK_DAYS) + now.slice(10);
+}
+
+/**
+ * Whether a live leader link is due for renewal (2.12.1): its stored expiry is a real local
+ * date-time, still ahead, and less than LEADER_LINK_DAYS - 1 days away (so at most once a day). A
+ * blank or hand-typed expiry that is not a date-time never renews (readToken_ already ends it).
+ */
+function leaderLinkDue_(expires, now) {
+  if (!isLocalDTStr_(expires) || expires <= now) return false;
+  return expires < addDays(now.slice(0, 10), LEADER_LINK_DAYS - 1) + now.slice(10);
+}
+
+/**
+ * Renews one leader link (2.12.1, decision 41): under the lock its row is found again by hash,
+ * and only while it is still a live leader row is its Expires set to now + LEADER_LINK_DAYS. A row
+ * signed out in the meantime is left gone (never re-created, nothing else written). The new
+ * expiry then goes into the cross-call cache under the stamps the lock's own writes left, so the
+ * next call needs no Tokens read; any later write to Tokens (a revoke) bumps the stamp past it.
+ * Never fails the call: an error (the lock busy, say) only skips the renewal, logged without any
+ * token material.
+ */
+function renewLeaderToken_(hash, row) {
+  try {
+    var expires = '';
+    var renewed = withLock_(function () {
+      // Read the stamps now so the lock's bumps of the Tokens stamp land in this run's memo and
+      // tokenCachePut_ writes under exactly those (never under a stamp a later revoke made).
+      cacheGens_();
+      var now = nowLocal_();
+      var t = systemTab_(SYS_TAB.tokens);
+      var r = t.find('Hash', hash);
+      if (!r || r.Kind !== 'leader' || !isLocalDTStr_(r.Expires) || r.Expires <= now) return false;
+      expires = leaderLinkExpiry_(now);
+      t.update(r, { Expires: expires });
+      return true;
+    });
+    if (renewed) tokenCachePut_(hash, { kind: row.kind, subject: row.subject, expires: expires });
+  } catch (e) {
+    log_('leader link renew skipped', e && e.gpBusy ? 'busy' : 'error');
+  }
 }
 
 /** '<hub_url>/<page>.html#k=…' when the hub is set, else '<web_app_url>?page=<page>#k=…'. */
@@ -185,12 +242,11 @@ function pageUrl_(s, page, hash) {
  * A new leader link for this Leaders row (LEADER_LINK_DAYS). The emailed link, Send leader links,
  * Request a leader link and Google sign-in (2.8) all get theirs here and follow one rule (2.8.1):
  * the leader's other live links keep working, up to LIMITS.leaderTokensPerLeader, and a new one
- * beyond that ends the oldest. Sign out everywhere (revokeTokens_) ends them all.
+ * beyond that ends the least recently used (2.12.1). Sign out everywhere (revokeTokens_) ends them
+ * all.
  */
 function issueLeaderToken_(leader) {
-  var now = nowLocal_();
-  var expires = addDays(now.slice(0, 10), LEADER_LINK_DAYS) + now.slice(10);
-  return issueToken_('leader', normEmail(leader.Email), expires);
+  return issueToken_('leader', normEmail(leader.Email), leaderLinkExpiry_(nowLocal_()));
 }
 
 function sendLeaderLink_(leader) {

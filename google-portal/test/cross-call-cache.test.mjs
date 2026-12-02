@@ -182,18 +182,18 @@ describe('revoked link fails at once', () => {
     expect(call(gp, () => gp.apiWhoami_({ k: k1 })).ok).toBe(true);
   });
 
-  it('a 6th device ends the oldest, with a warm cache', () => {
+  it('an 11th device ends the least recently used, with a warm cache (2.12.1: cap 10)', () => {
     const gp = setup();
     const ks = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       ks.push(gp.issueLeaderToken_({ Email: 'sister.example@example.test' }));
       gp.fakes.state.nowMs += 60 * 1000;
     }
     for (const k of ks) expect(call(gp, () => gp.apiWhoami_({ k })).ok).toBe(true);
     gp.gpBegin_();
-    const k6 = gp.issueLeaderToken_({ Email: 'sister.example@example.test' });
+    const k11 = gp.issueLeaderToken_({ Email: 'sister.example@example.test' });
     expect(call(gp, () => gp.apiWhoami_({ k: ks[0] })).relink).toBe(true);
-    for (const k of ks.slice(1).concat([k6])) expect(call(gp, () => gp.apiWhoami_({ k })).ok).toBe(true);
+    for (const k of ks.slice(1).concat([k11])) expect(call(gp, () => gp.apiWhoami_({ k })).ok).toBe(true);
   });
 
   it('an entry another run filled while the lock was held is never read after the lock is let go', () => {

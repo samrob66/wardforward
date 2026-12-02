@@ -1,7 +1,8 @@
 // 2.8.2 fix round 1 (option b1): every device gets its own leader token, even from one emailed
 // link. deviceLink {k} checks k like every leader action and issues a fresh leader token for the
-// same leader (the 5-cap applies), leaving k itself live, at most LIMITS.deviceLinksPerLeaderPerDay
-// times a day per leader.
+// same leader (the cap applies: 10 since 2.12.1), leaving k itself live, at most
+// LIMITS.deviceLinksPerLeaderPerDay times a day per leader. 2.12.1 (decision 41): the new token gets
+// the full 90 days from now (opening the page is a use), no longer the presented one's expiry.
 import { describe, it, expect } from 'vitest';
 import { loadPortal } from './harness.mjs';
 
@@ -44,29 +45,34 @@ describe('deviceLink (2.8.2, b1)', () => {
     expect(gp.fakes.mail.sent).toEqual([]);
   });
 
-  it('a device token never outlives the token it came from (it inherits its expiry)', () => {
+  it('a device token gets the full 90 days from now (2.12.1: opening the page is a use)', () => {
     const gp = setup();
     const emailed = issue(gp, 'bishop.example@example.test'); // 2026-12-01 10:00 + 90 days
     const expires = (k) => gp.readToken_(k, 'leader').expires;
-    gp.fakes.setNow('2027-02-20 09:00'); // 10 days before the email's link ends
+    gp.fakes.setNow('2027-02-20 09:00'); // 10 days before the email's link would have ended unused
+    gp.gpBegin_();
     const dev = plain(gp.dispatch_('deviceLink', { k: emailed })).k;
-    expect(expires(dev)).toBe(expires(emailed));
-    expect(expires(dev)).toBe('2027-03-01 10:00');
-    gp.fakes.setNow('2027-03-01 10:01');
+    expect(expires(dev)).toBe('2027-05-21 09:00');
+    // The emailed link was used too, so it was renewed as well.
+    expect(expires(emailed)).toBe('2027-05-21 09:00');
+    gp.fakes.setNow('2027-05-21 09:01');
+    gp.gpBegin_();
     expect(works(gp, emailed)).toBe(false);
     expect(works(gp, dev)).toBe(false);
   });
 
-  it('chained deviceLink calls never extend access past the original expiry', () => {
+  it('chained deviceLink calls keep the link alive only while it is used', () => {
     const gp = setup();
     let k = issue(gp, 'bishop.example@example.test');
-    const original = gp.readToken_(k, 'leader').expires;
     for (const at of ['2026-12-20 10:00', '2027-01-15 10:00', '2027-02-10 10:00', '2027-02-28 23:00']) {
       gp.fakes.setNow(at);
+      gp.gpBegin_();
       k = plain(gp.dispatch_('deviceLink', { k })).k;
-      expect(gp.readToken_(k, 'leader').expires).toBe(original);
+      expect(gp.readToken_(k, 'leader').expires).toBe(gp.addDays(at.slice(0, 10), 90) + at.slice(10));
     }
-    gp.fakes.setNow('2027-03-01 10:01');
+    // Unused for 90 days after the last one, it ends.
+    gp.fakes.setNow('2027-05-29 23:01');
+    gp.gpBegin_();
     expect(works(gp, k)).toBe(false);
     expect(plain(gp.dispatch_('deviceLink', { k })).relink).toBe(true);
   });
@@ -82,20 +88,42 @@ describe('deviceLink (2.8.2, b1)', () => {
     expect(works(gp, laptop)).toBe(false);
   });
 
-  it('the 5-cap still holds: the emailed token, as the oldest, is ended first', () => {
+  it('the 10-cap still holds: the emailed token, least recently used, is ended first', () => {
     const gp = setup();
     const emailed = issue(gp, 'bishop.example@example.test');
     const devices = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 9; i++) {
       gp.fakes.setNow('2026-12-01 10:0' + (i + 1));
       devices.push(plain(gp.dispatch_('deviceLink', { k: emailed })).k);
     }
-    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(5);
-    gp.fakes.setNow('2026-12-01 10:09');
-    const fifth = plain(gp.dispatch_('deviceLink', { k: devices[0] })).k;
-    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(5);
+    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(10);
+    gp.fakes.setNow('2026-12-01 10:19');
+    const tenth = plain(gp.dispatch_('deviceLink', { k: devices[0] })).k;
+    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(10);
     expect(works(gp, emailed)).toBe(false);
-    expect([...devices, fifth].every((k) => works(gp, k))).toBe(true);
+    expect([...devices, tenth].every((k) => works(gp, k))).toBe(true);
+  });
+
+  it('an emailed link just opened is not the one the cap ends (2.12.1: by last use)', () => {
+    const gp = setup();
+    const emailed = issue(gp, 'bishop.example@example.test');
+    const devices = [];
+    for (let i = 0; i < 9; i++) {
+      gp.fakes.setNow('2026-12-01 10:0' + (i + 1));
+      devices.push(plain(gp.dispatch_('deviceLink', { k: emailed })).k);
+    }
+    // Three days later another device opens the same email: the emailed link is renewed by that
+    // use, so the cap ends the least recently used device link instead.
+    gp.fakes.setNow('2026-12-04 08:00');
+    gp.gpBegin_();
+    const late = plain(gp.dispatch_('deviceLink', { k: emailed })).k;
+    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(10);
+    expect(works(gp, devices[0])).toBe(false);
+    expect(works(gp, emailed)).toBe(true);
+    expect([late, ...devices.slice(1)].every((k) => works(gp, k))).toBe(true);
+    // And yet another device can still open it.
+    gp.fakes.setNow('2026-12-04 08:05');
+    expect(plain(gp.dispatch_('deviceLink', { k: emailed })).ok).toBe(true);
   });
 
   it('a bad, unknown, revoked or expired k gets the relink answer and issues nothing', () => {

@@ -65,7 +65,7 @@ describe('leader links', () => {
     expect(gp.leaderFromLink_(k2)).toBeNull();
   });
 
-  it('a new link keeps the older one working (2.8.1: up to 5 live links per leader)', () => {
+  it('a new link keeps the older one working (2.8.1: up to 10 live links per leader since 2.12.1)', () => {
     const gp = loadPortal({ seed: true });
     gp.sendLeaderLink_(leaderRow(gp, 'sister.example@example.test'));
     gp.sendLeaderLink_(leaderRow(gp, 'sister.example@example.test'));

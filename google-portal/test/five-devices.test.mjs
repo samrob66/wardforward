@@ -1,6 +1,8 @@
-// 2.8.1 (decision 30, 2.8.1 note): a leader stays signed in on up to 5 devices. Every new leader
-// token (Google sign-in, emailed link, Send leader links, Request a leader link) keeps the
-// leader's other live ones; a 6th revokes the oldest live one. Sign out everywhere ends them all.
+// 2.8.1 (decision 30, 2.8.1 note): a leader stays signed in on several devices (5; 10 since 2.12.1,
+// decision 41). Every new leader token (Google sign-in, emailed link, Send leader links, Request a
+// leader link) keeps the leader's other live ones; an 11th revokes the least recently used live
+// one (earliest Expires, which moves with use; then earliest Created; then row order). Sign out
+// everywhere ends them all.
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -41,10 +43,12 @@ function issueAt(gp, at, email = 'bishop.example@example.test') {
   return gp.issueLeaderToken_(leader(gp, email));
 }
 
-describe('five devices (2.8.1)', () => {
-  it('the cap is a named limit of 5', () => {
+const TEN = ['10:00', '10:01', '10:02', '10:03', '10:04', '10:05', '10:06', '10:07', '10:08', '10:09'];
+
+describe('several devices (2.8.1; 10 since 2.12.1)', () => {
+  it('the cap is a named limit of 10', () => {
     const gp = loadPortal();
-    expect(gp.LIMITS.leaderTokensPerLeader).toBe(5);
+    expect(gp.LIMITS.leaderTokensPerLeader).toBe(10);
   });
 
   it('two Google sign-ins on two devices both keep working', () => {
@@ -80,36 +84,36 @@ describe('five devices (2.8.1)', () => {
     expect(gp.leaderFromLink_(k2).Name).toBe('Sister Example');
   });
 
-  it('a 6th token revokes exactly the oldest live one, so 5 remain', () => {
+  it('an 11th token revokes exactly the oldest live one, so 10 remain', () => {
     const gp = setup();
-    const ks = ['10:00', '10:01', '10:02', '10:03', '10:04'].map((m) => issueAt(gp, '2026-12-01 ' + m));
+    const ks = TEN.map((m) => issueAt(gp, '2026-12-01 ' + m));
     expect(ks.every((k) => works(gp, k))).toBe(true);
-    const sixth = issueAt(gp, '2026-12-01 10:05');
+    const eleventh = issueAt(gp, '2026-12-01 10:10');
     expect(works(gp, ks[0])).toBe(false);
     expect(ks.slice(1).every((k) => works(gp, k))).toBe(true);
-    expect(works(gp, sixth)).toBe(true);
-    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(5);
-    const seventh = issueAt(gp, '2026-12-01 10:06');
+    expect(works(gp, eleventh)).toBe(true);
+    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(10);
+    const twelfth = issueAt(gp, '2026-12-01 10:11');
     expect(works(gp, ks[1])).toBe(false);
-    expect([...ks.slice(2), sixth, seventh].every((k) => works(gp, k))).toBe(true);
+    expect([...ks.slice(2), eleventh, twelfth].every((k) => works(gp, k))).toBe(true);
   });
 
   it('tokens made in the same minute go oldest-first by the order they were made', () => {
     const gp = setup();
-    const ks = [1, 2, 3, 4, 5, 6].map(() => issueAt(gp, '2026-12-01 10:00'));
+    const ks = Array.from({ length: 11 }, () => issueAt(gp, '2026-12-01 10:00'));
     expect(works(gp, ks[0])).toBe(false);
     expect(ks.slice(1).every((k) => works(gp, k))).toBe(true);
   });
 
-  it('the oldest goes by when it was made, not by where its row sits', () => {
+  it('the oldest goes by its expiry and when it was made, not by where its row sits', () => {
     const gp = setup();
-    const ks = ['10:00', '10:01', '10:02', '10:03', '10:04'].map((m) => issueAt(gp, '2026-12-01 ' + m));
+    const ks = TEN.map((m) => issueAt(gp, '2026-12-01 ' + m));
     // Someone sorts the Tokens tab: the newest row now sits first.
     const sh = sys(gp).getSheetByName('Tokens');
     const raw = sh.raw();
     sh.data = [raw[0], ...raw.slice(1).reverse()];
     gp.gpBegin_();
-    issueAt(gp, '2026-12-01 10:05');
+    issueAt(gp, '2026-12-01 10:10');
     expect(works(gp, ks[0])).toBe(false);
     expect(ks.slice(1).every((k) => works(gp, k))).toBe(true);
   });
@@ -142,11 +146,11 @@ describe('five devices (2.8.1)', () => {
 
   it("another leader's tokens are untouched by the cap and by Sign out everywhere", () => {
     const gp = setup();
-    const theirs = ['10:00', '10:01', '10:02'].map((m) => issueAt(gp, '2026-12-01 ' + m, 'sister.example@example.test'));
-    const mine = ['10:03', '10:04', '10:05', '10:06', '10:07', '10:08'].map((m) => issueAt(gp, '2026-12-01 ' + m));
+    const theirs = ['09:00', '09:01', '09:02'].map((m) => issueAt(gp, '2026-12-01 ' + m, 'sister.example@example.test'));
+    const mine = [...TEN, '10:10'].map((m) => issueAt(gp, '2026-12-01 ' + m));
     expect(theirs.every((k) => works(gp, k))).toBe(true);
     expect(works(gp, mine[0])).toBe(false);
-    gp.apiSignOutEverywhere_({ k: mine[5] });
+    gp.apiSignOutEverywhere_({ k: mine[10] });
     expect(theirs.every((k) => works(gp, k))).toBe(true);
     expect(leaderTokens(gp, 'sister.example@example.test')).toHaveLength(3);
   });
@@ -156,13 +160,13 @@ describe('five devices (2.8.1)', () => {
     // A row whose Subject has another spelling (e.g. typed by hand) is the same leader's.
     const odd = gp.issueToken_('leader', 'Bishop.Example@Example.TEST', '2027-03-01 10:00');
     expect(works(gp, odd)).toBe(true);
-    const ks = [1, 2, 3, 4].map((i) => {
+    const ks = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => {
       gp.fakes.setNow('2026-12-01 10:0' + i);
       return gp.apiSignin_({ pass: pass(gp, i % 2 ? 'Bishop.Example@Example.TEST' : 'bishop.example@example.test') }).k;
     });
     expect([odd, ...ks].every((k) => works(gp, k))).toBe(true);
-    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(4);
-    gp.fakes.setNow('2026-12-01 10:05');
+    expect(leaderTokens(gp, 'bishop.example@example.test')).toHaveLength(9);
+    gp.fakes.setNow('2026-12-01 10:10');
     gp.issueLeaderToken_({ Email: '  BISHOP.example@example.test ' });
     expect(works(gp, odd)).toBe(false);
     expect(ks.every((k) => works(gp, k))).toBe(true);

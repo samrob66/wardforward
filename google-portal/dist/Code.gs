@@ -101,8 +101,9 @@ var LIMITS = {
   signupEmailsPerAddressPerDay: 3,
   signupsPerPostPerMinute: 10,
   leaderLinksPerAddressPerDay: 3,
-  // Live leader links (emailed or Google sign-in) per leader: signed in on up to 5 devices (2.8.1).
-  leaderTokensPerLeader: 5,
+  // Live leader links (emailed or Google sign-in) per leader: signed in on up to 10 devices (2.8.1;
+  // 2.12.1, decision 41: 5 -> 10, and an 11th ends the least recently used one).
+  leaderTokensPerLeader: 10,
   confirmEmailsPerAddressPerDay: 3,
   meLinksPerAddressPerDay: 3,
   // Google sign-in (2.8): tries a minute for the whole ward, and sign-ins a day per address.
@@ -637,6 +638,10 @@ var LOCK_WAIT_MS = 10000;
 var SERVE_CACHE_SECONDS = 60;
 /** How long a request form's public link is cached (Set up clears it). */
 var FORM_URL_CACHE_SECONDS = 21600;
+/**
+ * A leader link's life in days (2.12.1, decision 41: counted from its last use; renewLeaderToken_
+ * moves the expiry at most once a day, when it is less than LEADER_LINK_DAYS - 1 days away).
+ */
 var LEADER_LINK_DAYS = 90;
 /** Google sign-in (2.8): a pass lasts this long; clocks may differ by SIGNIN_SKEW_SECONDS. */
 var SIGNIN_PASS_SECONDS = 300;
@@ -2024,8 +2029,7 @@ function categoryById_(id) {
  */
 function tokenLookup_(hash) {
   if (cacheDirty_(SYS_TAB.tokens)) return tokenRowByHash_(hash);
-  var g = cacheGens_();
-  var key = 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
+  var key = tokenCacheKey_(hash, cacheGens_());
   var hit = null;
   try {
     hit = cache_().get(key);
@@ -2043,6 +2047,29 @@ function tokenLookup_(hash) {
     // look it up again next time
   }
   return val;
+}
+
+/** The cache key of a token look-up: its hash under the System Sheet's and the Tokens tab's stamps. */
+function tokenCacheKey_(hash, g) {
+  return 'gp_tok_' + hash + '_' + g.system + '_' + g[SYS_TAB.tokens];
+}
+
+/**
+ * Puts a token row the script has just written into the cache under this run's current stamps
+ * (2.12.1, decision 41: a renewed leader link's new expiry, so the next call reads no Tokens
+ * rows). Called after the lock is let go; renewLeaderToken_ reads the stamps under the lock, so
+ * the lock's own bumps are the ones used here and a revoke made after it bumps past this entry.
+ * Under a lock still held it puts nothing (the lock's last bump would hide it). Keyed by the
+ * hash only, never a raw token. Never throws.
+ */
+function tokenCachePut_(hash, row) {
+  if (GP_LOCK_DEPTH_ > 0) return;
+  try {
+    var val = { kind: String(row.kind), subject: String(row.subject), expires: row.expires };
+    cache_().put(tokenCacheKey_(hash, cacheGens_()), JSON.stringify(val), CACHE_DATA_SECONDS);
+  } catch (e) {
+    // look it up again next time
+  }
 }
 
 function tokenRowByHash_(hash) {
@@ -3608,7 +3635,7 @@ function tplRemoved_(s, post, slot) {
 function tplLeaderLink_(s, leader, url) {
   var lines = [
     'Hi ' + leader.Name + ',',
-    'Here is your leader link for the ' + (s.ward_name || 'ward') + ' Service Portal. It works for ' + LEADER_LINK_DAYS + ' days.',
+    'Here is your leader link for the ' + (s.ward_name || 'ward') + ' Service Portal. It keeps working as long as you use it at least once every ' + LEADER_LINK_DAYS + ' days.',
     'Keep it to yourself: anyone who has this link can act as you on the leader page.',
   ];
   // 2.8: with Google sign-in set up, one more line (the emailed link stays the backup).
@@ -3821,9 +3848,10 @@ function sameTokenSubject_(kind, a, b) {
 
 /**
  * The leader's token rows to remove before a new one is added (2.8.1, decision 30): their expired
- * ones, and the oldest live ones beyond LIMITS.leaderTokensPerLeader - 1, so that with the new one
- * at most LIMITS.leaderTokensPerLeader stay live. Oldest = earliest Created, then row order (the
- * order they were made) within the same minute.
+ * ones, and the least recently used live ones beyond LIMITS.leaderTokensPerLeader - 1, so that
+ * with the new one at most LIMITS.leaderTokensPerLeader stay live. 2.12.1 (decision 41): a link's
+ * Expires moves with its use (renewLeaderToken_), so least recently used = earliest Expires, then
+ * earliest Created, then row order (the order they were made) within the same minute.
  */
 function leaderTokensToDrop_(rows, subject, nowLocal) {
   var mine = [];
@@ -3837,8 +3865,11 @@ function leaderTokensToDrop_(rows, subject, nowLocal) {
     else live.push(x);
   });
   live.sort(function (x, y) {
-    var a = String(x.r.Created || '');
-    var b = String(y.r.Created || '');
+    var a = String(x.r.Expires || '');
+    var b = String(y.r.Expires || '');
+    if (a !== b) return a < b ? -1 : 1;
+    a = String(x.r.Created || '');
+    b = String(y.r.Created || '');
     if (a !== b) return a < b ? -1 : 1;
     return x.i - y.i;
   });
@@ -3851,7 +3882,8 @@ function leaderTokensToDrop_(rows, subject, nowLocal) {
 /**
  * Stores the hash and returns the raw token. A new My sign-ups link deletes that address's older
  * ones. A new leader token keeps the leader's other live ones, up to LIMITS.leaderTokensPerLeader
- * (2.8.1: signed in on up to 5 devices; the 6th ends the oldest), and clears their expired ones.
+ * (2.8.1; 2.12.1: signed in on up to 10 devices, an 11th ends the least recently used one), and
+ * clears their expired ones.
  */
 function issueToken_(kind, subject, expiresLocal) {
   var raw = newToken_();
@@ -3962,11 +3994,63 @@ function leaderByEmail_(email) {
   return null;
 }
 
-/** The Leaders row for a leader link, only while that email is on the Leaders tab now. */
+/**
+ * The Leaders row for a leader link, only while that email is on the Leaders tab now. 2.12.1
+ * (decision 41): every working use slides the link's life to LEADER_LINK_DAYS from now, written
+ * at most once a day (renewLeaderToken_), so a saved leader page keeps working while it is used.
+ */
 function leaderFromLink_(raw) {
   var t = readToken_(raw, 'leader');
   if (!t) return null;
-  return leaderByEmail_(t.subject);
+  var leader = leaderByEmail_(t.subject);
+  if (!leader) return null;
+  if (leaderLinkDue_(t.expires, nowLocal_())) renewLeaderToken_(sha256Hex_(raw), { kind: 'leader', subject: t.subject, expires: t.expires });
+  return leader;
+}
+
+/** now + LEADER_LINK_DAYS, as 'YYYY-MM-DD HH:mm' (a new or renewed leader link's expiry). */
+function leaderLinkExpiry_(now) {
+  return addDays(now.slice(0, 10), LEADER_LINK_DAYS) + now.slice(10);
+}
+
+/**
+ * Whether a live leader link is due for renewal (2.12.1): its stored expiry is a real local
+ * date-time, still ahead, and less than LEADER_LINK_DAYS - 1 days away (so at most once a day). A
+ * blank or hand-typed expiry that is not a date-time never renews (readToken_ already ends it).
+ */
+function leaderLinkDue_(expires, now) {
+  if (!isLocalDTStr_(expires) || expires <= now) return false;
+  return expires < addDays(now.slice(0, 10), LEADER_LINK_DAYS - 1) + now.slice(10);
+}
+
+/**
+ * Renews one leader link (2.12.1, decision 41): under the lock its row is found again by hash,
+ * and only while it is still a live leader row is its Expires set to now + LEADER_LINK_DAYS. A row
+ * signed out in the meantime is left gone (never re-created, nothing else written). The new
+ * expiry then goes into the cross-call cache under the stamps the lock's own writes left, so the
+ * next call needs no Tokens read; any later write to Tokens (a revoke) bumps the stamp past it.
+ * Never fails the call: an error (the lock busy, say) only skips the renewal, logged without any
+ * token material.
+ */
+function renewLeaderToken_(hash, row) {
+  try {
+    var expires = '';
+    var renewed = withLock_(function () {
+      // Read the stamps now so the lock's bumps of the Tokens stamp land in this run's memo and
+      // tokenCachePut_ writes under exactly those (never under a stamp a later revoke made).
+      cacheGens_();
+      var now = nowLocal_();
+      var t = systemTab_(SYS_TAB.tokens);
+      var r = t.find('Hash', hash);
+      if (!r || r.Kind !== 'leader' || !isLocalDTStr_(r.Expires) || r.Expires <= now) return false;
+      expires = leaderLinkExpiry_(now);
+      t.update(r, { Expires: expires });
+      return true;
+    });
+    if (renewed) tokenCachePut_(hash, { kind: row.kind, subject: row.subject, expires: expires });
+  } catch (e) {
+    log_('leader link renew skipped', e && e.gpBusy ? 'busy' : 'error');
+  }
 }
 
 /** '<hub_url>/<page>.html#k=…' when the hub is set, else '<web_app_url>?page=<page>#k=…'. */
@@ -3986,12 +4070,11 @@ function pageUrl_(s, page, hash) {
  * A new leader link for this Leaders row (LEADER_LINK_DAYS). The emailed link, Send leader links,
  * Request a leader link and Google sign-in (2.8) all get theirs here and follow one rule (2.8.1):
  * the leader's other live links keep working, up to LIMITS.leaderTokensPerLeader, and a new one
- * beyond that ends the oldest. Sign out everywhere (revokeTokens_) ends them all.
+ * beyond that ends the least recently used (2.12.1). Sign out everywhere (revokeTokens_) ends them
+ * all.
  */
 function issueLeaderToken_(leader) {
-  var now = nowLocal_();
-  var expires = addDays(now.slice(0, 10), LEADER_LINK_DAYS) + now.slice(10);
-  return issueToken_('leader', normEmail(leader.Email), expires);
+  return issueToken_('leader', normEmail(leader.Email), leaderLinkExpiry_(nowLocal_()));
 }
 
 function sendLeaderLink_(leader) {
@@ -5939,9 +6022,10 @@ function apiSignOutEverywhere_(data) {
  * A device's own leader link (2.8.2, option b1): the leader page calls this with a working emailed
  * link before it remembers it, so each device keeps a token of its own and Sign out on this device
  * (or a new sign-in) on one never signs out another. The emailed link stays live, so another
- * device can open the same email, until its 90 days pass or it is the oldest when a 6th comes (the
- * 5-cap). The new token inherits the presented one's expiry, so a device link lasts no longer than
- * its email and chained calls never extend access. Under the lock, at most
+ * device can open the same email, until it goes unused for 90 days or it is the least recently
+ * used when an 11th comes (2.12.1, decision 41: the 10-cap). Opening the page is a use, so the new
+ * token gets the full LEADER_LINK_DAYS from now (leaderLinkExpiry_), as the presented one's own
+ * renewal does (leaderFromLink_). Under the lock, at most
  * LIMITS.deviceLinksPerLeaderPerDay a day per leader (counted by a salted tag, never the email or
  * a token); over that the page keeps the emailed link.
  */
@@ -5956,7 +6040,7 @@ function apiDeviceLink_(data) {
     var key = 'DL:' + addrTag_(lc.email);
     if (dc.get(key) >= LIMITS.deviceLinksPerLeaderPerDay) return { cap: true };
     dc.bump(key);
-    return { k: issueToken_('leader', lc.email, t.expires) };
+    return { k: issueToken_('leader', lc.email, leaderLinkExpiry_(nowLocal_())) };
   });
   if (out.relink) return relink_();
   if (out.cap) return { ok: false, error: TEXT.deviceLinkCap };
@@ -10843,4 +10927,4 @@ var GP_PAGES = {
 var GP_HUB_SECTIONS = "<!--\n  Service Portal: the hub section (2.9: in the hub's own card style).\n  Where to paste: open the hub's index.html and paste everything from \"BEGIN\" to \"END\" near the\n  top of the page's links, before the ward's own sections (for example before \"Ward Links\"),\n  in place of any older Service Portal part.\n  The pages it links (serve.html, and leader.html from the small Leader sign-in link at its foot,\n  2.10) sit next to index.html in the hub. There is no help.html any more (2.7): request forms are\n  shared by leaders from the leader page, so delete an old help.html.\n  Look: it uses the hub page's own classes (columns, column, column-heading, card, card-top,\n  main-link, link-icon, link-label, qr-btn, tiny-url). Its few rules of its own all start with\n  .gp-svc, so nothing else on the hub page changes.\n  Christmas card: when the ward has a Christmas giving form, the part between \"BEGIN Christmas\n  card\" and \"END Christmas card\" is an \"Offer to give at Christmas\" card. It is hidden; its small\n  script shows it beside the first card only between Settings christmas_card_from and\n  christmas_card_to, by each visitor's own date. Without script it stays hidden. After the\n  giving form is remade or the dates change, make the hub files again and paste the new part.\n  QR code: each card's \"Show QR Code\" button opens the hub's existing QR pop-up, the same\n  function the hub's other cards call (openQR(title, link) here; if the hub's function has\n  another name, use that name in the button). No QR image files are needed. A hub without a\n  QR pop-up can leave each button out (from <button to </button>). While the short link is\n  not set yet there is no button; add the short link in Settings and make the hub files again.\n-->\n<!-- BEGIN Service Portal sections -->\n<style>\n  /* Service Portal hub section (2.9). Every rule starts with .gp-svc; the cards wear the hub's own styles. */\n  .gp-svc { margin-bottom: 1.6rem; }\n  .gp-svc .gp-svc-col { max-width: 460px; }\n  .gp-svc .gp-svc-cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }\n  .gp-svc.gp-svc-two .gp-svc-col { max-width: calc(920px + 1.25rem); }\n  .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr 1fr; gap: 1.25rem; }\n  .gp-svc [hidden] { display: none !important; }\n  .gp-svc .link-icon svg { width: 22px; height: 22px; }\n  .gp-svc .gp-leader-in-wrap { margin: 0.6rem 0 0; font-size: 0.8rem; }\n  .gp-svc .gp-leader-in { color: inherit; opacity: 0.65; text-decoration: underline; }\n  .gp-svc .card.gp-festive { background: linear-gradient(135deg, #fffaf3 0%, #fdf1ee 100%); border: 1.5px solid #e2b9b1; box-shadow: 0 2px 12px rgba(139, 30, 30, 0.12); position: relative; overflow: visible; }\n  .gp-svc .gp-festive .card-top { border-radius: 14px 14px 0 0; overflow: hidden; }\n  .gp-svc .gp-festive .main-link { color: #8b1e1e; }\n  .gp-svc .gp-festive .main-link:hover { background: rgba(255, 255, 255, 0.55); }\n  .gp-svc .gp-festive .link-icon { color: #8b1e1e; opacity: 1; }\n  .gp-svc .gp-festive .link-icon svg { stroke-width: 1.8; }\n  .gp-svc .gp-festive .gp-ribbon { stroke: #2f5d3a; }\n  .gp-svc .gp-festive .gp-season { display: block; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #2f5d3a; margin-top: 0.1rem; }\n  .gp-svc .gp-festive .qr-btn { background: rgba(255, 255, 255, 0.6); color: #8b1e1e; border-left-color: #ecd0ca; }\n  .gp-svc .gp-festive .qr-btn:hover { background: #fff; color: #6d1414; }\n  .gp-svc .gp-festive .tiny-url { color: #a5706a; border-top-color: #f3dcd6; overflow-wrap: anywhere; }\n  .gp-svc .gp-festive .gp-sprig { position: absolute; top: -12px; right: 84px; z-index: 2; width: 46px; height: 22px; pointer-events: none; }\n  @media (max-width: 760px) {\n    .gp-svc .gp-svc-col, .gp-svc.gp-svc-two .gp-svc-col { max-width: 480px; }\n    .gp-svc.gp-svc-two .gp-svc-cards { grid-template-columns: 1fr; gap: 0.9rem; }\n  }\n</style>\n<div class=\"columns gp-svc\" id=\"gp-svc\">\n  <div class=\"column gp-svc-col\">\n    <div class=\"column-heading\">Service Opportunities</div>\n    <div class=\"gp-svc-cards\">\n      <div class=\"card\">\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"serve.html\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 15 6 6\"/><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\"/></svg></span>\n            <span class=\"link-label\">Ways to serve in {{WARD_NAME}}</span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Service Opportunities','https://{{SERVE_SHORT_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{SERVE_SHORT_LINK}}</div>\n      </div>\n      <!-- BEGIN Christmas card (hidden; the script below shows it in season) -->\n      <div class=\"card gp-festive\" id=\"gp-svc-xmas\" hidden>\n        <svg class=\"gp-sprig\" viewBox=\"0 0 46 22\" aria-hidden=\"true\"><path d=\"M23 12 C15 4 7 4 2 9 C8 9 13 12 15 16 C17 12 20 12 23 12 Z\" fill=\"#2f5d3a\"/><path d=\"M23 12 C31 4 39 4 44 9 C38 9 33 12 31 16 C29 12 26 12 23 12 Z\" fill=\"#3d7049\"/><circle cx=\"20\" cy=\"13\" r=\"3.2\" fill=\"#b32424\"/><circle cx=\"26\" cy=\"13\" r=\"3.2\" fill=\"#c0392b\"/><circle cx=\"23\" cy=\"9\" r=\"3.2\" fill=\"#a11d1d\"/></svg>\n        <div class=\"card-top\">\n          <a class=\"main-link\" href=\"{{GIVING_LINK}}\" target=\"_blank\" rel=\"noopener\">\n            <span class=\"link-icon\" aria-hidden=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/><g class=\"gp-ribbon\"><path d=\"M12 8v13\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/></g></svg></span>\n            <span class=\"link-label\">Offer to give at Christmas <span class=\"gp-season\">Christmas season</span></span>\n          </a>\n          <button class=\"qr-btn\" type=\"button\" onclick=\"openQR('Offer to give at Christmas','{{GIVING_LINK}}')\">\n            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"3\" height=\"3\"/><rect x=\"18\" y=\"18\" width=\"3\" height=\"3\"/></svg>\n            Show<br/>QR Code\n          </button>\n        </div>\n        <div class=\"tiny-url\">{{GIVING_LINK_BARE}}</div>\n      </div>\n      <script>\n        (function () {\n          // Month-day, inclusive, by the visitor's own date; the window may run past New Year.\n          var from = {{XMAS_FROM}}, to = {{XMAS_TO}};\n          var card = document.getElementById('gp-svc-xmas');\n          var wrap = document.getElementById('gp-svc');\n          if (!card || !wrap) return;\n          var d = new Date();\n          var today = (d.getMonth() + 1) * 100 + d.getDate();\n          var f = parseInt(from.replace('-', ''), 10);\n          var t = parseInt(to.replace('-', ''), 10);\n          if (f <= t ? today >= f && today <= t : today >= f || today <= t) {\n            card.hidden = false;\n            wrap.className += ' gp-svc-two';\n          }\n        })();\n      </script>\n      <!-- END Christmas card -->\n    </div>\n    <p class=\"gp-leader-in-wrap\"><a class=\"gp-leader-in\" href=\"leader.html\">Leader sign-in</a></p>\n  </div>\n</div>\n<!-- END Service Portal sections -->\n";
 
 /** Fingerprint of this build (google-portal/build.mjs). */
-var GP_BUILD = "2a45f1fc7b30";
+var GP_BUILD = "a5e00fe89224";

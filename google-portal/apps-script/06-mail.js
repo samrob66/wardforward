@@ -561,7 +561,7 @@ function tplRemoved_(s, post, slot) {
 function tplLeaderLink_(s, leader, url) {
   var lines = [
     'Hi ' + leader.Name + ',',
-    'Here is your leader link for the ' + (s.ward_name || 'ward') + ' Service Portal. It works for ' + LEADER_LINK_DAYS + ' days.',
+    'Here is your leader link for the ' + (s.ward_name || 'ward') + ' Service Portal. It keeps working as long as you use it at least once every ' + LEADER_LINK_DAYS + ' days.',
     'Keep it to yourself: anyone who has this link can act as you on the leader page.',
   ];
   // 2.8: with Google sign-in set up, one more line (the emailed link stays the backup).
