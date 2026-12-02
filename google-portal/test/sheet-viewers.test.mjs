@@ -4,6 +4,7 @@
 // and bad entries are skipped and named once by Sync sharing and Check health. They are not
 // leaders: no leader link, no email, no leader page.
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { loadPortal, setSetting, versionAtLeast } from './harness.mjs';
 import { OWNER_EMAIL } from './fakes.mjs';
 
@@ -39,6 +40,10 @@ describe('Settings sheet_viewers (2.12.1)', () => {
     expect(note).toContain('Service Sheet');
     expect(note).toContain('viewer');
     expect(note).toContain('not leaders');
+    // Review 1: a viewer reads every tab, so the note warns who to list.
+    expect(note).toContain("A viewer can read every tab, including volunteers' names and email addresses and the Leaders and Settings tabs");
+    const manual = readFileSync(new URL('../SETTINGS-MANUAL.md', import.meta.url), 'utf8');
+    expect(manual).toContain('**A viewer can read every tab of the Service Sheet**');
     expect(note).toContain('Example: ');
     const sh = gp.fakes.spreadsheet.getSheetByName('Settings');
     const rows = gp.fakes.spreadsheet.rowsOf('Settings');

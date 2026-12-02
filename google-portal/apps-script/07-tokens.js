@@ -176,7 +176,7 @@ function leaderFromLink_(raw) {
   if (!t) return null;
   var leader = leaderByEmail_(t.subject);
   if (!leader) return null;
-  if (leaderLinkDue_(t.expires, nowLocal_())) renewLeaderToken_(sha256Hex_(raw), { kind: 'leader', subject: t.subject, expires: t.expires });
+  if (leaderLinkDue_(t.expires, nowLocal_())) renewLeaderToken_(sha256Hex_(raw));
   return leader;
 }
 
@@ -197,16 +197,20 @@ function leaderLinkDue_(expires, now) {
 
 /**
  * Renews one leader link (2.12.1, decision 41): under the lock its row is found again by hash,
- * and only while it is still a live leader row is its Expires set to now + LEADER_LINK_DAYS. A row
- * signed out in the meantime is left gone (never re-created, nothing else written). The new
- * expiry then goes into the cross-call cache under the stamps the lock's own writes left, so the
- * next call needs no Tokens read; any later write to Tokens (a revoke) bumps the stamp past it.
- * Never fails the call: an error (the lock busy, say) only skips the renewal, logged without any
- * token material.
+ * and only while it is still a live leader row that is still due (review 1: another call may have
+ * renewed it while this one waited, so at most one write a day) is its Expires set to now +
+ * LEADER_LINK_DAYS. A row signed out in the meantime is left gone (never re-created, nothing else
+ * written). The new expiry, with the Subject read under the lock, then goes into the cross-call
+ * cache under the stamps the lock's own writes left, so the next call needs no Tokens read; any
+ * later write to Tokens (a revoke) bumps the stamp past it. The lock is waited for only
+ * RENEW_LOCK_WAIT_MS, so a call never stalls behind a job. Never fails the call: an error only
+ * skips the renewal, logged without any token material (a busy lock to the execution log only,
+ * since a Log line would wait for the lock).
  */
-function renewLeaderToken_(hash, row) {
+function renewLeaderToken_(hash) {
   try {
     var expires = '';
+    var subject = '';
     var renewed = withLock_(function () {
       // Read the stamps now so the lock's bumps of the Tokens stamp land in this run's memo and
       // tokenCachePut_ writes under exactly those (never under a stamp a later revoke made).
@@ -214,14 +218,25 @@ function renewLeaderToken_(hash, row) {
       var now = nowLocal_();
       var t = systemTab_(SYS_TAB.tokens);
       var r = t.find('Hash', hash);
-      if (!r || r.Kind !== 'leader' || !isLocalDTStr_(r.Expires) || r.Expires <= now) return false;
+      if (!r || r.Kind !== 'leader' || !leaderLinkDue_(r.Expires, now)) return false;
       expires = leaderLinkExpiry_(now);
+      subject = String(r.Subject);
       t.update(r, { Expires: expires });
       return true;
-    });
-    if (renewed) tokenCachePut_(hash, { kind: row.kind, subject: row.subject, expires: expires });
+    }, RENEW_LOCK_WAIT_MS);
+    if (renewed) tokenCachePut_(hash, { kind: 'leader', subject: subject, expires: expires });
   } catch (e) {
-    log_('leader link renew skipped', e && e.gpBusy ? 'busy' : 'error');
+    if (e && e.gpBusy) {
+      // Review 1: a Log line needs the lock too (its append waits LOCK_WAIT_MS), so a busy lock is
+      // noted in the execution log only, and the call answers at once.
+      try {
+        console.log('leader link renew skipped | busy');
+      } catch (e2) {
+        // nothing more to do
+      }
+    } else {
+      log_('leader link renew skipped', 'error');
+    }
   }
 }
 

@@ -306,7 +306,7 @@ var FIELD_NOTES = {
     sheet_viewers: [
       'Optional. Email addresses, separated by commas, of helpers who only need to read this Service Sheet, e.g. someone checking the setup (2.12.1).',
       'Sync sharing keeps each one as a viewer of the Service Sheet only (never an editor; never the System Sheet, the request folders or the portal folder) and never removes them. A leader listed here keeps their own role.',
-      'They are not leaders: no leader link, no emails, no leader page. Blank: only the Leaders tab decides who sees the Sheet. An entry that is not an email address is skipped, and Sync sharing and Check health name it.',
+      "A viewer can read every tab, including volunteers' names and email addresses and the Leaders and Settings tabs: list only people trusted with that. They are not leaders: no leader link, no emails, no leader page. Blank: only the Leaders tab decides who sees the Sheet. An entry that is not an email address is skipped, and Sync sharing and Check health name it.",
       'Example: helper.one@example.test, helper.two@example.test',
     ],
     settings_manual_url: ["Optional. The https link to the Settings manual PDF in the Service Portal's Drive folder (shared with leaders), shown to the bishopric only, at the bottom of Help on the leader page (2.12).", 'Blank: Help shows no PDF link. A bad value: Check health says so and no link is shown. Run Make hub files after changing it.', 'Example: https://drive.google.com/file/d/EXAMPLE/view'],
@@ -644,6 +644,11 @@ var DISCORD_LIMITS = { callsPerRun: 20, maxRetryAfterMs: 2000, titleMax: 256, de
 var OLD_DISCORD_HELP = 'Discord announcements (phase 2). Leave off.';
 
 var LOCK_WAIT_MS = 10000;
+/**
+ * How long a leader-link renewal waits for the script lock (2.12.1 review 1): a boot or whoami
+ * never stalls behind a job; when the lock is busy the renewal is skipped and the next call tries.
+ */
+var RENEW_LOCK_WAIT_MS = 1000;
 var SERVE_CACHE_SECONDS = 60;
 /** How long a request form's public link is cached (Set up clears it). */
 var FORM_URL_CACHE_SECONDS = 21600;

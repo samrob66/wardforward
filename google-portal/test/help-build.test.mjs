@@ -15,6 +15,9 @@ const HELP_ANCHOR_IDS = [
   'lg-pre-approving-members',
   'lg-request-forms-the-forms-tab',
   'lg-progress',
+  // 2.12.1: signed-out Help keeps these two with Getting in (HELP_SIGNED_OUT in leader.html).
+  'lg-wrong-account',
+  'lg-signed-out-on-this-device',
 ];
 const lf = (s) => s.replace(/\r\n/g, '\n');
 

@@ -557,6 +557,8 @@ GP.footer();
 
   /** The guide sections the small "?" links open: ids from the guide headings (a test checks each). */
   var HELP_ANCHORS = { signin: 'lg-getting-in', showOnServe: 'lg-show-on-service-opportunities-page', discord: 'lg-copy-for-discord-and-copy-for-email', approvers: 'lg-who-gets-the-approval-emails', preapprove: 'lg-pre-approving-members', forms: 'lg-request-forms-the-forms-tab', progress: 'lg-progress' };
+  // 2.12.1: what signed-out Help keeps (Getting in first, then the sign-in troubles).
+  var HELP_SIGNED_OUT = [HELP_ANCHORS.signin, 'lg-wrong-account', 'lg-signed-out-on-this-device'];
   var help = { root: null, inner: null, src: null, mode: '', opener: null, q: null, toc: null, empty: null, secs: [], guides: [], intros: [], saved: null, locked: [] };
 
   /** The "?" icon, an inline SVG built node by node (gp.js has no help icon). */
@@ -759,24 +761,33 @@ GP.footer();
     });
     var parts = [];
     if (mode === 'out') {
-      // Signed out: Getting in and the heading above it, opened; nothing else.
-      var keep = secById(HELP_ANCHORS.signin);
-      var top = keep ? keep.parent : null;
+      // Signed out: Getting in (2.12.1: and Wrong account? and Signed out on this device, the
+      // sections a signed-out reader needs) with the heading above them, opened; nothing else.
+      var keeps = HELP_SIGNED_OUT.map(secById).filter(Boolean);
+      var tops = [];
+      keeps.forEach(function (k) {
+        if (k.parent && tops.indexOf(k.parent) < 0) tops.push(k.parent);
+      });
+      var keepNodes = keeps.map(function (k) {
+        return k.node;
+      });
       help.secs.forEach(function (s) {
-        if (s === keep || s === top || !s.node.parentNode) return;
+        if (keeps.indexOf(s) >= 0 || tops.indexOf(s) >= 0 || !s.node.parentNode) return;
         s.node.parentNode.removeChild(s.node);
       });
-      if (top) {
+      tops.forEach(function (top) {
         kids(top.body).forEach(function (x) {
-          if (x !== keep.node) top.body.removeChild(x);
+          if (keepNodes.indexOf(x) < 0) top.body.removeChild(x);
         });
-      }
+      });
       help.intros.forEach(function (x) {
         if (x.parentNode) x.parentNode.removeChild(x);
       });
-      help.secs = [top, keep].filter(Boolean);
+      help.secs = help.secs.filter(function (s) {
+        return keeps.indexOf(s) >= 0 || tops.indexOf(s) >= 0;
+      });
       help.intros = [];
-      if (keep) openTo(keep);
+      keeps.forEach(openTo);
       parts.push(content);
     } else {
       help.q = el('input', { type: 'search', id: 'gp-help-q', autocomplete: 'off', spellcheck: 'false' });

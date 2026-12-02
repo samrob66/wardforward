@@ -197,6 +197,103 @@ describe('sliding leader-link life (2.12.1)', () => {
     expect(works(gp, other)).toBe(true);
   });
 
+  it('two due calls at the same moment write once (the second finds it no longer due under the lock)', () => {
+    const gp = setup();
+    const k = issueAt(gp, day(gp, 0));
+    gp.fakes.setNow(day(gp, 10));
+    const hash = gp.sha256Hex_(k);
+    // Call A has seen the link as due; before A gets the lock, call B renews it.
+    const getLock = gp.LockService.getScriptLock;
+    let fired = false;
+    gp.LockService.getScriptLock = () => {
+      const lock = getLock();
+      return {
+        ...lock,
+        tryLock: (ms) => {
+          if (!fired) {
+            fired = true;
+            gp.renewLeaderToken_(hash); // call B, whole
+          }
+          return lock.tryLock(ms);
+        },
+      };
+    };
+    const w = writes(gp);
+    const res = call(gp, 'whoami', { k });
+    gp.LockService.getScriptLock = getLock;
+    expect(fired).toBe(true);
+    expect(res.ok).toBe(true);
+    expect(writes(gp) - w).toBe(1);
+    expect(rowOf(gp, k).Expires).toBe(day(gp, 100));
+    expect(works(gp, k)).toBe(true);
+    expect(writes(gp) - w).toBe(1);
+  });
+
+  it('a revoke between the lock and the cache put still fails the very next call (the stamps are read under the lock)', () => {
+    const gp = setup();
+    const k = issueAt(gp, day(gp, 0));
+    gp.fakes.setNow(day(gp, 10));
+    const hash = gp.sha256Hex_(k);
+    const put = gp.tokenCachePut_;
+    let fired = false;
+    gp.tokenCachePut_ = (h, row) => {
+      fired = true;
+      // Another run signs the link out after this run let the lock go: its row goes and the cache's
+      // Tokens stamp changes (not this run's own copy of it).
+      const sh = tokensSheet(gp);
+      sh.data.splice(sh.data.findIndex((r) => r[0] === hash), 1);
+      const e = gp.fakes.cache.get('gp_gen_Tokens');
+      gp.fakes.cache.set('gp_gen_Tokens', { v: 'revokedgen01', until: e ? e.until : gp.fakes.nowMs() + 3600000 });
+      return put(h, row);
+    };
+    expect(works(gp, k)).toBe(true);
+    gp.tokenCachePut_ = put;
+    expect(fired).toBe(true);
+    expect(call(gp, 'whoami', { k }).relink).toBe(true);
+  });
+
+  it('the renewal waits for the lock only RENEW_LOCK_WAIT_MS, never the full LOCK_WAIT_MS', () => {
+    const gp = setup();
+    expect(gp.RENEW_LOCK_WAIT_MS).toBe(1000);
+    expect(gp.LOCK_WAIT_MS).toBe(10000);
+    const k = issueAt(gp, day(gp, 0));
+    gp.fakes.setNow(day(gp, 10));
+    const getLock = gp.LockService.getScriptLock;
+    const waits = [];
+    gp.LockService.getScriptLock = () => {
+      const lock = getLock();
+      return {
+        ...lock,
+        tryLock: (ms) => {
+          waits.push(ms);
+          return lock.tryLock(ms);
+        },
+      };
+    };
+    expect(works(gp, k)).toBe(true);
+    // Busy: the call answers after the short wait, without the renewal.
+    gp.fakes.lockBusy(true);
+    gp.fakes.setNow(day(gp, 12));
+    const res = call(gp, 'whoami', { k });
+    gp.fakes.lockBusy(false);
+    gp.LockService.getScriptLock = getLock;
+    expect(res.ok).toBe(true);
+    expect(waits.length).toBeGreaterThanOrEqual(2);
+    expect(waits.slice(0, 2)).toEqual([1000, 1000]);
+    expect(waits).not.toContain(10000);
+    expect(rowOf(gp, k).Expires).toBe(day(gp, 100));
+    // Every other caller keeps the full wait.
+    const others = [];
+    gp.LockService.getScriptLock = () => {
+      const lock = getLock();
+      return { ...lock, tryLock: (ms) => (others.push(ms), lock.tryLock(ms)) };
+    };
+    gp.gpBegin_();
+    gp.issueLeaderToken_(gp.leaderByEmail_(BISHOP));
+    gp.LockService.getScriptLock = getLock;
+    expect(others).toEqual([10000]);
+  });
+
   it('a blank or non-date stored expiry never renews (the link is ended, as before)', () => {
     for (const bad of ['', 'soon']) {
       const gp = setup();

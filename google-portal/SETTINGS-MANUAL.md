@@ -458,6 +458,9 @@ never removes it (without this row, Sync sharing takes away everyone who isn't o
 tab). Only the Service Sheet: never an editor, never the System Sheet, the request folders or the
 Service Portal folder.
 
+**A viewer can read every tab of the Service Sheet**, including volunteers' names and email
+addresses and the Leaders and Settings tabs, so list only people you trust with all of that.
+
 **They are not leaders:** no leader link, no emails, no leader page (typing their address under
 *Email me a leader link* sends nothing). Someone who also has a Leaders row keeps that row's
 access (a bishopric member stays an editor). The shared account itself is never changed.

@@ -13,7 +13,8 @@ leader list. The first time, Google shows two screens: one says the app is *Unve
 Google* screen (it asks only for your email address). A short page says *Signed in as <your
 address>*: click **Open my leader page**. That button works for 5 minutes and only once; if it
 says it expired or was already used, just click **Sign in with Google** again. Then bookmark the
-leader page (or add it to your phone's home screen): it stays signed in (below).
+leader page (or add it to your phone's home screen): it stays signed in on that device as long as
+you use it at least once every 90 days.
 
 ### Wrong account?
 

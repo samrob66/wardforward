@@ -68,11 +68,12 @@ function sha256Hex_(s) {
 }
 
 /**
- * Runs fn under the script lock (waits up to 10 s). Nested calls in one execution reuse the
+ * Runs fn under the script lock (waits up to LOCK_WAIT_MS, 10 s; waitMs, when given, instead:
+ * 2.12.1's leader-link renewal waits RENEW_LOCK_WAIT_MS). Nested calls in one execution reuse the
  * lock. On timeout throws an error marked gpBusy, which the web entry points answer with
  * "Busy, please try again."
  */
-function withLock_(fn) {
+function withLock_(fn, waitMs) {
   if (GP_LOCK_DEPTH_ > 0) {
     GP_LOCK_DEPTH_++;
     try {
@@ -82,7 +83,7 @@ function withLock_(fn) {
     }
   }
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(LOCK_WAIT_MS)) {
+  if (!lock.tryLock(waitMs > 0 ? waitMs : LOCK_WAIT_MS)) {
     var err = new Error(TEXT.busy);
     err.gpBusy = true;
     throw err;

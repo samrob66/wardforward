@@ -135,7 +135,7 @@ describe('who sees what', () => {
     expect(allSections(page).filter(shown).some((s) => s.attrs.id === 'sm-default-approvers')).toBe(true);
   });
 
-  it('the sign-in screen: Help in the header shows only Getting in, opened, with no search, contents or PDF line', async () => {
+  it('the sign-in screen: Help in the header shows only Getting in, Wrong account? and Signed out on this device, opened, with no search, contents or PDF line', async () => {
     const page = await openLeader({ signinInfo: { ok: true, signinUrl: '', chooserUrl: '' } }, { store: storage(), focus: true });
     const btn = helpBtnIn(page.nodes['gp-head']);
     expect(btn).not.toBeNull();
@@ -143,9 +143,14 @@ describe('who sees what', () => {
     await page.click(btn);
     expect(isOpen(page)).toBe(true);
     const ids = allSections(page).map((s) => s.attrs.id);
-    expect(ids).toEqual(['lg-signing-in', 'lg-getting-in']);
-    expect(opened(section(page, 'lg-getting-in'))).toBe(true);
-    expect(opened(section(page, 'lg-signing-in'))).toBe(true);
+    expect(ids).toEqual(['lg-signing-in', 'lg-getting-in', 'lg-wrong-account', 'lg-signed-out-on-this-device']);
+    for (const id of ids) expect(opened(section(page, id)), id).toBe(true);
+    // 2.12.1: the wrong-account advice and the signed-out screen are there for the signed-out reader.
+    expect(overlay(page).textContent).toContain('open the leader page in a private (incognito)');
+    expect(overlay(page).textContent).toContain('This device was signed out. Sign in again to keep going.');
+    // Nothing points at a section they can't see.
+    expect(section(page, 'lg-getting-in').textContent).not.toContain('(below)');
+    expect(overlay(page).textContent).not.toContain('This device remembers you');
     expect(searchBox(page)).toBeNull();
     expect(toc(page)).toBeNull();
     expect(overlay(page).all().find((n) => n.className === 'gp-help-pdfs')).toBeUndefined();
