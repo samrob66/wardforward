@@ -143,33 +143,35 @@ export async function ensureServiceCategories(env: Env, wardId: string): Promise
       .bind(wardId)
       .all<{ id: string; slug: string }>();
     const bySlug = new Map((spaces.results ?? []).map((s) => [s.slug, s.id]));
+    // One batch (one transaction, one round trip) for every missing default, in the defaults'
+    // order. When another request inserted a slug first, our INSERT for it is ignored and its
+    // owner rows (which need our id to exist) insert nothing. A request's "Turn into" category
+    // is read inside the batch, after that category's own INSERT, so it is whichever row holds
+    // the slug then: one that was already there, ours, or the other request's.
+    const stmts: D1PreparedStatement[] = [];
     for (const d of missing) {
       const id = newId('scat');
       let owners = d.owners.map((s) => bySlug.get(s)).filter((x): x is string => !!x);
       if (!owners.length && bySlug.has('bishopric')) owners = [bySlug.get('bishopric')!];
       const position = DEFAULT_CATEGORIES.indexOf(d);
-      const opp = d.opportunity ? (ids.get(d.opportunity) ?? null) : null;
-      // One transaction. When another request inserted the same slug first, our INSERT is
-      // ignored and the owner rows (which need our id to exist) insert nothing.
-      const stmts: D1PreparedStatement[] = [
+      stmts.push(
         env.DB.prepare(
           `INSERT OR IGNORE INTO service_categories
              (id, ward_id, kind, slug, name, icon, default_audiences, council_may_create, confidential, opportunity_category_id, position)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(id, wardId, d.kind, d.slug, d.name, d.icon, d.audiences, d.council_may_create ? 1 : 0, d.confidential ? 1 : 0, opp, position),
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM service_categories WHERE ward_id = ? AND slug = ?), ?)`,
+        ).bind(
+          id, wardId, d.kind, d.slug, d.name, d.icon, d.audiences, d.council_may_create ? 1 : 0, d.confidential ? 1 : 0,
+          wardId, d.opportunity ?? null, position,
+        ),
         ...owners.map((sid) =>
           env.DB.prepare(
             `INSERT OR IGNORE INTO service_category_spaces (id, ward_id, category_id, space_id)
              SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM service_categories WHERE id = ? AND ward_id = ?)`,
           ).bind(newId('scs'), wardId, id, sid, id, wardId),
         ),
-      ];
-      await env.DB.batch(stmts);
-      const row = await env.DB.prepare(`SELECT id FROM service_categories WHERE ward_id = ? AND slug = ?`)
-        .bind(wardId, d.slug)
-        .first<{ id: string }>();
-      if (row) ids.set(d.slug, row.id);
+      );
     }
+    await env.DB.batch(stmts);
   }
   await backfillPostCategories(env, wardId);
 }
