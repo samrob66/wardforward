@@ -959,9 +959,13 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
   const props = new Map([['SYSTEM_ID', system.id], ['SERVICE_ID', service.id]]);
 
   const SpreadsheetApp = {
-    getActiveSpreadsheet: () => service,
-    getActive: () => service,
+    // 2.12.2: the spreadsheet a trigger runs in (setActive): a request sheet's onEdit, the System
+    // Sheet's onChange, or null for a time-driven job. Default: the Service Sheet (menus, pages).
+    getActiveSpreadsheet: () => ('active' in state ? state.active : service),
+    getActive: () => ('active' in state ? state.active : service),
     openById(id) {
+      state.openByIds = state.openByIds || [];
+      state.openByIds.push(id);
       const ss = spreadsheets.get(id);
       if (!ss || (files.get(id) && files.get(id).trashed)) throw new Error(`No spreadsheet with id ${id}`);
       return ss;
@@ -1337,6 +1341,10 @@ export function createFakes({ tz = 'America/Denver' } = {}) {
     },
     lockBusy(b) {
       state.lockBusy = b;
+    },
+    /** 2.12.2: which spreadsheet getActiveSpreadsheet() returns (null: none, as a timed job). */
+    setActive(ss) {
+      state.active = ss;
     },
   };
   return { globals, fakes };
