@@ -39,6 +39,29 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.12.4**, 2.13 makes **Copy for email** copy a formatted email (bold
+> title, the category's picture, the public note, bold **When:** and **Sign up:** with the link,
+> then the category's sign-off) and lets a meals draft from **Make opportunity** start with a
+> greeting naming the family. It adds two Categories columns, **Email sign-off** and **Greeting
+> template**. Do this once, signed in to the shared account in a private window:
+> 1. Paste the new main `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` and the sign-in project haven't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up** once (or just open the leader page: the upgrade adds the two
+>    columns by itself). Your Categories rows are kept.
+> 4. On the meals rows (**meals-new-moms**, **meals-hardship**), fill in **Email sign-off** (e.g.
+>    `Questions? Just click "reply." Thank you!`, then Ctrl+Enter, then `The service committee`)
+>    and **Greeting template** (e.g. `{names} just welcomed their sweet baby! Let's show them love
+>    and support by dropping off some meals.`). Other opportunity rows may have an Email sign-off
+>    too. See `SETTINGS-MANUAL.md`.
+> 5. Run **Service Portal > Make hub files** and give the hub owner the new `leader.html` (the
+>    other pages are unchanged).
+> 6. To check: on the leader page, open a meals opportunity, **•••** > **Copy for email**, and
+>    paste into a new Gmail message: the picture, bold title and labels, and the link come through.
+> 7. If Settings **leader_guide_url** or **settings_manual_url** points to a PDF, remake it from
+>    the new `LEADER-GUIDE.md` / `SETTINGS-MANUAL.md` and replace the file it points to.
+
 > **If you already run 2.12.3**, 2.12.4 fixes the leader page's **When** for a draft with no
 > dates yet: a meals draft from **Make opportunity** (and any other draft with no dates) now opens
 > on **Pick days** instead of **Once**, and **Pick days** is now the first of the three choices:

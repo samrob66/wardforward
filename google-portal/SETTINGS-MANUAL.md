@@ -986,6 +986,38 @@ email allowance (sign-up notices are everyday email; cancellation notices are ur
 
 **Blank:** nobody beyond the usual leader notices.
 
+### Email sign-off
+
+**Opportunity rows** (2.13): the closing lines of **Copy for email** for this category's
+opportunities, after the link, kept as typed. Press **Ctrl+Enter** (**⌘+Enter** on a Mac) for a
+new line inside the cell. Example, two lines: `Questions? Just click "reply." Thank you!` and
+`The service committee`.
+
+Never in the Discord text and never on any page: only in the email a leader copies.
+
+**Blank:** no sign-off.
+
+### Greeting template
+
+**Meals opportunity rows only** (2.13): the greeting **Make opportunity** puts in a new meals
+draft's **Public note**. `{names}` becomes the family's names (new baby: Mom's and Dad's names;
+hardship: the adult or two adults named):
+- the same last name: *Mary and Gary Sample*;
+- different last names: *Mary Sample and Gary Testing*;
+- one person named: the name as typed (*Mary Sample*, or *Mary*);
+- first names only: *Mary and Gary*.
+
+Example: `{names} just welcomed their sweet baby! Let's show them love and support by dropping
+off some meals.` Only `{names}` is filled (written exactly so); anything else in braces stays as
+typed.
+
+A draft already made is never changed: editing the template changes only drafts made after it.
+Meals categories are **meals-new-moms**, **meals-hardship** and any category a meals request
+kind's **Opportunity category** names. Other categories ignore it (their drafts carry nothing
+from a request), and Check health names any that has one.
+
+**Blank:** the Public note starts blank.
+
 ---
 
 ## 4. Posts tab (read only)

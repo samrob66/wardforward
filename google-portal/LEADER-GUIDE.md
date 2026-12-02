@@ -217,12 +217,16 @@ post too), **•••** > **Copy for Discord** copies a ready-made message for 
 Discord channel: the title in bold, the public note (or the category's name), its dates from
 today on in one line (none left: no dates line), *Tap the link to see open spots.* and the link
 (Discord shows its preview; links in the public note stay as they are). **Copy for
-email** copies the same as plain text for a ward email (*Open the link to see open spots.*).
-Neither has a spots count (a pasted message can't update itself), private details, names, email
+email** (2.13) copies a formatted email, ready to paste into Gmail or a Google Group: the title
+in bold, the category's picture, the public note, **When:** (*Dec 7*, or *3 dates between Dec 7
+and Dec 11*), **Sign up:** *Tap the link to see available spots:* and the link, then the
+category's **Email sign-off** lines (set on the Categories tab). Where only plain text can be
+pasted, the same words come as plain text. Neither has a spots count (a pasted message can't update itself), private details, names, email
 addresses or meal details. Then the page asks *Did you post it?*: **Yes** ticks **Posted on
 Discord** or **Ward email sent** on the post's checklist (with your name and the time); **Not
 yet** closes the question. If your browser won't let the page copy (Safari sometimes doesn't),
-the message shows in a box instead: select it, copy it, paste it, then answer the question.
+the message shows in a box instead (for an email: the formatted email, then its plain text):
+select it, copy it, paste it, then answer the question.
 
 ### Posted to Discord by itself
 
@@ -466,9 +470,10 @@ on the old single Meals form before 2.7 stay in **Requests – Meals** and work 
    *Meals for the Sample family*, with the allergies (shown first), favorite foods, how many it
    feeds, the drop-off window and Regular or Quiet drop-off, and who to coordinate with by first
    name. The family asked for this to be shared. The address and phones are in the private
-   details (only signed-up, approved volunteers and leaders see them). The public note starts
-   blank (2.10): when meals start and how often stay in the request sheet; write the note
-   yourself if you want one.
+   details (only signed-up, approved volunteers and leaders see them). The public note is the
+   category's **Greeting template** with the family's names (2.13), e.g. *Mary and Gary Sample
+   just welcomed their sweet baby!*; with no template it starts blank. When meals start and how
+   often stay in the request sheet; change the note as you like before you publish.
 3. Once baby is here (hardship meals: once the start is agreed), open the draft, add the dates (role *Bring a meal*) and **Publish**. It
    stays off the Service Opportunities page (**Show on Service Opportunities page** off), but its link works.
 4. Send the link to the parents, then to the mother's ministering sisters (copy their emails
@@ -493,6 +498,28 @@ On the leader page (2.6):
   the request sheet. **Publish** needs at least one date.
 - **Family emails** (in the form, under **Sharing**; comma-separated, up to 10). **Copy this
   post** starts with none.
+- **Tip: ask for first and last names.** The greeting reads best with full names (*Mary and Gary
+  Sample*). In Google Forms, open each meals form and add the description *First and last name*
+  under **Mom's name** and **Dad's name** (new baby) and **Your name** and **Second adult's
+  name** (hardship). Add only the description; never rename the question, because each answer
+  finds its column in the request sheet by the question's title.
+
+### Emailing the sisters about a meal
+
+The meal coordinators email every sister through a Google Group (2.13):
+1. On groups.google.com, open the sisters' group and click **New conversation**.
+2. On the leader page, open the opportunity and choose **•••** > **Copy for email**.
+3. Paste into the message. Cut the bold title from the top and paste it into **Subject**.
+4. Click **Post**, then answer **Yes** to *Did you post it?* (it ticks **Ward email sent**).
+
+Set the groups up once:
+- **The sisters' group:** who can post: group managers; who can view conversations and who can
+  view members: group managers; a custom reply-to address: the coordinators' group. A sister's
+  **Reply** then reaches only the coordinators.
+- **The coordinators' group:** who can post: anyone on the web (so the sisters' replies get in);
+  who can view conversations: group members.
+- Now and then, check the sisters' group's members against the ward list (the footer of every
+  group email lets anyone leave).
 
 ### Show on Service Opportunities page
 
