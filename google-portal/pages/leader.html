@@ -2255,7 +2255,15 @@ GP.footer();
     ]));
     parts.push(msg);
     GP.show(box, el('div', { class: 'gp-askpost' }, parts));
-    if (ta && typeof ta.select === 'function') {
+    if (!copied && preview) {
+      // 2.13: select the formatted preview (not the plain text), so Ctrl+C copies the formatted email.
+      try {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (sel && typeof sel.selectAllChildren === 'function') sel.selectAllChildren(preview);
+      } catch (e) {
+        // selecting is a help only
+      }
+    } else if (ta && typeof ta.select === 'function') {
       try {
         ta.focus();
         ta.select();

@@ -221,8 +221,9 @@ email** (2.13) copies a formatted email, ready to paste into Gmail or a Google G
 in bold, the category's picture, the public note, **When:** (*Dec 7*, or *3 dates between Dec 7
 and Dec 11*), **Sign up:** *Tap the link to see available spots:* and the link, then the
 category's **Email sign-off** lines (set on the Categories tab). Where only plain text can be
-pasted, the same words come as plain text. Neither has a spots count (a pasted message can't update itself), private details, names, email
-addresses or meal details. Then the page asks *Did you post it?*: **Yes** ticks **Posted on
+pasted, the same words come as plain text. Neither has a spots count (a pasted message can't
+update itself), volunteers' names, private details, email addresses or meal details (a meals
+title and greeting do name the family, who asked for this to be shared). Then the page asks *Did you post it?*: **Yes** ticks **Posted on
 Discord** or **Ward email sent** on the post's checklist (with your name and the time); **Not
 yet** closes the question. If your browser won't let the page copy (Safari sometimes doesn't),
 the message shows in a box instead (for an email: the formatted email, then its plain text):

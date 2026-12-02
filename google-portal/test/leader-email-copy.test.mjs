@@ -37,8 +37,12 @@ async function emailPage({ answer = { ok: true, discord: 'D', email: EMAIL, part
       setProgress: (d) => ({ ok: true, progress: [{ key: d.key, label: 'x', done: true, by: 'Bishop Example', at: '2026-12-01 10:00' }] }),
       listPosts: { ok: true, posts: [postOf()] },
     },
-    { hash: '#k=' + OLD, store: storage() }
+    { hash: '#k=' + OLD, store: storage(), focus: true }
   );
+  // The page's selection: what selectAllChildren was given.
+  const selection = [];
+  page.ctx.window.getSelection = () => ({ selectAllChildren: (n) => selection.push(n) });
+  page.selection = selection;
   const items = [];
   const written = [];
   const plain = [];
@@ -211,6 +215,33 @@ describe('Copy for email, formatted (2.13)', () => {
     expect(ta.attrs.readonly).toBe('');
     await page.click(page.button('Yes'));
     expect(page.calls.find((c) => c[0] === 'setProgress')[1]).toMatchObject({ key: 'ward_email', done: true });
+  });
+
+  it('preview shown: its contents are selected, not the plain-text box', async () => {
+    const page = await emailPage({ write: 'refuse', writeText: 'refuse' });
+    await copyEmail(page);
+    const ta = page.all().find((n) => n.tagName === 'textarea');
+    expect(page.selection).toEqual([preview(page)]);
+    expect(ta.selected).toBeUndefined();
+    expect(page.ctx.document.activeElement).not.toBe(ta);
+  });
+
+  it('no preview (older answer) and Discord: the box text is focused and selected as in 2.11', async () => {
+    const old = await emailPage({ answer: { ok: true, discord: 'D', email: 'Meals\n\nE-TEXT' }, write: 'refuse', writeText: 'refuse' });
+    await copyEmail(old);
+    const ta = old.all().find((n) => n.tagName === 'textarea');
+    expect(ta.selected).toBe(true);
+    expect(old.ctx.document.activeElement).toBe(ta);
+    expect(old.selection).toEqual([]);
+    const dis = await emailPage({ answer: { ok: true, discord: '**Meals**\nD-TEXT', email: EMAIL, parts: PARTS }, write: 'refuse', writeText: 'refuse' });
+    await openCard(dis);
+    await dis.menu('Copy for Discord');
+    await settle();
+    const dta = dis.all().find((n) => n.tagName === 'textarea');
+    expect(dta.value).toBe('**Meals**\nD-TEXT');
+    expect(dta.selected).toBe(true);
+    expect(dis.ctx.document.activeElement).toBe(dta);
+    expect(dis.selection).toEqual([]);
   });
 
   it('the preview shows no img for an http picture', async () => {

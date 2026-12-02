@@ -73,6 +73,10 @@ export class FakeNode {
   querySelector() {
     return null;
   }
+  // 2.13: a textarea's select() is recorded (the copy box selects its text).
+  select() {
+    this.selected = true;
+  }
   focus() {
     // Opt-in (openLeader opts.focus): document.activeElement follows focus().
     if (FakeNode.focusDoc) FakeNode.focusDoc.activeElement = this;
