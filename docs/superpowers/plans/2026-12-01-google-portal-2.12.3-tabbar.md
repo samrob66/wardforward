@@ -67,3 +67,21 @@ From the worktree root: `npm run gp:test`, `npm test`, `npm run gp:build`, `npm 
 `dist/Code.gs`'s `GP_PAGES` with placeholders filled, open it in the browser pane with a stub page
 state that shows the tab bar) at 375 px and desktop width, scrolled to the bottom, and confirm the
 footer sits fully above the bar and never shows through it.
+
+## Task 4 — tab order (added scope, Sam via the coordinator, 2026-12-01)
+
+Reorder the leader page's bottom tab bar to **Opportunities, + New, Short soon, Volunteers,
+Waiting, Forms** (was Opportunities, Waiting, + New, Short soon, Volunteers, Forms). The "Short
+soon" label stays as it is (no rename).
+
+- DOM order is the order (Tab order and aria follow it); `aria-current`, the `gp-tabs-6` class
+  logic and tabs some leaders don't see (Waiting: approvers only; Short soon: ward council) keep
+  working; with fewer tabs the relative order is the same.
+- Failing test first (through `test/leader-dom.mjs`): the rendered order for a leader who sees all
+  six, and for one who sees neither Waiting nor Short soon; update tests that assume the old order.
+- + New moves to second place: check the raised `.gp-plus` (margin-top: -24px) at 375 px and
+  desktop in the visual check (nothing clipped, the active-tab underline lines up). Any style
+  change goes in leader.html's own style block.
+- LEADER-GUIDE.md wherever it lists the tabs in order (Help is built from it: rebuild dist);
+  SETTINGS-MANUAL / SETUP-GUIDE only if they list the order. Mention the reorder in the CLAUDE.md
+  2.12.3 line and the SETUP-GUIDE "If you already run 2.12.2" box.
