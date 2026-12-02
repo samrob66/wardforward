@@ -37,6 +37,10 @@
 .gp-askpost .gp-askbtns { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .gp-askpost .gp-askbtns button { margin: 0; }
 .gp-discordnote { margin: -0.3rem 0 0.7rem; }
+/* 2.12.3: the footer is main's sibling with the same z-index, so it painted over the fixed tab
+   bar (inside main's stacking context). Keep it under main, and clear the bar and the phone's
+   safe area below it. */
+.gp-app ~ .gp-footer { z-index: 0; margin-bottom: calc(96px + env(safe-area-inset-bottom)); }
 </style>
 <style id="gp-help-css">
 /* 2.12 (decision 40): Help, built from the guides; full screen over the page, never printed with it. */
@@ -988,7 +992,7 @@ GP.footer();
     window.scrollTo(0, 0);
   }
 
-  /** Tabs along the bottom: Opportunities, Waiting, New, Short soon, Volunteers, Forms (each as access allows). */
+  /** Tabs along the bottom: Opportunities, New, Short soon, Volunteers, Waiting, Forms (each as access allows; 2.12.3 order). */
   function tabsBar() {
     var a = me.access;
     function tab(name, iconName, label, extra) {
@@ -1004,7 +1008,6 @@ GP.footer();
     fillPip();
     var tabs = [
       tab('opps', 'list', 'Opportunities'),
-      canApproveAny() ? tab('waiting', 'clock', 'Waiting', pipHost) : null,
       el('button', {
         type: 'button',
         class: 'gp-tab-new',
@@ -1015,6 +1018,7 @@ GP.footer();
       }, [el('span', { class: 'gp-plus' }, [GP.icon('plus')]), 'New']),
       a.isCouncil ? tab('needs', 'alert', 'Short soon') : null,
       tab('volunteers', 'users', 'Volunteers'),
+      canApproveAny() ? tab('waiting', 'clock', 'Waiting', pipHost) : null,
       // 2.7 (decision 29): every leader sends request forms from here, after talking with the member.
       tab('forms', 'doc', 'Forms'),
     ];

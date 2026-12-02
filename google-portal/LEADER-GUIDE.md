@@ -112,9 +112,9 @@ see the Settings manual. **×** or Escape closes Help and takes you back where y
 
 ### Finding your way
 
-(2.5). Tabs along the bottom: **Opportunities** (your posts; tap one to
-open it), **Waiting** (people waiting for your approval, with a count), **New** (the big plus),
-**Short soon** (ward council and bishopric), **Volunteers** and **Forms** (the request forms
+(2.5; this order since 2.12.3). Tabs along the bottom: **Opportunities** (your posts; tap one to
+open it), **New** (the big plus), **Short soon** (ward council and bishopric), **Volunteers**,
+**Waiting** (people waiting for your approval, with a count) and **Forms** (the request forms
 you send, 2.7). When people are waiting, a
 banner at the top of Opportunities says how many; tap it to go to Waiting. The **•••** at the
 top right holds what isn't used every day: on the main tabs, **Sign out on this device** and

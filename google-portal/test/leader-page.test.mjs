@@ -318,7 +318,7 @@ describe('leader page: the Meadow layout', () => {
     const waiting = { ok: true, volunteers: [1, 2].map((i) => ({ email: `w${i}@example.test`, name: 'Waiting ' + i, firstPost: 'Meals', firstPostOrganization: 'Relief Society', signups: [] })) };
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [post()] }, waiting });
     const nav = page.find((n) => n.tagName === 'nav');
-    expect(nav.children.map((b) => b.textContent)).toEqual(['Opportunities', 'Waiting2', 'New', 'Short soon', 'Volunteers', 'Forms']);
+    expect(nav.children.map((b) => b.textContent)).toEqual(['Opportunities', 'New', 'Short soon', 'Volunteers', 'Waiting2', 'Forms']);
     const banner = page.find((n) => n.className === 'gp-banner');
     expect(banner.textContent).toContain('2 people need approval');
     await page.click(banner);
