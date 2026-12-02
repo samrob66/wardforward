@@ -54,7 +54,9 @@ How a volunteer is known (no Google account needed):
 >    other pages are unchanged).
 > 4. To check: open the leader page on a phone and scroll to the bottom. The small print sits
 >    above the tab bar and never shows through it, and the tabs read Opportunities, New, Short
->    soon, Volunteers, Waiting, Forms (as you can see them).
+>    soon, Volunteers, Waiting, Forms (the ones you can see).
+> 5. If Settings **leader_guide_url** points to a Leader Guide PDF, remake that PDF from the new
+>    `LEADER-GUIDE.md` (the tab order changed) and replace the file it points to.
 
 > **If you already run 2.12.1**, 2.12.2 fixes ticking **Make opportunity** on a request sheet: the
 > draft now appears within a few seconds, as 2.10 meant, instead of waiting for the hourly job (the
