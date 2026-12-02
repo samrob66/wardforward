@@ -245,16 +245,23 @@ function table_(sheet, memoKey, tabName) {
 
 // ---------- the two spreadsheets ----------
 
+/**
+ * The Service Sheet. The active spreadsheet is taken only when it IS the Service Sheet (its id is
+ * SERVICE_ID), or when SERVICE_ID is not set yet (the first Set up, run from the Service Sheet).
+ * A trigger bound to another spreadsheet (a request sheet's onEdit, the System Sheet's onChange)
+ * has that spreadsheet active, and a timed job has none: both open SERVICE_ID (2.12.2).
+ */
 function serviceSs_() {
   if (!GP_MEMO_.serviceSs) {
+    var id = prop_('SERVICE_ID');
     var ss = null;
     try {
       ss = SpreadsheetApp.getActiveSpreadsheet();
     } catch (e) {
       ss = null;
     }
+    if (ss && id && String(ss.getId()) !== String(id)) ss = null;
     if (!ss) {
-      var id = prop_('SERVICE_ID');
       if (!id) throw new Error('Service Sheet not found. Open the Service Sheet and run Service Portal > Set up.');
       ss = SpreadsheetApp.openById(id);
     }
