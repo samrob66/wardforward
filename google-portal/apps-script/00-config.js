@@ -59,7 +59,8 @@ var TEXT = {
   cancelled: 'Your sign-up is cancelled. Thank you for letting us know.',
   linkInvalid: 'This link has expired or is no longer valid.',
   leaderLinkMessage: "If that address is on the ward's leader list, a link is on its way.",
-  leaderRelink: 'This leader link has expired or is no longer valid. Ask for a new one.',
+  // 2.12.1 (decision 41): any dead leader link; the page then offers Sign in with Google and the email box.
+  leaderRelink: 'This leader link no longer works. Sign in again to keep going.',
   notAllowed: "You can't change this opportunity.",
   removeSignupsFirst: 'Remove the people signed up for this date first.',
   postCancelled: "This opportunity was cancelled and can't be reopened.",
@@ -81,11 +82,20 @@ var TEXT = {
   signinUsed: 'This sign-in was already used. Please sign in with Google again.',
   signinTooMany: 'Too many sign-ins right now. Please try again in a few minutes.',
   signinDailyCap: "You've signed in many times today. Try again tomorrow, or use your emailed leader link.",
+  // 2.12.1 (decision 41): Google runs a web app as the browser's first signed-in account and ignores
+  // the account chooser, so no page promises "Use a different account". The leader page (a refused
+  // sign-in that says wrongAccount) and the sign-in project's page show these same words; a test
+  // keeps the three copies word for word.
+  wrongAccountHeading: 'Wrong account?',
+  wrongAccount: 'Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use "Email me a leader link" instead.',
 };
 
-/** "This Google account (<email>) isn't on the leaders list. …" (2.8). */
+/**
+ * "Google signed you in as <email>, which isn't on the ward leader list." (2.8; 2.12.1 wording).
+ * The address is the one in the signed pass; it is shown only in this answer, never logged.
+ */
 function signinNotLeaderText_(email) {
-  return 'This Google account (' + email + ") isn't on the leaders list. Use a different account, or ask the Executive Secretary to add you.";
+  return 'Google signed you in as ' + email + ", which isn't on the ward leader list.";
 }
 
 /** Limits (spec section 7.3). The total of confirm emails a day is Settings confirm_limit_per_day. */

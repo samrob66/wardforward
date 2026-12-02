@@ -153,7 +153,9 @@ function signinMinuteKey_(prefix, nowS) {
 
 /**
  * data: {pass}. {ok: true, k} (a leader link, the same as an emailed one), or {ok: false, error}
- * with signinUrl and chooserUrl when signin_url is set.
+ * with signinUrl and chooserUrl when signin_url is set (2.12.1: the leader page no longer shows
+ * the chooser, which Google ignores for web apps), and wrongAccount: true when the address is not
+ * on the Leaders tab.
  */
 function apiSignin_(data) {
   var s = settings_();
@@ -206,7 +208,10 @@ function apiSignin_(data) {
   var leader = leaderByEmail_(email);
   if (!leader) {
     log_('google sign-in: not on the leaders list', addrTag_(email));
-    return signinFail_(s, signinNotLeaderText_(clip(email, 254)));
+    // 2.12.1: the leader page shows the "Wrong account?" note with this refusal.
+    var refused = signinFail_(s, signinNotLeaderText_(clip(email, 254)));
+    refused.wrongAccount = true;
+    return refused;
   }
   var k = issueLeaderToken_(leader);
   log_('google sign-in', email);

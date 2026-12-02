@@ -15,13 +15,15 @@
  * Forms, writes nothing and logs nothing.
  *
  * The page shows "Signed in as <email>." and a button that opens the ward's leader page with a
- * signed pass after # (never in a query string). The main script checks the pass (signature,
- * expiry, used once) and, for an address on the Leaders tab, issues an ordinary leader link.
+ * signed pass after # (never in a query string), then a "Wrong account?" note (2.12.1, decision 41:
+ * Google runs this web app as the browser's first signed-in account and ignores the account
+ * chooser, so the page no longer offers "Use a different account"). The main script checks the
+ * pass (signature, expiry, used once) and, for an address on the Leaders tab, issues an ordinary
+ * leader link.
  *
  * Script Properties (Project Settings > Script Properties), pasted by the owner:
  *   SIGNIN_SECRET    the secret from the Service Sheet (Service Portal > Show sign-in secret)
  *   LEADER_PAGE_URL  the leader page: the hub's leader.html, or <web app>/exec?page=leader
- *   SIGNIN_URL       this project's own web app address (ends in /exec), for "Use a different account"
  *
  * Source: google-portal/signin-script/ in the WardForward repository; Code.gs is generated.
  */
@@ -33,7 +35,10 @@ var PASS_SECONDS = 300;
 var SIGNIN_FOOTER =
   'This page is an independent tool made by Church members. It is not an official product of, or sponsored by, The Church of Jesus Christ of Latter-day Saints.';
 
-var ACCOUNT_CHOOSER = 'https://accounts.google.com/AccountChooser';
+/** The "Wrong account?" note: word for word the main script's TEXT.wrongAccount (a test checks). */
+var WRONG_ACCOUNT_HEADING = 'Wrong account?';
+var WRONG_ACCOUNT =
+  'Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use "Email me a leader link" instead.';
 
 function doGet() {
   var email = '';
@@ -44,8 +49,7 @@ function doGet() {
   }
   var secret = readSecret_();
   var leaderPage = leaderPageUrl_(readProp_('LEADER_PAGE_URL'));
-  var signinUrl = readProp_('SIGNIN_URL');
-  var view = { email: email, chooser: chooserUrl_(signinUrl), leaderPage: leaderPage, open: '', state: 'ok' };
+  var view = { email: email, leaderPage: leaderPage, open: '', state: 'ok' };
   if (!secret || !leaderPage) view.state = 'notSetUp';
   else if (!email) view.state = 'blank';
   else view.open = leaderPage + '#pass=' + makePass_(email, secret, new Date().getTime(), newNonce_());
@@ -69,17 +73,6 @@ function readSecret_() {
 function leaderPageUrl_(v) {
   var u = String(v == null ? '' : v).trim().replace(/#.*$/, '');
   return u.length <= 500 && /^https:\/\/[^\s"'<>\\]+$/i.test(u) ? u : '';
-}
-
-/** A sign-in script's web app address: https://script.google.com/macros/s/<id>/exec (or /a/macros/<domain>/s/<id>/exec). */
-function isSigninUrl_(v) {
-  return /^https:\/\/script\.google\.com\/(?:macros|a\/macros\/[A-Za-z0-9.-]+)\/s\/[A-Za-z0-9_-]+\/exec$/.test(String(v == null ? '' : v).trim());
-}
-
-/** Google's account chooser, coming back to the sign-in page (plain chooser without a valid address). */
-function chooserUrl_(signinUrl) {
-  var u = String(signinUrl == null ? '' : signinUrl).trim();
-  return isSigninUrl_(u) ? ACCOUNT_CHOOSER + '?continue=' + encodeURIComponent(u) : ACCOUNT_CHOOSER;
 }
 
 /** Web-safe base64 without '=' padding, of a string (UTF-8) or of bytes. */
@@ -122,27 +115,33 @@ var SIGNIN_CSS = [
   'a{color:#1d3557}',
   '.meta{color:#5b6776;font-size:0.92rem}',
   '.alert{background:#fbeae4;border:1px solid #e7c2b3;color:#a4472b;border-radius:4px;padding:10px 12px}',
+  'h2{margin:20px 0 4px;color:#1d3557;font-weight:normal;font-size:1.1rem}',
   'footer{max-width:560px;margin:0 auto;padding:0 16px 24px;color:#5b6776;font-size:0.8rem}',
 ].join('\n');
 
-/** The page. view: {state: 'ok' | 'blank' | 'notSetUp', email, open, chooser, leaderPage}. */
+/** The "Wrong account?" note (2.12.1): a heading and one paragraph. */
+function wrongAccountHtml_() {
+  return '<h2>' + escHtml_(WRONG_ACCOUNT_HEADING) + '</h2>\n<p class="meta">' + escHtml_(WRONG_ACCOUNT) + '</p>';
+}
+
+/** The page. view: {state: 'ok' | 'blank' | 'notSetUp', email, open, leaderPage}. */
 function signinPage_(view) {
   var p = [];
-  var chooserLink = '<a href="' + escHtml_(view.chooser) + '" target="_top">Use a different account</a>';
   if (view.state === 'notSetUp') {
     if (view.email) p.push('<p>Signed in as <strong>' + escHtml_(view.email) + '</strong>.</p>');
     p.push('<p class="alert">Google sign-in isn\'t set up yet; use your emailed leader link.</p>');
     if (view.leaderPage) p.push('<p><a href="' + escHtml_(view.leaderPage) + '" target="_top">Open the leader page</a> to ask for one.</p>');
   } else if (view.state === 'blank') {
     p.push('<p class="alert">Google didn\'t tell us which account you\'re signed in with.</p>');
-    p.push('<p>' + chooserLink + '</p>');
+    p.push(wrongAccountHtml_());
     p.push(
       '<p>Or use your emailed leader link: <a href="' + escHtml_(view.leaderPage) + '" target="_top">Open the leader page</a> and choose Email me a leader link.</p>'
     );
   } else {
     p.push('<p>Signed in as <strong>' + escHtml_(view.email) + '</strong>.</p>');
     p.push('<p><a class="btn" href="' + escHtml_(view.open) + '" target="_top">Open my leader page</a></p>');
-    p.push('<p class="meta">The button works for 5 minutes. Not you? ' + chooserLink + '</p>');
+    p.push('<p class="meta">The button works for 5 minutes.</p>');
+    p.push(wrongAccountHtml_());
   }
   return (
     '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<base target="_top">\n' +

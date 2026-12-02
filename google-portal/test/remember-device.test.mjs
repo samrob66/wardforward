@@ -70,7 +70,7 @@ const WHOAMI = {
   defaults: { cutoffHours: 24 },
 };
 const SIGNIN_URL = 'https://script.example.test/macros/s/SIGNIN/exec';
-const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true, signinUrl: SIGNIN_URL, chooserUrl: '' };
+const RELINK = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true, signinUrl: SIGNIN_URL, chooserUrl: '' };
 const OLD = 'a'.repeat(64);
 const NEW = 'b'.repeat(64);
 const PASS = 'cGF5bG9hZA.c2lnbmF0dXJl';
@@ -348,6 +348,43 @@ describe('remember this device (2.8.2): blocked storage keeps the 2.8.1 behaviou
     const page = await open({ whoami: WHOAMI, listPosts: LIST }, { hash: '#k=' + NEW, store: storage({}, 'noPersist'), fallback: true });
     expect(page.events.filter((e) => e[0] === 'fallback-address')).toEqual([]);
     expect(page.text()).toContain('Opportunities');
+  });
+});
+
+describe('2.12.1: a dead kept link shows the signed-out screen', () => {
+  const SIGNED_OUT = 'This device was signed out. Sign in again to keep going.';
+
+  it('says the device was signed out, then Sign in with Google, then the email form; the kept link is forgotten', async () => {
+    const store = await storeWith(OLD);
+    const page = await open({ boot: RELINK, whoami: RELINK }, { store });
+    await settle();
+    expect(page.text().startsWith(SIGNED_OUT)).toBe(true);
+    const els = page.all();
+    const button = page.link('Sign in with Google');
+    expect(button.className).toMatch(/gp-btn/);
+    const firstControl = els.find((n) => n.tagName === 'a' || n.tagName === 'button' || n.tagName === 'input' || n.tagName === 'form');
+    expect(firstControl).toBe(button);
+    expect(els.indexOf(button)).toBeLessThan(els.findIndex((n) => n.tagName === 'form'));
+    expect(page.text()).toContain('Email me a leader link');
+    expect(store.map.size).toBe(0);
+    expect(page.text()).not.toContain('Ask for a new one');
+  });
+
+  it('without signin_url: the same sentence and only the email box', async () => {
+    const store = await storeWith(OLD);
+    const relink = { ...RELINK, signinUrl: '', chooserUrl: '' };
+    const page = await open({ boot: relink, whoami: relink }, { store });
+    await settle();
+    expect(page.text().startsWith(SIGNED_OUT)).toBe(true);
+    expect(page.link('Sign in with Google')).toBe(null);
+    expect(page.text()).toContain('Email me a leader link');
+  });
+
+  it('a dead emailed link (nothing kept) shows the server text instead', async () => {
+    const page = await open({ boot: RELINK, whoami: RELINK }, { hash: '#k=' + NEW, store: storage() });
+    await settle();
+    expect(page.text().startsWith('This leader link no longer works. Sign in again to keep going.')).toBe(true);
+    expect(page.text()).not.toContain(SIGNED_OUT);
   });
 });
 

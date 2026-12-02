@@ -91,7 +91,7 @@ describe('task 2: listForms', () => {
     for (const email of ['sister.helper@example.test', 'sister.coordinator@example.test', 'brother.sample@example.test']) {
       expect(plain(gp.apiListForms_({ k: linkFor(gp, email) }))).toEqual(bishop);
     }
-    expect(plain(gp.apiListForms_({ k: 'nope' }))).toEqual({ ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true });
+    expect(plain(gp.apiListForms_({ k: 'nope' }))).toEqual({ ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true });
     expect(plain(gp.apiListForms_({}))).toMatchObject({ ok: false, relink: true });
     // Through the web app too: listForms is a POST action.
     const out = JSON.parse(gp.doPost({ postData: { contents: JSON.stringify({ action: 'listForms', k: linkFor(gp, 'sister.helper@example.test') }) } }).getContent());

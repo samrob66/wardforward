@@ -159,7 +159,7 @@ const SWITCH = (page) => page.find((n) => n.attrs.role === 'switch' && n.attrs['
 const progressRows = (page) => page.findAll((n) => /^gp-prow( |$)/.test(n.className));
 const boxOf = (row) => row.all().find((n) => n.tagName === 'input' && n.attrs.type === 'checkbox');
 const saved = (page) => page.calls.filter((c) => c[0] === 'savePost').at(-1)[1];
-const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true };
+const RELINK = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true };
 
 describe('leader page 2.6: a 2.5-shaped answer renders as on main', () => {
   it('no picture, meal block, switch, checklist or "No dates yet"; the edit form has no meal, family or show fields and saves the same keys', async () => {

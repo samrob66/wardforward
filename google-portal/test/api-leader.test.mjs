@@ -47,7 +47,7 @@ describe('who am I', () => {
     const t = gp.serviceTab_('Leaders');
     t.remove(t.find('Email', 'sister.helper@example.test'));
     gp.gpBegin_();
-    expect(plain(gp.apiWhoami_({ k }))).toEqual({ ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true });
+    expect(plain(gp.apiWhoami_({ k }))).toEqual({ ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true });
     expect(plain(gp.apiListPosts_({ k })).relink).toBe(true);
     expect(plain(gp.apiWhoami_({})).relink).toBe(true);
   });

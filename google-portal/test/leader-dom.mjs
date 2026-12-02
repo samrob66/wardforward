@@ -169,7 +169,7 @@ export const WHOAMI = {
   categories: [],
   defaults: { cutoffHours: 24 },
 };
-export const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true };
+export const RELINK = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true };
 export const WHO_A = '0123456789abcdef';
 export const WHO_B = 'fedcba9876543210';
 

@@ -159,8 +159,15 @@ GP.footer();
   var POSTS_FRESH_MS = 30000;
   var screenSeq = 0;
   var refreshing = null;
-  // Google sign-in (2.8): where Sign in with Google and Use a different account go ('' = not set up).
-  var signin = { url: '', chooser: '' };
+  // Google sign-in (2.8): where Sign in with Google goes ('' = not set up). 2.12.1 (decision 41): no
+  // "Use a different account" (Google runs the sign-in web app as the browser's first account and
+  // ignores the chooser), so a chooserUrl in an answer is never used.
+  var signin = { url: '' };
+  // 2.12.1: what a dead kept link says, and the note a refused sign-in for an address not on the
+  // list shows (word for word the script's TEXT.wrongAccountHeading / TEXT.wrongAccount).
+  var SIGNED_OUT_TEXT = 'This device was signed out. Sign in again to keep going.';
+  var WRONG_ACCOUNT_HEADING = 'Wrong account?';
+  var WRONG_ACCOUNT_TEXT = 'Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use "Email me a leader link" instead.';
   var sheetHost = el('div', { class: 'gp-sheethost' });
   var pipHost = null;
   var bannerHost = null;
@@ -416,12 +423,9 @@ GP.footer();
 
   // ---------- request a link, or sign in with Google ----------
 
-  /** Remembers signinUrl / chooserUrl from an answer that carries them (signinInfo, relink, signin). */
+  /** Remembers signinUrl from an answer that carries it (signinInfo, relink, signin). */
   function learnSignin(res) {
-    if (res && typeof res.signinUrl === 'string') {
-      signin.url = res.signinUrl;
-      signin.chooser = typeof res.chooserUrl === 'string' ? res.chooserUrl : '';
-    }
+    if (res && typeof res.signinUrl === 'string') signin.url = res.signinUrl;
   }
 
   function showRequest(error) {
@@ -447,11 +451,17 @@ GP.footer();
     );
   }
 
-  /** A refused sign-in: its message, Use a different account (when given), then the no-link screen. */
+  /**
+   * A refused sign-in: its message, then the no-link screen. 2.12.1: when the address Google gave
+   * isn't on the leader list (wrongAccount), the "Wrong account?" note comes right after the
+   * message, before Sign in with Google and the email box.
+   */
   function showSigninRefused(res) {
     learnSignin(res);
     var parts = requestParts(GP.errorText(res));
-    if (signin.chooser) parts.splice(1, 0, el('p', {}, [el('a', { href: signin.chooser, target: '_top' }, 'Use a different account')]));
+    if (res && res.wrongAccount === true) {
+      parts.splice(1, 0, el('div', { class: 'gp-wrong-account' }, [el('h2', {}, WRONG_ACCOUNT_HEADING), el('p', { class: 'gp-meta' }, WRONG_ACCOUNT_TEXT)]));
+    }
     GP.show(main, el('div', { class: 'gp-signin' }, parts));
   }
 
@@ -3382,8 +3392,9 @@ GP.footer();
       if (opts.fresh) GP.setHash('');
       return start(opts.fallbackK, { stored: true, error: res.error, deadLink: true });
     }
-    // A dead remembered link: the normal no-link screen, never an error page and never again.
-    if (opts.stored) return showRequest(opts.error || '');
+    // A dead remembered link: the no-link screen, never an error page and never again. 2.12.1: it
+    // says this device was signed out (or, after a dead emailed link, why that one failed).
+    if (opts.stored) return showRequest(opts.error || SIGNED_OUT_TEXT);
     return showRequest(res.error);
   }
 

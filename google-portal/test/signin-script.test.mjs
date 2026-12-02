@@ -10,6 +10,7 @@ import { loadSignin, loadPortal, SIGNIN_SECRET, SIGNIN_URL } from './harness.mjs
 const LEADER_PAGE = 'https://rb1.example.test/links/leader.html';
 const PROPS = { SIGNIN_SECRET, LEADER_PAGE_URL: LEADER_PAGE, SIGNIN_URL };
 const T0 = Date.UTC(2026, 11, 1, 17, 0, 0);
+const NOTE_HTML = 'Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use &quot;Email me a leader link&quot; instead.';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = (s) => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
@@ -76,23 +77,22 @@ describe('the sign-in project source', () => {
     expect(gp.doGet({}).html).toContain(main.PAGE_FOOTER);
   });
 
-  it('checks addresses exactly like the main script', () => {
+  it('2.12.1: has no account chooser (Google runs the web app as the first signed-in account and ignores it)', () => {
+    const gp = loadSignin({ props: PROPS });
+    expect(gp.chooserUrl_).toBeUndefined();
+    expect(gp.isSigninUrl_).toBeUndefined();
+    expect(gp.ACCOUNT_CHOOSER).toBeUndefined();
+    expect(buildSigninCode()).not.toContain('AccountChooser');
+    expect(buildSigninCode()).not.toContain('SIGNIN_URL');
+  });
+
+  it('2.12.1: the Wrong account? note is word for word the main script\'s (TEXT.wrongAccount), as the leader page shows it', () => {
     const main = loadPortal();
     const gp = loadSignin({ props: PROPS });
-    for (const u of [
-      SIGNIN_URL,
-      'https://script.google.com/a/macros/example.test/s/EXAMPLE_id-1/exec',
-      'https://script.google.com/macros/s/EXAMPLE/dev',
-      'http://script.google.com/macros/s/EXAMPLE/exec',
-      'https://script.google.com.example.test/macros/s/EXAMPLE/exec',
-      'https://script.google.com/macros/s/EX"AMPLE/exec',
-      '',
-    ]) {
-      expect(gp.isSigninUrl_(u)).toBe(main.isSigninUrl_(u));
-      expect(gp.chooserUrl_(u)).toBe(main.chooserUrl_(u));
-    }
-    expect(gp.isSigninUrl_(SIGNIN_URL)).toBe(true);
-    expect(gp.isSigninUrl_('https://script.google.com/macros/s/EXAMPLE/dev')).toBe(false);
+    expect(main.TEXT.wrongAccountHeading).toBe('Wrong account?');
+    expect(main.TEXT.wrongAccount).toBe('Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use "Email me a leader link" instead.');
+    expect(gp.WRONG_ACCOUNT_HEADING).toBe(main.TEXT.wrongAccountHeading);
+    expect(gp.WRONG_ACCOUNT).toBe(main.TEXT.wrongAccount);
   });
 });
 
@@ -118,7 +118,7 @@ describe('the pass', () => {
 });
 
 describe('the sign-in page', () => {
-  it('signed in: the email, Open my leader page (top window) with the pass after #, and Use a different account', () => {
+  it('signed in: the email, Open my leader page (top window) with the pass after #, then the Wrong account? note', () => {
     const gp = loadSignin({ props: PROPS });
     const out = gp.doGet({ parameter: {} });
     expect(out.title).toBe('Leader sign-in · Service Portal');
@@ -130,7 +130,13 @@ describe('the sign-in page', () => {
     expect(open.startsWith(LEADER_PAGE + '#pass=')).toBe(true);
     expect(open).not.toContain('?'); // never a query string
     expect(html).toMatch(/<a [^>]*target="_top"[^>]*>Open my leader page<\/a>/);
-    expect(hrefOf(html, 'Use a different account')).toBe('https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(SIGNIN_URL));
+    // 2.12.1: no promise Google won't keep.
+    expect(html).not.toContain('Use a different account');
+    expect(html).not.toContain('Not you?');
+    expect(html).not.toContain('AccountChooser');
+    const order = ['Signed in as', 'Open my leader page', 'The button works for 5 minutes.', 'Wrong account?', NOTE_HTML].map((t) => html.indexOf(t));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The pass in the link verifies with the main script's check.
     const main = loadPortal();
     const v = main.verifyPass_(decodeURIComponent(open.split('#pass=')[1]), SIGNIN_SECRET, T0);
@@ -145,11 +151,13 @@ describe('the sign-in page', () => {
     expect(open).not.toContain('k=old');
   });
 
-  it('blank email: says so, offers Use a different account, points to the emailed link; no pass', () => {
+  it('blank email: says so, shows the Wrong account? note, points to the emailed link; no pass', () => {
     const gp = loadSignin({ email: '', props: PROPS });
     const html = gp.doGet({}).html;
     expect(html).toContain("Google didn't tell us which account you're signed in with.");
-    expect(hrefOf(html, 'Use a different account')).toBe('https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(SIGNIN_URL));
+    expect(html).not.toContain('Use a different account');
+    expect(html).toContain('Wrong account?');
+    expect(html).toContain(NOTE_HTML);
     expect(html).toContain('Email me a leader link');
     expect(hrefOf(html, 'Open the leader page')).toBe(LEADER_PAGE);
     expect(html).not.toContain('#pass=');
@@ -166,10 +174,11 @@ describe('the sign-in page', () => {
     }
   });
 
-  it('no SIGNIN_URL: Use a different account still opens Google\'s account chooser', () => {
-    const html = loadSignin({ props: { SIGNIN_SECRET, LEADER_PAGE_URL: LEADER_PAGE } }).doGet({}).html;
-    expect(hrefOf(html, 'Use a different account')).toBe('https://accounts.google.com/AccountChooser');
-    expect(hrefOf(html, 'Open my leader page')).toMatch(/#pass=/);
+  it('a SIGNIN_URL property left from 2.12 changes nothing', () => {
+    const without = loadSignin({ props: { SIGNIN_SECRET, LEADER_PAGE_URL: LEADER_PAGE } }).doGet({}).html;
+    const withIt = loadSignin({ props: PROPS }).doGet({}).html;
+    expect(withIt.replace(/#pass=[^"]*/, '')).toBe(without.replace(/#pass=[^"]*/, ''));
+    expect(hrefOf(without, 'Open my leader page')).toMatch(/#pass=/);
   });
 
   it('escapes every value it shows', () => {

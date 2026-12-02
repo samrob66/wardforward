@@ -618,7 +618,7 @@ describe('leader page: the scheduler', () => {
 });
 
 describe('leader page: a stale link', () => {
-  const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true };
+  const RELINK = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true };
 
   it('opening New checks the link: the relink box shows above the form, before anyone types', async () => {
     const answers = { whoami: WHOAMI, listPosts: { ok: true, posts: [] } };
@@ -1271,7 +1271,7 @@ describe('leader page: buttons show they are working (2.9.2)', () => {
   });
 
   it('a save answered with relink gives the button back, form and all, even when the page is not redrawn', async () => {
-    const RELINK = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true };
+    const RELINK = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true };
     const page = await openLeader({ whoami: WHOAMI, listPosts: { ok: true, posts: [] }, savePost: RELINK });
     await ready(page);
     await page.click(page.button('Publish'));

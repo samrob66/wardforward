@@ -302,12 +302,13 @@ describe('the signin action', () => {
     }
   });
 
-  it('not on the Leaders tab: names the account, offers Use a different account, issues nothing (the pass is still used up)', () => {
+  it('not on the Leaders tab: names the account, says wrongAccount, issues nothing (the pass is still used up)', () => {
     const gp = setup();
     const p = pass(gp, { email: 'stranger@example.test' });
     expect(plain(gp.apiSignin_({ pass: p.pass }))).toEqual({
       ok: false,
-      error: "This Google account (stranger@example.test) isn't on the leaders list. Use a different account, or ask the Executive Secretary to add you.",
+      error: "Google signed you in as stranger@example.test, which isn't on the ward leader list.",
+      wrongAccount: true,
       signinUrl: SIGNIN_URL,
       chooserUrl: CHOOSER,
     });
@@ -315,11 +316,30 @@ describe('the signin action', () => {
     expect(gp.apiSignin_({ pass: p.pass }).error).toMatch(/already used/);
   });
 
+  it('2.12.1: the refused address is only in that answer, never in the Log (only its salted tag)', () => {
+    const gp = setup();
+    const out = plain(gp.dispatch_('signin', { pass: pass(gp, { email: 'nobody@example.test' }).pass }));
+    expect(out.error).toBe("Google signed you in as nobody@example.test, which isn't on the ward leader list.");
+    expect(out.wrongAccount).toBe(true);
+    const log = gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID')).rowsOf('Log');
+    expect(JSON.stringify(log)).not.toContain('nobody@example.test');
+    expect(log.some((r) => r.What === 'google sign-in: not on the leaders list' && r.Detail === gp.addrTag_('nobody@example.test'))).toBe(true);
+  });
+
+  it('2.12.1: only a refusal for an address not on the list says wrongAccount', () => {
+    const gp = setup();
+    expect(plain(gp.apiSignin_({ pass: pass(gp).pass })).wrongAccount).toBeUndefined();
+    const p = pass(gp);
+    gp.apiSignin_({ pass: p.pass });
+    expect(plain(gp.apiSignin_({ pass: p.pass })).wrongAccount).toBeUndefined();
+  });
+
   it('without signin_url the failure has no links (the page shows none)', () => {
     const gp = setup({ url: '' });
     expect(plain(gp.apiSignin_({ pass: pass(gp, { email: 'stranger@example.test' }).pass }))).toEqual({
       ok: false,
-      error: "This Google account (stranger@example.test) isn't on the leaders list. Use a different account, or ask the Executive Secretary to add you.",
+      error: "Google signed you in as stranger@example.test, which isn't on the ward leader list.",
+      wrongAccount: true,
     });
   });
 
@@ -434,13 +454,13 @@ describe('signin and signinInfo on the web', () => {
     const gp = setup();
     expect(plain(gp.apiWhoami_({ k: 'nope' }))).toEqual({
       ok: false,
-      error: 'This leader link has expired or is no longer valid. Ask for a new one.',
+      error: 'This leader link no longer works. Sign in again to keep going.',
       relink: true,
       signinUrl: SIGNIN_URL,
       chooserUrl: CHOOSER,
     });
     setSetting(gp, 'signin_url', '');
-    expect(plain(gp.apiWhoami_({ k: 'nope' }))).toEqual({ ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true });
+    expect(plain(gp.apiWhoami_({ k: 'nope' }))).toEqual({ ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true });
   });
 });
 

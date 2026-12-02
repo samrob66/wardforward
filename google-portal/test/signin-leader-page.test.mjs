@@ -66,6 +66,7 @@ const WHOAMI = {
 };
 const CHOOSER = 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(SIGNIN_URL);
 const PASS = 'cGF5bG9hZA.c2lnbmF0dXJl';
+const NOTE = 'Google uses the first account you signed in to in this browser. Open the leader page in a private (incognito) window and sign in there with your leader account, or sign out of Google and sign in with your leader account first. Or use "Email me a leader link" instead.';
 
 /**
  * Opens leader.html on a fake DOM. answers: {action: answer | (data) => answer | 'reject'}.
@@ -148,16 +149,34 @@ describe('leader page: a Google sign-in pass after #', () => {
     expect(JSON.stringify(page.events.slice(2))).not.toContain(PASS);
   });
 
-  it('a refused pass shows the message, Use a different account, Sign in with Google and the email form; never asks whoami', async () => {
-    const error = "This Google account (stranger@example.test) isn't on the leaders list. Use a different account, or ask the Executive Secretary to add you.";
-    const page = await open({ signin: { ok: false, error, signinUrl: SIGNIN_URL, chooserUrl: CHOOSER } }, { hash: '#pass=' + PASS });
-    expect(page.text()).toContain(error);
-    expect(page.link('Use a different account').attrs.href).toBe(CHOOSER);
-    expect(page.link('Use a different account').attrs.target).toBe('_top');
-    expect(page.link('Sign in with Google').attrs.href).toBe(SIGNIN_URL);
-    expect(page.text()).toContain('Email me a leader link');
+  it('not on the leader list: names the address, then the Wrong account? note, Sign in with Google and the email form; never asks whoami', async () => {
+    const error = "Google signed you in as nobody@example.test, which isn't on the ward leader list.";
+    const page = await open({ signin: { ok: false, error, wrongAccount: true, signinUrl: SIGNIN_URL, chooserUrl: CHOOSER } }, { hash: '#pass=' + PASS });
+    const text = page.text();
+    expect(text.startsWith(error)).toBe(true);
+    const order = [error, 'Wrong account?', NOTE, 'Email me a leader link'].map((t) => text.indexOf(t));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const button = page.link('Sign in with Google');
+    expect(button.attrs.href).toBe(SIGNIN_URL);
+    const els = page.all();
+    const noteAt = els.findIndex((n) => n.textContent === NOTE);
+    expect(noteAt).toBeGreaterThanOrEqual(0);
+    expect(noteAt).toBeLessThan(els.indexOf(button));
+    expect(els.indexOf(button)).toBeLessThan(els.findIndex((n) => n.tagName === 'form'));
+    // The chooser address the script still sends is never shown (Google ignores it for web apps).
+    expect(page.link('Use a different account')).toBe(null);
+    expect(JSON.stringify(els.map((n) => n.attrs))).not.toContain('AccountChooser');
     expect(page.calls().map((c) => c[0])).toEqual(['signin']);
     expect(page.location.hash).toBe('');
+  });
+
+  it('any other refused pass: its message, Sign in with Google and the email form, no Wrong account? note', async () => {
+    const page = await open({ signin: { ok: false, error: 'This sign-in was already used. Please sign in with Google again.', signinUrl: SIGNIN_URL, chooserUrl: CHOOSER } }, { hash: '#pass=' + PASS });
+    expect(page.text()).toContain('This sign-in was already used.');
+    expect(page.text()).not.toContain('Wrong account?');
+    expect(page.link('Sign in with Google').attrs.href).toBe(SIGNIN_URL);
+    expect(page.link('Use a different account')).toBe(null);
   });
 
   it('a refusal without links (signin_url not set) shows only the message and the email form', async () => {
@@ -226,11 +245,19 @@ describe('leader page: the no-link screen', () => {
     }
   });
 
-  it('a dead leader link: the relink answer carries the button', async () => {
-    const relink = { ok: false, error: 'This leader link has expired or is no longer valid. Ask for a new one.', relink: true, signinUrl: SIGNIN_URL, chooserUrl: CHOOSER };
-    const page = await open({ whoami: relink }, { hash: '#k=' + 'a'.repeat(64) });
-    expect(page.text()).toContain('This leader link has expired');
+  it('a dead emailed link: the server text, then the button and the email box', async () => {
+    const relink = { ok: false, error: 'This leader link no longer works. Sign in again to keep going.', relink: true, signinUrl: SIGNIN_URL, chooserUrl: CHOOSER };
+    const page = await open({ whoami: relink, boot: relink }, { hash: '#k=' + 'a'.repeat(64) });
+    expect(page.text().startsWith('This leader link no longer works. Sign in again to keep going.')).toBe(true);
     expect(page.link('Sign in with Google').attrs.href).toBe(SIGNIN_URL);
+    expect(page.text()).toContain('Email me a leader link');
+    expect(page.link('Use a different account')).toBe(null);
+  });
+
+  it('the old "Ask for a new one" wording is gone from the built script', () => {
+    const code = readFileSync(new URL('../dist/Code.gs', import.meta.url), 'utf8');
+    expect(code).not.toContain('Ask for a new one');
+    expect(code).toContain('This leader link no longer works. Sign in again to keep going.');
   });
 });
 

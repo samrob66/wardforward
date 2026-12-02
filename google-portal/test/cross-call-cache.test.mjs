@@ -9,7 +9,7 @@ import { loadPortal, seedPost, setSetting, handEdited, SIGNIN_SECRET, SIGNIN_URL
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const sys = (gp) => gp.fakes.spreadsheets.get(gp.fakes.props.get('SYSTEM_ID'));
 const linkFor = (gp, email) => gp.issueToken_('leader', email, '2027-01-01 00:00');
-const RELINK = 'This leader link has expired or is no longer valid. Ask for a new one.';
+const RELINK = 'This leader link no longer works. Sign in again to keep going.';
 
 function setup() {
   const gp = loadPortal({ seed: true });
