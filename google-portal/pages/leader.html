@@ -2545,7 +2545,8 @@ GP.footer();
   /**
    * Server post → form model. Roles shared by every date go in roles (each date's slot ids kept
    * in ids[date][rk]); a date whose roles differ keeps its own copy (own[date], with its slot ids).
-   * An existing post opens in Once (one date) or Pick days, never guessed back into Every week.
+   * An existing post opens in Once only when it has exactly one date; no dates (Make opportunity's
+   * drafts, meals included) or several open in Pick days (2.12.4). Never guessed into Every week.
    */
   function toForm(post) {
     var dates = [];
@@ -2586,7 +2587,7 @@ GP.footer();
       publicNote: post.publicNote || '',
       privateDetails: post.privateDetails || '',
       cutoffHours: post.cutoffHours === '' || post.cutoffHours === null || post.cutoffHours === undefined ? '' : String(post.cutoffHours),
-      how: dates.length > 1 ? 'days' : 'once',
+      how: dates.length === 1 ? 'once' : 'days',
       one: dates[0] || '',
       picked: dates.slice(),
       days: [],
@@ -2952,7 +2953,7 @@ GP.footer();
   }
 
   function whenBlock(f) {
-    var seg = el('div', { class: 'gp-segc', role: 'radiogroup', 'aria-label': 'How often' }, [['once', 'Once'], ['days', 'Pick days'], ['week', 'Every week']].map(function (x) {
+    var seg = el('div', { class: 'gp-segc', role: 'radiogroup', 'aria-label': 'How often' }, [['days', 'Pick days'], ['once', 'Once'], ['week', 'Every week']].map(function (x) {
       return el('button', {
         type: 'button',
         role: 'radio',

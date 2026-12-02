@@ -317,7 +317,7 @@ describe('leader page 2.6: a draft with no dates', () => {
     await page.click(page.button('Add dates'));
     expect(page.calls.filter((c) => c[0] === 'getPost')).toHaveLength(1);
     expect(page.find((n) => n.id === 'gp-title-in').value).toBe('Meals for the Example family');
-    expect(FakeNode.active && FakeNode.active.attrs['data-focus']).toBe('how-once');
+    expect(FakeNode.active && FakeNode.active.attrs['data-focus']).toBe('how-days');
     await page.click(page.findAll((n) => n.tagName === 'button').find((n) => n.textContent === 'Publish'));
     expect(page.calls.filter((c) => c[0] === 'savePost')).toEqual([]);
     expect(page.main.textContent).toContain('Add at least one date before publishing.');
