@@ -236,7 +236,11 @@ deprecated). Prefix with `npx ` if not installed globally. The lockfile pins **w
   `test/accessQueryCount.test.ts` fails if a page's count grows again, so a new loop over
   categories or posts passes one snapshot to every check. Aim for new tests to take under ~0.5 s
   with their file run alone; several existing ones take more. The 2,000-invitation volume test
-  has its own measured timeout.
+  has its own measured timeout. A test's time tracks the D1 statements it runs and grows up to
+  ~25× when the machine is busy (2026-12-01: every flake was a timeout of a 240–400-statement
+  test), so `vitest.config.ts` sets a measured 20 s `testTimeout` (never raise one test's
+  instead) and fixtures stay lean: a test that only needs another ward uses `makeWard`, not a
+  second full `fixture()` (86 statements).
 - `npm run test:equiv` — the access equivalence harness (`test/accessEquivalence*.test.ts`, left
   out of `npm test`; ~20 s): the snapshot must decide exactly as the old per-query rules, frozen
   in `test/reference/`. Run it whenever `serviceAccess.ts` or `volAccess.ts` change in a
