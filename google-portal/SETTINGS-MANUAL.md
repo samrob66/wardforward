@@ -1050,7 +1050,8 @@ make and change opportunities on the leader page. Reading it is safe. One line p
   serve* and Needs help soon), but we still send out the link by Discord and email. Meal posts
   start at No.
 - **Allergies**, **Food likes**, **Serves**, **Drop-off window**, **Drop-off**, **Coordinate with**:
-  meals only; public on the post.
+  meals only; public on the post. **Coordinate with** names the people the family ticked; an
+  answer with the word *Both* (e.g. **Both Mom & Dad**, **Both of us**) names both (2.13.1).
 - **Family emails**: meals only; the family's addresses (up to 10). Each gets the same sign-up and
   cancellation emails as **Sign-up notices to**.
 - **Progress**: the post's checklist (Parents reviewed, Sent to ministering sisters, Shown on
@@ -1140,7 +1141,12 @@ hour). Only for kinds whose Categories row has an **Opportunity category**.
 - the two meals kinds: a hidden draft (*Show on Serve* No) titled from the family's names, with no
   dates yet, the meal fields filled from the answers, a blank Public note (2.10: when meals start
   and how often stay in the request sheet), the address and the phones of the people they ticked to coordinate with in Private details
-  (the Copy contact box doesn't apply), and their emails in **Family emails**.
+  (the Copy contact box doesn't apply), and their emails in **Family emails**. An answer to
+  *Who should the sisters coordinate with?* with the word *Both* (e.g. **Both Mom & Dad**, any
+  capitals) counts as both people (2.13.1). If the ward changes that question to multiple choice,
+  make **Other** a plain choice spelled `Other` (Google Forms' own write-in *Other:* option sends
+  the typed text instead, so the Other contact wouldn't be picked up), and keep the Other contact
+  questions titled `Other contact: name` and `Other contact: phone`.
 
 The kind's **Notify** people who can edit the draft (or, if none can, the draft organization's Org
 editors) get *Draft opportunity from a … request*, which says nothing about the request. A leader then finishes it (dates, roles, wording) and publishes it on

@@ -39,6 +39,26 @@ How a volunteer is known (no Google account needed):
   email to finish or see your sign-up.* so nobody can learn anything about an address by typing
   it. The email tells the real owner.
 
+> **If you already run 2.13**, 2.13.1 makes a meals request answered *Both Mom & Dad* (or any
+> answer with the word *Both*, in any capitals, e.g. *Both of us*) coordinate with both people: the
+> draft from **Make opportunity** names both, with both phones in Private details and both emails in
+> **Family emails**. Before, such an answer named nobody. Do this once, signed in to the shared
+> account in a private window:
+> 1. Paste the new main `Code.gs` over the old one (section 2, steps 12–14) and Save. (Its
+>    `appsscript.json` and the sign-in project haven't changed.)
+> 2. **Deploy > Manage deployments**, select the deployment, click the **pencil**, set
+>    **Version** to **New version**, click **Deploy**.
+> 3. Run **Service Portal > Set up** once (it rewrites the **Coordinate with** column's note on the
+>    meals request sheets). Your rows are kept.
+> 4. If you changed *Who should the sisters coordinate with?* to multiple choice, make **Other** a
+>    plain choice spelled `Other` (not Google Forms' write-in *Other:* option, which sends the
+>    typed text instead) and keep the questions `Other contact: name` and `Other contact: phone`.
+> 5. No page changes, but the leader page's Help is built from the guides: run **Service Portal >
+>    Make hub files** and give the hub owner the new `leader.html` if you want its Help to have the
+>    new line (the other pages are unchanged).
+> 6. If Settings **leader_guide_url** or **settings_manual_url** points to a PDF, remake it from
+>    the new `LEADER-GUIDE.md` / `SETTINGS-MANUAL.md` and replace the file it points to.
+
 > **If you already run 2.12.4**, 2.13 makes **Copy for email** copy a formatted email (bold
 > title, the category's picture, the public note, bold **When:** and **Sign up:** with the link,
 > then the category's sign-off) and lets a meals draft from **Make opportunity** start with a

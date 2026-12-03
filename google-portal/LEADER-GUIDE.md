@@ -470,7 +470,8 @@ on the old single Meals form before 2.7 stay in **Requests – Meals** and work 
 2. Tick **Make opportunity**. Within a few seconds (2.10) a hidden **Draft** appears on your leader page:
    *Meals for the Sample family*, with the allergies (shown first), favorite foods, how many it
    feeds, the drop-off window and Regular or Quiet drop-off, and who to coordinate with by first
-   name. The family asked for this to be shared. The address and phones are in the private
+   name (an answer with the word *Both*, e.g. **Both Mom & Dad**, names both people; 2.13.1).
+   The family asked for this to be shared. The address and phones are in the private
    details (only signed-up, approved volunteers and leaders see them). The public note is the
    category's **Greeting template** with the family's names (2.13), e.g. *Mary and Gary Sample
    just welcomed their sweet baby!*; with no template it starts blank. When meals start and how

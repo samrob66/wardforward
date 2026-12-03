@@ -535,7 +535,7 @@ var FIELD_NOTES = {
     'Specific dates': ['Meals: the dates they asked for, when How often is Specific dates.', 'Blank: not specific dates.', 'Example: Jan 18, 20 and 22'],
     'Drop-off window': ['Meals: the best time to drop meals off. Public on the post.', 'Blank: not answered.', 'Example: 5:30-6:30 pm'],
     'Drop-off': ['Meals: Regular drop-off (knock or doorbell) or Quiet drop-off (text on arrival). Public on the post.', 'Example: Quiet drop-off (text on arrival)'],
-    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or You, Second adult, Other (hardship; Me, The second adult on the old Meals form).', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
+    'Coordinate with': ['Meals: who the sisters should coordinate with: Mom, Dad, Other (new baby) or You, Second adult, Other (hardship; Me, The second adult on the old Meals form). An answer with the word Both (e.g. Both Mom & Dad) counts as both people.', 'Blank: nobody ticked.', 'Example: Mom, Dad'],
     'Other contact name': ['Meals: the Other person to coordinate with. Private.', 'Blank: Other not ticked.', 'Example: Sister Helper'],
     'Other contact phone': ['Meals: the Other person\'s phone. Private.', 'Blank: Other not ticked.', 'Example: 555-0104'],
     Adults: ['Meals: how many adults the meals should feed, including extra help.', 'Blank: not answered.', 'Example: 2'],
