@@ -53,7 +53,7 @@ How a volunteer is known (no Google account needed):
 > 4. If you changed *Who should the sisters coordinate with?* to multiple choice, make **Other** a
 >    plain choice spelled `Other` (not Google Forms' write-in *Other:* option, which sends the
 >    typed text instead) and keep the questions `Other contact: name` and `Other contact: phone`.
-> 5. No page changes, but the leader page's Help is built from the guides: run **Service Portal >
+> 5. Only the leader page's Help changes (it is built from the guides): run **Service Portal >
 >    Make hub files** and give the hub owner the new `leader.html` if you want its Help to have the
 >    new line (the other pages are unchanged).
 > 6. If Settings **leader_guide_url** or **settings_manual_url** points to a PDF, remake it from
