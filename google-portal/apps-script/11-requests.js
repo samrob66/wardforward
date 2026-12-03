@@ -785,7 +785,12 @@ function mealDraftFromRequest_(s, kind, oc, r, nowLocal) {
         { ticks: [MEAL_COORD_HARDSHIP[1], MEAL_COORD_OLD_HARDSHIP[1]], name: v('Second adult name'), phone: v('Second adult phone'), email: v('Second adult email') },
       ];
   var ticks = splitList(v('Coordinate with'));
-  var ticked = people.filter(function (p) {
+  // 2.13.1 (spec 2026-12-03 both-parents fix): an answer with the whole word "both", any case
+  // (a multiple-choice "Both Mom & Dad", "Both of us"), ticks both people; Other stays exact.
+  var both = ticks.some(function (t) {
+    return /\bboth\b/i.test(t);
+  });
+  var ticked = both ? people : people.filter(function (p) {
     return p.ticks.some(function (t) {
       return ticks.indexOf(t) >= 0;
     });

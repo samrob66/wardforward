@@ -588,6 +588,74 @@ describe('task 4: Make opportunity makes a meal draft', () => {
   });
 });
 
+describe('2.13.1: Coordinate with a Both choice', () => {
+  const COORD_Q = 'Who should the sisters coordinate with?';
+  const BOTH_PARENTS = {
+    'Coordinate with': 'Anna and Ben',
+    'Family emails': 'anna.sample@example.test, ben.sample@example.test',
+  };
+  const BOTH_DETAILS = 'Address: 123 Example Lane\nAnna: 555-0100\nBen: 555-0101';
+
+  it('new baby "Both Mom & Dad" (a multiple-choice answer) names both parents, as Mom, Dad does', () => {
+    const gp = mealsWardWithLeader();
+    const both = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Both Mom & Dad' });
+    const ticked = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: ['Mom', 'Dad'] });
+    expect(both).toMatchObject(BOTH_PARENTS);
+    expect(both['Private details']).toBe(BOTH_DETAILS);
+    for (const k of ['Coordinate with', 'Family emails', 'Private details']) expect(both[k]).toBe(ticked[k]);
+  });
+
+  it('any case: "both mom & dad" and "BOTH" tick both parents', () => {
+    const gp = mealsWardWithLeader();
+    for (const answer of ['both mom & dad', 'BOTH']) {
+      const p = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: answer });
+      expect(p).toMatchObject(BOTH_PARENTS);
+      expect(p['Private details']).toBe(BOTH_DETAILS);
+    }
+  });
+
+  it('new baby "Mom" alone or "Dad" alone (plain strings) names only that parent', () => {
+    const gp = mealsWardWithLeader();
+    const mom = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Mom' });
+    expect(mom).toMatchObject({ 'Coordinate with': 'Anna', 'Family emails': 'anna.sample@example.test' });
+    expect(mom['Private details']).toBe('Address: 123 Example Lane\nAnna: 555-0100');
+    const dad = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Dad' });
+    expect(dad).toMatchObject({ 'Coordinate with': 'Ben', 'Family emails': 'ben.sample@example.test' });
+    expect(dad['Private details']).toBe('Address: 123 Example Lane\nBen: 555-0101');
+  });
+
+  it('new baby "Other" keeps the Other contact line, names nobody and reaches both parents', () => {
+    const gp = mealsWardWithLeader();
+    const p = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Other', 'Other contact: name': 'Dana Helper', 'Other contact: phone': '555-0104' });
+    expect(p['Coordinate with']).toBe('');
+    expect(p['Family emails']).toBe('anna.sample@example.test, ben.sample@example.test');
+    expect(p['Private details']).toBe(BOTH_DETAILS + '\nOther contact: Dana Helper, 555-0104');
+  });
+
+  it('hardship "Both of us" names both adults with both phones and emails', () => {
+    const gp = mealsWardWithLeader();
+    const p = draftFrom(gp, {
+      ...HARDSHIP_ANSWERS,
+      "Second adult's name": 'Dan Example',
+      "Second adult's phone": '555-0105',
+      "Second adult's email": 'dan.example@example.test',
+      [COORD_Q]: 'Both of us',
+    });
+    expect(p).toMatchObject({ 'Coordinate with': 'Carla and Dan', 'Family emails': 'carla.example@example.test, dan.example@example.test' });
+    expect(p['Private details']).toBe('Address: 9 Sample Court\nCarla: 555-0102\nDan: 555-0105');
+  });
+
+  it('only the whole word: "Bothwell" ticks nobody, "Mom, Bothwell" ticks Mom only', () => {
+    const gp = mealsWardWithLeader();
+    const none = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Bothwell' });
+    expect(none['Coordinate with']).toBe('');
+    expect(none['Family emails']).toBe('anna.sample@example.test, ben.sample@example.test');
+    const mom = draftFrom(gp, { ...BABY_ANSWERS, [COORD_Q]: 'Mom, Bothwell' });
+    expect(mom['Coordinate with']).toBe('Anna');
+    expect(mom['Family emails']).toBe('anna.sample@example.test');
+  });
+});
+
 describe('task 8: zero-slot drafts', () => {
   it('a draft may be saved with no dates; publishing needs one', () => {
     const gp = mealsWardWithLeader();
